@@ -1,6 +1,6 @@
 # 형상관리 구축 자료 (cms-docker)
 
-ICAM 저장소(icam-docker)에서 형상관리 구축에 필요한 자료만 복사했습니다.
+ICAM 저장소(icam-web, 지금 PC 폴더 이름은 icam-docker)에서 형상관리 구축에 필요한 자료만 복사했습니다.
 - 복사일: 2026-12-20
 - 원본: 브랜치 `feat/pbl-extract-ui-designer`, 커밋 `ed0b2dfba` + 아직 커밋하지 않은 최신 작업본
 

@@ -1,7 +1,7 @@
 # ICAM 웹 — 개발 PC(Docker)·개발서버·운영서버 환경 구축 가이드
 
 - 대상: ICAM 웹 전환 개발자, 개발·운영 서버 담당자
-- 기준일: 2026-12-17, 저장소 `icam-docker`
+- 기준일: 2026-12-17, 저장소 `icam-web`
 - 함께 볼 문서
   - [ICAM_전환_방법론_개발환경.md](ICAM_전환_방법론_개발환경.md): Gitea·VS Code·Claude Code 설정과 CI 예시
   - [web/backend/README.md](../web/backend/README.md): 프로필과 운영 환경변수
@@ -67,7 +67,7 @@ Windows에서 Linux 컨테이너를 돌리면 어느 방식이든 내부적으�
 ### 1.3 저장소 받기
 
 ```powershell
-git clone https://git.<사내도메인>/ICAM/icam.git C:\PROJECT\source\icam-docker
+git clone https://git.<사내도메인>/icam/icam-web.git C:\PROJECT\source\icam-web
 ```
 
 - Gitea 이전 전까지는 기존 GitHub 원격을 씁니다. Gitea 주소는 **[결정 필요]**입니다.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # A5. 브랜치 보호 (dev, main) — 있으면 고치고, 없으면 만든다
-#   사용: ops/04-branch-protection.sh [저장소 ...]     (기본: icam-docker icam-template)
+#   사용: ops/04-branch-protection.sh [저장소 ...]     (기본: icam-web icam-template)
 #
 #   규칙 내용은 ops/payloads/protect-dev.json, protect-main.json
 #   - 직접 push 금지(PR 로만), 강제 push 금지
@@ -12,7 +12,7 @@
 #   - CI 통과 필수(enable_status_check)는 CI 워크플로가 생긴 뒤 true 로 바꾼다
 . "$(dirname "$0")/lib.sh"
 need_token
-[ $# -gt 0 ] || set -- icam-docker icam-template
+[ $# -gt 0 ] || set -- icam-web icam-template
 
 for R in "$@"; do
   for B in dev main; do

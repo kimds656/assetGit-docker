@@ -138,11 +138,11 @@ done
 
 ### A4. 저장소 이전 (GitHub → Gitea)
 
-1. 웹 화면에서 `icam/icam-docker` 저장소를 **빈 상태**로 만듭니다. README나 .gitignore를 자동 생성하지 않습니다.
+1. 웹 화면에서 `icam/icam-web` 저장소를 **빈 상태**로 만듭니다. README나 .gitignore를 자동 생성하지 않습니다.
 2. 개발 PC에서 이력 전체를 올립니다.
 
 ```bash
-git remote add gitea http://<gitea-host>:3000/icam/icam-docker.git
+git remote add gitea http://<gitea-host>:3000/icam/icam-web.git
 git push gitea --all
 git push gitea --tags
 ```
@@ -279,12 +279,12 @@ jobs:
      -H "Authorization: token <개인 토큰>" \
      -H "Content-Type: application/json" \
      -d '{"ref":"dev"}' \
-     http://<gitea-host>:3000/api/v1/repos/icam/icam-docker/actions/workflows/hello.yml/dispatches
+     http://<gitea-host>:3000/api/v1/repos/icam/icam-web/actions/workflows/hello.yml/dispatches
    ```
 3. **실행 조회:**
    ```bash
    curl -s -H "Authorization: token <개인 토큰>" \
-     "http://<gitea-host>:3000/api/v1/repos/icam/icam-docker/actions/runs?limit=1"
+     "http://<gitea-host>:3000/api/v1/repos/icam/icam-web/actions/runs?limit=1"
    ```
 
 - 시험이 끝나면 개인 토큰은 삭제합니다.

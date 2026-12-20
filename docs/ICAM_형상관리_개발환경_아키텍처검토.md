@@ -139,7 +139,7 @@ flowchart LR
 
 ## 4. 형상관리 환경
 
-### 4.1 저장소 구조 (`icam/icam-docker`)
+### 4.1 저장소 구조 (`icam/icam-web`)
 
 ```
 db/

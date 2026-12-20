@@ -1,9 +1,9 @@
 #!/bin/sh
 # A4. 저장소 만들기
 #   사용: ops/03-repos.sh create        저장소 2개 만들기
-#         ops/03-repos.sh after-push    icam-docker 이력 push 뒤 기본 브랜치를 dev 로
+#         ops/03-repos.sh after-push    icam-web 이력 push 뒤 기본 브랜치를 dev 로
 #
-#   icam/icam-docker    본 저장소. 빈 상태로 만들고 개발 PC에서 이력 전체를 push 한다.
+#   icam/icam-web    본 저장소. 빈 상태로 만들고 개발 PC에서 이력 전체를 push 한다.
 #   icam/icam-template  새 프로젝트용 템플릿. CODEOWNERS·시험 워크플로를 넣고 dev·main 브랜치를 만든다.
 #                       브랜치 보호(04)를 걸어 두면, 템플릿으로 만든 저장소에 보호 규칙까지 복사된다
 #                       (POST /repos/{템플릿}/generate 의 protected_branch=true).
@@ -41,8 +41,8 @@ upload_template_files() {
 
 case "$MODE" in
   create)
-    create_repo icam-docker \
-      '{"name":"icam-docker","description":"ICAM2021 웹 전환","private":true,"auto_init":false,"default_branch":"dev"}' || true
+    create_repo icam-web \
+      '{"name":"icam-web","description":"ICAM2021 웹 전환","private":true,"auto_init":false,"default_branch":"dev"}' || true
 
     if create_repo icam-template \
       '{"name":"icam-template","description":"ICAM 새 프로젝트 템플릿","private":true,"auto_init":true,"readme":"Default","default_branch":"dev","template":true}'; then
@@ -52,13 +52,13 @@ case "$MODE" in
       ok "main 브랜치 (dev 에서)"
     fi
     log ""
-    log "다음: 개발 PC에서 icam-docker 이력 push → ops/03-repos.sh after-push"
+    log "다음: 개발 PC에서 icam-web 이력 push → ops/03-repos.sh after-push"
     ;;
   after-push)
-    log "저장소 $ORG/icam-docker 기본 브랜치"
-    api GET "/repos/$ORG/icam-docker/branches/dev"
+    log "저장소 $ORG/icam-web 기본 브랜치"
+    api GET "/repos/$ORG/icam-web/branches/dev"
     [ "$CODE" = 200 ] || fail "dev 브랜치가 없습니다. 먼저 push 하세요 ($CODE)"
-    api PATCH "/repos/$ORG/icam-docker" "{\"default_branch\":\"dev\"}"
+    api PATCH "/repos/$ORG/icam-web" "{\"default_branch\":\"dev\"}"
     [ "$CODE" = 200 ] || fail "기본 브랜치 변경 ($CODE)"
     ok "기본 브랜치 = dev"
     ;;

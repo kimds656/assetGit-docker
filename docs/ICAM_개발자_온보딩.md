@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File .\icam-setup.ps1 -Code 7KQ2-9XHM
 | 1 | 설치 도구 점검(1.1) | 없는 것을 목록으로 알림 |
 | 2 | 설정 코드로 포털에서 내 값 받기 | Gitea 주소, 아이디, 이메일, **새 git 토큰**, 개인 DB 계정·비밀번호, 개발 DB 주소 |
 | 3 | git 설정 | `user.name`, `user.email`, `core.autocrlf false`, `core.longpaths true`. 토큰은 **Git Credential Manager**에 저장(파일에 남기지 않음) |
-| 4 | 작업 폴더 만들기·받기 | `C:\PROJECT\source\icam-docker`에 `git clone`, `dev` 브랜치. 다른 위치는 `-Root`로 지정 |
+| 4 | 작업 폴더 만들기·받기 | `C:\PROJECT\source\icam-web`에 `git clone`, `dev` 브랜치. 다른 위치는 `-Root`로 지정 |
 | 5 | 접속정보 파일 만들기 | `%USERPROFILE%\.icam\db.env`. 권한은 **본인만 읽기**(ACL)로 설정 |
 | 6 | Tibero JDBC 드라이버 | 포털에서 받아 `%USERPROFILE%\.icam\lib\`에 두고 `TIBERO_JDBC_JAR`를 지정 |
 | 7 | 점검 `icam doctor` | 3장 |
@@ -85,7 +85,7 @@ powershell -ExecutionPolicy Bypass -File .\icam-setup.ps1 -Code 7KQ2-9XHM
 ### 1.5 작업 폴더 구조
 
 ```
-C:\PROJECT\source\icam-docker\        ← 저장소(작업 폴더). 모든 도구·설정이 여기에 들어 있다
+C:\PROJECT\source\icam-web\        ← 저장소(작업 폴더). 모든 도구·설정이 여기에 들어 있다
   web\backend, web\frontend            TOBE 소스
   db\                                  기준선·변경 스크립트·도구(db, load_personal)
   pb-drop\                             PB 수정본 받는 곳(병행기, git 제외)
@@ -146,7 +146,7 @@ ICAM_PERSONAL_ID=<ID>
 ## 4. 매일 하는 일 (받기·작업·올리기)
 
 ```powershell
-cd C:\PROJECT\source\icam-docker
+cd C:\PROJECT\source\icam-web
 git switch dev
 git pull                                   # 최신 받기
 git switch -c feature/<ID>-<내용>           # 작업 브랜치(직접 dev에 push 금지)
@@ -186,7 +186,7 @@ git add … ; git commit -m "…" ; git push -u origin feature/<ID>-<내용>
 
 | ID | 내용 |
 |---|---|
-| O1 | 표준 작업 폴더를 `C:\PROJECT\source\icam-docker`로 할지 |
+| O1 | ~~표준 작업 폴더~~ → **`C:\PROJECT\source\icam-web`으로 결정(2026-12-20)**. 저장소 이름 `icam/icam-web`. 지금 쓰는 PC의 `icam-docker` 폴더는 Gitea 이전 때 새로 받으면서 바꿈 |
 | O2 | 개발자도 개인 계정으로 공용 개발 DB를 조회할지(권고). 아니면 공용 읽기 계정(`ICAM_RO`)을 따로 나눠 줄지 |
 | O3 | Tibero JDBC 드라이버를 포털로 사내 배포해도 되는지(라이선스, A5) |
 | O4 | 설치기 코드 서명 여부(사내 코드 서명 인증서가 있으면 서명, 없으면 SHA-256 대조) |

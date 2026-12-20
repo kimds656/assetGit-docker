@@ -60,6 +60,7 @@
 | 항목 | 결정 | 결정일 | 근거 |
 |---|---|---|---|
 | 저장소 | 외부 GitHub → **사내 Gitea**(28.4). 옮기기 전까지는 GitHub에 push | 12-16 | 메모 |
+| 저장소 이름 | **`icam-web`**(Gitea `icam/icam-web`, 로컬 `C:\PROJECT\source\icam-web`). 기존 `icam-docker`는 Docker가 개발 PC·CI에서만 쓰는 도구라 바꿈. 로컬 폴더는 Gitea 이전 때 새로 받으면서 바꿈 | 12-20 | 개발자 온보딩 O1 |
 | 포털 | Gitea 엔진 위에 **별도 형상관리 포털**을 둠. 사용자는 Gitea 화면에 접속하지 않음 | 12-19 | [포털 설계서](ICAM_형상관리포털_설계서.md) |
 | 포털 인증 | 포털이 로그인 주체(**사내 AD를 LDAPS로 인증**). 협력사·비상 관리자만 포털 자체 계정(TOTP 필수). Gitea 작업은 서비스 토큰 + Sudo로 대행 | 12-19 | 포털 설계서 D3·D6 |
 | 포털 구성 | 포털 DB는 PostgreSQL 16 별도 컨테이너, Gitea와 같은 서버(`/data/scm-portal`), 가입은 관리자 승인제, HTTPS는 운영 전 필수 | 12-19 | 포털 설계서 D1~D5 |

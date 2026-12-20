@@ -30,7 +30,7 @@
 수정본은 **현행 `C:\ICAM2021` 폴더와 같은 구조(`img`, `kernel`) 그대로** 올립니다. 폴더 이름만 `ICAM2021_<받은날짜>`로 바꿉니다.
 
 ```
-C:\PROJECT\source\icam-docker\
+C:\PROJECT\source\icam-web\
 └─ pb-drop\
    ├─ ICAM2021_20261220\        ← 받은 날짜(YYYYMMDD). 반입할 때마다 새 폴더
    │  ├─ img\                   ← 그대로 복사(도구는 읽지 않음)
@@ -47,7 +47,7 @@ C:\PROJECT\source\icam-docker\
 - **명령:** 아래 PowerShell 명령은 고객 자료와 접속정보 파일을 빼고 복사합니다.
 
 ```powershell
-$d = "C:\PROJECT\source\icam-docker\pb-drop\ICAM2021_$(Get-Date -Format yyyyMMdd)"
+$d = "C:\PROJECT\source\icam-web\pb-drop\ICAM2021_$(Get-Date -Format yyyyMMdd)"
 robocopy C:\ICAM2021 $d /E /XD PDF TEMP Excel KOFIA SAFE_UPLOAD /XF *.ini *.bat *.exe *.pbd BLOBFILE
 ```
 
@@ -60,7 +60,7 @@ robocopy C:\ICAM2021 $d /E /XD PDF TEMP Excel KOFIA SAFE_UPLOAD /XF *.ini *.bat 
 
 ## 3. 실행 순서
 
-저장소 최상위(`C:\PROJECT\source\icam-docker`)에서 실행합니다.
+저장소 최상위(`C:\PROJECT\source\icam-web`)에서 실행합니다.
 
 ### 3-1. 작업 브랜치 만들기
 

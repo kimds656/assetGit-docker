@@ -17,7 +17,7 @@
 | `ops/00-admin-token.sh` | 〃 | 작업용 관리자 토큰 → `secrets/admin_token` (600, 화면에 출력 안 함) |
 | `ops/01-org-teams.sh` | 〃 | 조직 `icam`, 팀 `developers`·`db-approvers`·`admins` (A3) |
 | `ops/02-users.sh` + `users.txt.example` | 〃 | 사용자 생성, 팀 배정 (A3) |
-| `ops/03-repos.sh` | 〃 | `icam-docker`(빈 저장소), `icam-template`(템플릿) (A4) |
+| `ops/03-repos.sh` | 〃 | `icam-web`(빈 저장소), `icam-template`(템플릿) (A4) |
 | `ops/04-branch-protection.sh` + `payloads/` | 〃 | `dev`·`main` 보호 규칙 (A5) |
 | `ops/90-portal-api-test.sh` | 〃 | 포털 A안(Sudo) 가능 여부 시험 T1~T4 |
 | `ops/99-revoke-admin-token.sh` | 〃 | 작업용 토큰 폐기 |
@@ -70,14 +70,14 @@ ops/03-repos.sh create
 ```
 개발 PC에서 이력 전체 push:
 ```bash
-git remote add gitea http://<gitea-host>:3000/icam/icam-docker.git
+git remote add gitea http://<gitea-host>:3000/icam/icam-web.git
 git push gitea <통합 브랜치>:dev           # dev 시작점은 결정 필요 (적용절차 7장 5번)
 git push gitea --all && git push gitea --tags
 ```
 서버에서:
 ```bash
 ops/03-repos.sh after-push                 # 기본 브랜치 = dev
-ops/04-branch-protection.sh                # icam-docker, icam-template 의 dev·main
+ops/04-branch-protection.sh                # icam-web, icam-template 의 dev·main
 ```
 
 ### 4. 실행기 (A6~A7)

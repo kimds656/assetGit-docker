@@ -116,7 +116,7 @@ flowchart LR
     direction TB
     VS["VS Code<br/>백엔드·프론트 편집·디버깅"]
     CC["Claude Code<br/>에이전트·스킬·CLAUDE.md"]
-    REPO[("로컬 Git 저장소<br/>icam-docker")]
+    REPO[("로컬 Git 저장소<br/>icam-web")]
     LH["localhost<br/>API :8080 · 화면 :5173<br/>(Docker: 28080 · 28088)"]
     H2[("H2 (MODE=Oracle)<br/>가짜 데이터")]
     VS --> REPO
@@ -187,14 +187,14 @@ flowchart LR
 2. Gitea에서 빈 저장소 `ICAM/icam` 생성(또는 Gitea "마이그레이션" 기능으로 GitHub에서 직접 가져오기 — 이슈·PR까지 옮기려면 이 방법).
 3. 전체 미러 푸시:
    ```powershell
-   git push --mirror https://git.<사내도메인>/ICAM/icam.git
+   git push --mirror https://git.<사내도메인>/icam/icam-web.git
    ```
 4. 개발 PC 원격 교체(GitHub는 `github`로 남겨 두었다가 안정화 후 보관 처리):
    ```powershell
    git remote rename origin github
    ```
    ```powershell
-   git remote add origin https://git.<사내도메인>/ICAM/icam.git
+   git remote add origin https://git.<사내도메인>/icam/icam-web.git
    ```
 5. 보호 브랜치: `main` 직접 푸시 금지, PR 승인 1명 이상 + CI 통과 필수.
 6. `.github/` 폴더: Gitea Actions는 `.gitea/workflows/`를 우선 읽고 없으면 `.github/workflows/`를 읽는다. 새 워크플로는 `.gitea/workflows/`에 둔다.
@@ -231,7 +231,7 @@ flowchart LR
 
 이미 갖춰진 것: `CLAUDE.md`(프로젝트 규칙), `.claude/agents/`(13개 에이전트), `.claude/skills/`(4개 스킬), `.claude/settings.json`(고객자료 읽기·원본 수정 차단). 추가로 할 일:
 
-1. **실행 위치**: 저장소 루트(`icam-docker`)에서 `claude` 실행 → CLAUDE.md·에이전트가 자동 적용. VS Code에서는 Claude Code 확장 패널 또는 통합 터미널에서 실행.
+1. **실행 위치**: 저장소 루트(`icam-web`)에서 `claude` 실행 → CLAUDE.md·에이전트가 자동 적용. VS Code에서는 Claude Code 확장 패널 또는 통합 터미널에서 실행.
 2. **Gitea 연동** (GitHub 전용 기능 대체)
    - PR·이슈: `tea` CLI 사용. 예) `tea pulls create --base main --head feat/w_xxx --title "..."`. 허용 규칙에 `Bash(tea pulls *)` 등을 추가하면 확인 창이 줄어든다.
    - 또는 Gitea 공식 MCP 서버(gitea-mcp)를 `.mcp.json`에 등록 — 토큰은 **환경변수로만** 넘기고 `.mcp.json`에 값을 적지 않는다. (도입 시 라이선스·버전 확인)
