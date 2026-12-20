@@ -1,0 +1,71 @@
+import { useQuery } from '@tanstack/react-query';
+import { Layout, Menu, Select, Space, Button, Typography } from 'antd';
+import type { MenuProps } from 'antd';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { api, post } from '../api/client';
+import { isPortalAdmin, useSession } from '../store/session';
+
+interface SystemView {
+  systemId: string;
+  name: string;
+  giteaOrg: string;
+  extensions: string[];
+}
+
+/** 공통 틀: 머리글(시스템 선택·사용자), 왼쪽 메뉴. 확장 메뉴는 고른 시스템에 켜진 것만(포털 설계서 1.5). */
+export default function AppLayout() {
+  const { user, systemId, setSystem, setUser } = useSession();
+  const nav = useNavigate();
+  const loc = useLocation();
+  const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<SystemView[]>('/systems') });
+
+  const items: MenuProps['items'] = [
+    { key: '/', label: '홈' },
+    { key: '/repos', label: '프로젝트' },
+  ];
+  if (isPortalAdmin(user)) {
+    items.push({
+      key: 'admin',
+      label: '관리',
+      children: [
+        { key: '/admin/gitea-server', label: 'Gitea 서버' },
+        { key: '/admin/db-connections', label: 'DB 접속 정보' },
+      ],
+    });
+  }
+
+  const logout = async () => {
+    await post('/auth/logout').catch(() => undefined);
+    setUser(null);
+  };
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Layout.Header style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#fff', borderBottom: '1px solid #eee' }}>
+        <Typography.Title level={4} style={{ margin: 0 }}>asset-cms</Typography.Title>
+        <Select
+          style={{ width: 220 }}
+          placeholder="전체 시스템"
+          allowClear
+          value={systemId ?? undefined}
+          onChange={(v) => setSystem(v ?? null)}
+          loading={systems.isLoading}
+          options={(systems.data ?? []).map((s) => ({ value: s.systemId, label: s.name }))}
+          notFoundContent={systems.isError ? (systems.error as Error).message : '속한 시스템이 없습니다'}
+        />
+        <Space style={{ marginLeft: 'auto' }}>
+          <span>{user?.displayName ?? user?.loginName}</span>
+          <Button size="small" onClick={logout}>로그아웃</Button>
+        </Space>
+      </Layout.Header>
+      <Layout>
+        <Layout.Sider width={200} theme="light">
+          <Menu mode="inline" selectedKeys={[loc.pathname]} defaultOpenKeys={['admin']} items={items} onClick={(e) => nav(e.key)} />
+        </Layout.Sider>
+        <Layout.Content style={{ padding: 24 }}>
+          <Outlet />
+        </Layout.Content>
+      </Layout>
+    </Layout>
+  );
+}

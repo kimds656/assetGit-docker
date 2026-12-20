@@ -1,0 +1,7 @@
+# 서버에서 만드는 실제 값·데이터는 저장소에 올리지 않는다
+.env
+secrets/
+certs/
+data/
+backups/
+ops/users.txt

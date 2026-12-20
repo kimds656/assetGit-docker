@@ -1,7 +1,7 @@
 # asset-cms 형상관리 시스템 구성 방안 (통합 정리)
 
 - 작성 2026-12-20 · 대상: 프로젝트 관리자, 아키텍트, 개발 리더, 플랫폼·DB 관리자
-- 이 폴더(`cms-docker`)의 문서 28개와 배포 자료(`deploy/gitea-docker`), 도구(`tools/`, `db/tools/`)를 읽고 **지금 기준의 구성안 하나**로 묶었다.
+- 이 폴더(`cms-docker`)의 문서 28개와 배포 자료(당시 `deploy/gitea-docker`, 지금은 `deploy/asset-cms`로 합침), 도구(`tools/`, `db/tools/`)를 읽고 **지금 기준의 구성안 하나**로 묶었다.
 - 문서끼리 다르면 **asset-cms 문서(12-19~12-20, 원래 이 폴더에 있던 5개)가 ICAM에서 복사해 온 문서보다 우선**한다. 다른 곳은 7장에 모았다.
 - 서버 주소·계정·비밀번호는 적지 않는다. 표기: **[확정]**, **[권고]**, **[결정 필요]**, **[확인 필요]**
 
@@ -240,7 +240,7 @@ icam-docker/
 
 | 단계 | 내용 | 끝 기준 | 바탕 자료 |
 |---|---|---|---|
-| **0. 엔진 준비** | Gitea 백업, Actions 켜기, 조직·팀·사용자, 저장소 이전(GitHub → Gitea), 브랜치 보호, 실행기(별도 VM), HTTPS, Sudo 시험 T1~T10 | 시험 결과 표, `hello` 워크플로 성공 | `deploy/gitea-docker/` (ops 00~04, 90) |
+| **0. 엔진 준비** | Gitea 백업, Actions 켜기, 조직·팀·사용자, 저장소 이전(GitHub → Gitea), 브랜치 보호, 실행기(별도 VM), HTTPS, Sudo 시험 T1~T10 | 시험 결과 표, `hello` 워크플로 성공 | `deploy/asset-cms/` (Gitea 포함 compose, ops 00~04, 90) |
 | **1. 형상관리** | asset-cms 1차: AD 로그인·가입 승인, 코드·커밋·브랜치, PR·리뷰·병합, 파이프라인 화면, git 토큰, 감사, 사용가이드 | 개발자 3명이 Gitea 화면 없이 PR 1건 병합 | 포털 설계서 7장(차수 1), `docs/guide/` |
 | **2. CI** | 미러(Maven·npm·이미지·액션), 빌드 템플릿, `build` 필수 검사, 산출물 보관 | 검사 통과가 병합 조건, 빌드 중 외부 접속 0건 | 시스템정의서 9장 |
 | **3. DB 형상** | 기준선 일괄 커밋(약 2,932개 원문) + 왕복 시험, `db` 도구·적용기(Java), `db/admin`으로 `ICAM_WORK`·`ICAM_CI` 생성, `db-pr`·`db-deploy-dev`·`db-drift`, 선점 화면 | DB 변경 PR 1건이 선점 → 작업 스키마 → 검증 → 승인 → 개발 DB까지 화면에 보임 | DB 3단계, 구현방안 |
@@ -264,7 +264,9 @@ icam-docker/
 | 5 | **환경 단수**: 통합정리는 검증 DB 필수(A3) / 시스템정의서는 개발·운영 2단으로 시작 | 2단으로 시작하되, 운영 마스킹 사본 검증 DB를 4~5단계 사이에 추가하는 것을 권고 **[결정 필요]** |
 | 6 | **Gitea 사용자 ID = 스키마 ID** (`ICAM_TEST01`): 개인 스키마 전제 | 공용 작업 스키마에서는 "작업 스키마 접속 계정 개인별"일 때만 의미가 있음. 규칙은 유지(이력에 사람을 남기는 용도) |
 
-### 7.1 `deploy/gitea-docker`에서 고칠 것
+### 7.1 Gitea 설정 자료에서 고칠 것 (지금 위치: `deploy/asset-cms`)
+
+2026-12-20: 기존 Gitea에 덧붙이던 `deploy/gitea-docker`는 쓰지 않기로 하고, Gitea를 asset-cms compose 안에 넣었다. 아래 표의 compose·`.env` 항목(실행기 분리, `DEFAULT_ACTIONS_URL=self`)은 새 compose에 반영했다. 나머지(보호 규칙·CODEOWNERS·팀)는 아직 그대로다.
 
 | 파일 | 지금 | 고칠 것 |
 |---|---|---|
@@ -318,6 +320,6 @@ icam-docker/
 | DB 3단계·모든 작업 asset-cms | [DB_형상관리방안_3단계.md](DB_형상관리방안_3단계.md) |
 | 원문 추출·적용 방법 | [DB원문_추출적용_구현방안.md](DB원문_추출적용_구현방안.md) |
 | 화면·보안·물리 배치 | [ICAM_형상관리시스템_분석설계서.md](ICAM_형상관리시스템_분석설계서.md), [ICAM_형상관리포털_설계서.md](ICAM_형상관리포털_설계서.md), [ICAM_형상관리포털_Gitea_API_대응표.md](ICAM_형상관리포털_Gitea_API_대응표.md) |
-| Gitea 설치 | [ICAM_Gitea_적용절차.md](ICAM_Gitea_적용절차.md), [deploy/gitea-docker](../deploy/gitea-docker/README.md) |
+| Gitea 설치 | [ICAM_Gitea_적용절차.md](ICAM_Gitea_적용절차.md), [deploy/asset-cms](../deploy/asset-cms/README.md) |
 | 병행기·컷오버 | [ICAM_소스관리_전체흐름.md](ICAM_소스관리_전체흐름.md), [ICAM_PB변경_현행화절차.md](ICAM_PB변경_현행화절차.md) |
 | ICAM 결정 현황 | [ICAM_아키텍처_통합정리.md](ICAM_아키텍처_통합정리.md) |

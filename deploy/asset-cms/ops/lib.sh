@@ -1,6 +1,6 @@
 #!/bin/sh
 # ICAM Gitea 운영 스크립트 공통 함수
-# - 서버(/data/gitea-docker)에서 root 로 실행한다고 가정
+# - 서버(/data/asset-cms)에서 root 로 실행한다고 가정
 # - 필요 도구: sh, curl, sed, grep, base64 (jq 불필요)
 # - 관리자 토큰은 secrets/admin_token 파일에서만 읽는다. 화면·명령행에 남기지 않는다.
 

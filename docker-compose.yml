@@ -1,0 +1,151 @@
+# asset-cms 개발 PC 통합 실행 (전체 구성: 화면·서버·플랫폼 DB + Gitea·Gitea DB, 실행기는 선택)
+#   처음 한 번:  powershell -ExecutionPolicy Bypass -File scripts/local-init.ps1
+#               (비밀값 파일 → 볼륨 asset-cms-secrets, Gitea 서비스 계정·토큰, 시험 조직·사용자, 전체 기동)
+#   그 뒤:      docker compose up -d --build
+#   서버 시험:  docker compose build --build-arg SKIP_TESTS=false backend
+#   실행기:     docker compose --profile runner up -d runner   (secrets/runner_token 을 채운 뒤 local-init 다시 실행)
+# 포트는 127.0.0.1 에만 연다. 운영 서버 배포는 deploy/asset-cms/ 를 쓴다.
+# 소스 폴더를 컨테이너에 붙이지(bind mount) 않는다: exFAT·네트워크 드라이브에서는 Docker Desktop 이 붙이지 못한다.
+# 비밀값은 secrets/ 파일을 local-init 이 볼륨 asset-cms-secrets 로 복사해 /run/secrets 에 읽기 전용으로 붙인다.
+name: asset-cms
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args: { REGISTRY: "${REGISTRY:-}", NPM_REGISTRY: "${NPM_REGISTRY:-}" }
+    image: asset-cms-frontend:dev
+    depends_on: [backend]
+    ports: ["127.0.0.1:${CMS_WEB_PORT:-18088}:80"]
+    logging: *logging
+
+  backend:
+    build:
+      context: ./backend
+      args: { REGISTRY: "${REGISTRY:-}", SKIP_TESTS: "true" }
+    image: asset-cms-backend:dev
+    depends_on:
+      cms-db: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: ${CMS_PROFILE:-local}
+      ASSET_CMS_COOKIE_SECURE: "false"
+      CMS_DB_URL: jdbc:postgresql://cms-db:5432/assetcms
+      CMS_DB_USER: assetcms
+      CMS_DB_PASSWORD_FILE: /run/secrets/cms_db_password
+      GITEA_BASE_URL: http://gitea:3000
+      GITEA_SERVICE_TOKEN_FILE: /run/secrets/gitea_service_token
+      WEBHOOK_SECRET_FILE: /run/secrets/webhook_secret
+      MASTER_KEY_FILE: /run/secrets/master_key
+      JDBC_DRIVER_DIR: /opt/jdbc
+      TZ: Asia/Seoul
+    volumes:
+      - secrets:/run/secrets:ro
+      # 상용 JDBC 드라이버(Tibero 등). 저장소·이미지에 넣지 않는다. local-init 이 JDBC_DRIVER_DIR_HOST 의 jar 를 복사
+      - jdbc:/opt/jdbc:ro
+    ports: ["127.0.0.1:${CMS_API_PORT:-18080}:8080"]
+    logging: *logging
+
+  cms-db:
+    image: ${REGISTRY:-}postgres:16
+    environment:
+      POSTGRES_DB: assetcms
+      POSTGRES_USER: assetcms
+      POSTGRES_PASSWORD_FILE: /run/secrets/cms_db_password
+      TZ: Asia/Seoul
+    volumes:
+      - cms-db-data:/var/lib/postgresql/data
+      - secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U assetcms -d assetcms"]
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  # 저장소 엔진. 서버에서도 같은 구성으로 asset-cms compose 안에 둔다(deploy/asset-cms/docker-compose.yml).
+  gitea:
+    image: ${REGISTRY:-}gitea/gitea:28.4
+    depends_on:
+      gitea-db: { condition: service_healthy }
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: gitea-db:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: gitea
+      GITEA__database__PASSWD__FILE: /run/secrets/gitea_db_password
+      GITEA__server__ROOT_URL: http://localhost:${GITEA_HTTP_PORT:-13000}/
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:-13222}
+      GITEA__security__INSTALL_LOCK: "true"
+      # 서버(icamdev)와 같은 계정 정책: 가입 차단, 로그인해야 열람, 아이디 변경 금지, 개인 저장소·조직 생성 금지
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__service__DEFAULT_KEEP_EMAIL_PRIVATE: "true"
+      GITEA__service__DEFAULT_ALLOW_CREATE_ORGANIZATION: "false"
+      GITEA__repository__MAX_CREATION_LIMIT: "0"
+      GITEA__user__USER_DISABLED_FEATURES: change_username,manage_ssh_keys
+      GITEA__actions__ENABLED: "true"
+      GITEA__actions__DEFAULT_ACTIONS_URL: ${GITEA_DEFAULT_ACTIONS_URL:-github}
+      # asset-cms 서버(backend)로 웹훅을 보내려면 사내 주소를 허용해야 한다(포털 설계서 5.3)
+      GITEA__webhook__ALLOWED_HOST_LIST: private,loopback
+      TZ: Asia/Seoul
+    volumes:
+      - gitea-data:/data
+      - secrets:/run/secrets:ro
+    ports:
+      - "127.0.0.1:${GITEA_HTTP_PORT:-13000}:3000"
+      - "127.0.0.1:${GITEA_SSH_PORT:-13222}:22"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/healthz || exit 1"]
+      interval: 10s
+      retries: 30
+    logging: *logging
+
+  gitea-db:
+    image: ${REGISTRY:-}postgres:16
+    environment:
+      POSTGRES_DB: gitea
+      POSTGRES_USER: gitea
+      POSTGRES_PASSWORD_FILE: /run/secrets/gitea_db_password
+    volumes:
+      - gitea-db-data:/var/lib/postgresql/data
+      - secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitea -d gitea"]
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  # 빌드 실행기(선택). DB·운영 실행기는 별도 VM 권고(asset-cms_구성방안.md 7.1)
+  runner:
+    profiles: ["runner"]
+    image: ${REGISTRY:-}gitea/act_runner:${ACT_RUNNER_TAG:-0.6.1}
+    depends_on:
+      gitea: { condition: service_healthy }
+    environment:
+      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /run/secrets/runner_token
+      GITEA_RUNNER_NAME: local-build-runner
+      GITEA_RUNNER_LABELS: build:docker://${REGISTRY:-}eclipse-temurin:21-jdk
+    volumes:
+      - secrets:/run/secrets:ro
+      - runner-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging: *logging
+
+volumes:
+  cms-db-data:
+  gitea-data:
+  gitea-db-data:
+  runner-data:
+  # local-init 이 만들고 채운다(없으면 기동 실패 → local-init 을 먼저 실행)
+  secrets:
+    external: true
+    name: asset-cms-secrets
+  jdbc:
+    external: true
+    name: asset-cms-jdbc

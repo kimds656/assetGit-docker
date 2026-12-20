@@ -1,0 +1,19 @@
+package com.assetcms.core.system;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
+
+@Mapper
+public interface SystemMapper {
+    @Select("SELECT system_id, name, gitea_org, status FROM scm_system WHERE status = 'ACTIVE' ORDER BY system_id")
+    List<SystemRow> findActive();
+
+    @Select("SELECT system_id, name, gitea_org, status FROM scm_system WHERE system_id = #{id}")
+    SystemRow find(@Param("id") String systemId);
+
+    @Select("SELECT ext_id FROM scm_system_ext WHERE system_id = #{id} AND enabled ORDER BY ext_id")
+    List<String> enabledExtensions(@Param("id") String systemId);
+}

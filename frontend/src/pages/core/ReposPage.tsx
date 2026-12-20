@@ -1,0 +1,46 @@
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Input, Table } from 'antd';
+import { useState } from 'react';
+import { api } from '../../api/client';
+import { useSession } from '../../store/session';
+
+interface Repo {
+  id: number;
+  full_name: string;
+  description: string;
+  updated_at: string;
+  default_branch: string;
+}
+interface Page<T> { items: T[]; total: number }
+
+/** SCM-100 프로젝트 목록. Gitea 가 이 사용자에게 보여 주는 저장소만(Sudo). */
+export default function ReposPage() {
+  const { systemId } = useSession();
+  const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<{ systemId: string; giteaOrg: string }[]>('/systems') });
+  const org = systems.data?.find((s) => s.systemId === systemId)?.giteaOrg;
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const params = new URLSearchParams({ page: String(page), limit: '20' });
+  if (q) params.set('q', q);
+  if (org) params.set('org', org);
+  const repos = useQuery({ queryKey: ['repos', q, page, org], queryFn: () => api<Page<Repo>>(`/repos?${params}`) });
+
+  return (
+    <>
+      <Input.Search placeholder="저장소 검색" allowClear onSearch={(v) => { setQ(v); setPage(1); }} style={{ width: 320, marginBottom: 16 }} />
+      {repos.isError && <Alert type="error" message={(repos.error as Error).message} style={{ marginBottom: 16 }} />}
+      <Table<Repo>
+        rowKey="id"
+        loading={repos.isLoading}
+        dataSource={repos.data?.items}
+        pagination={{ current: page, pageSize: 20, total: repos.data?.total, onChange: setPage }}
+        columns={[
+          { title: '저장소', dataIndex: 'full_name' },
+          { title: '설명', dataIndex: 'description' },
+          { title: '기본 브랜치', dataIndex: 'default_branch', width: 120 },
+          { title: '바뀐 시각', dataIndex: 'updated_at', width: 200 },
+        ]}
+      />
+    </>
+  );
+}

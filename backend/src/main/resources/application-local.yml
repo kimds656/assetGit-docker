@@ -1,0 +1,22 @@
+# 개발 PC 전용(SPRING_PROFILES_ACTIVE=local). 가짜 계정, http 쿠키 허용, 개발 시드 데이터.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/local
+
+asset-cms:
+  auth:
+    mode: local
+    # 개발 전용 가짜 계정. 아이디 = Gitea 아이디(local-init 이 Gitea 에 같은 아이디를 만든다).
+    dev-users:
+      - username: dev-admin
+        password: "{noop}dev-admin-pw"
+        roles: [PORTAL_ADMIN]
+      - username: dev01
+        password: "{noop}dev01-pw"
+        roles: []
