@@ -58,6 +58,8 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/auth/login", "/api/hooks/**").permitAll()
+                // 도구용(db 명령): 세션 대신 개인 Gitea 토큰으로 컨트롤러가 직접 확인한다. 조회만 연다.
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tool/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("PORTAL_ADMIN")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll())

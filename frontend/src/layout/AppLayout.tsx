@@ -17,12 +17,19 @@ export default function AppLayout() {
   const { user, systemId, setSystem, setUser } = useSession();
   const nav = useNavigate();
   const loc = useLocation();
+  const menuKey = loc.pathname.startsWith('/repos') ? '/repos' : loc.pathname;
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<SystemView[]>('/systems') });
 
   const items: MenuProps['items'] = [
     { key: '/', label: '홈' },
     { key: '/repos', label: '프로젝트' },
   ];
+  // 확장 메뉴: 고른 시스템에 켜진 것만. 시스템을 안 골랐으면 속한 시스템 중 하나라도 켜져 있을 때.
+  const selected = systems.data?.find((s) => s.systemId === systemId);
+  const hasExt = (ext: string) => (selected ? selected.extensions.includes(ext) : !!systems.data?.some((s) => s.extensions.includes(ext)));
+  if (hasExt('dbconfig')) {
+    items.push({ key: 'dbconfig', label: 'DB 형상', children: [{ key: '/ext/dbconfig/locks', label: '작업 선점' }] });
+  }
   if (isPortalAdmin(user)) {
     items.push({
       key: 'admin',
@@ -60,7 +67,7 @@ export default function AppLayout() {
       </Layout.Header>
       <Layout>
         <Layout.Sider width={200} theme="light">
-          <Menu mode="inline" selectedKeys={[loc.pathname]} defaultOpenKeys={['admin']} items={items} onClick={(e) => nav(e.key)} />
+          <Menu mode="inline" selectedKeys={[menuKey]} defaultOpenKeys={['admin', 'dbconfig']} items={items} onClick={(e) => nav(e.key)} />
         </Layout.Sider>
         <Layout.Content style={{ padding: 24 }}>
           <Outlet />

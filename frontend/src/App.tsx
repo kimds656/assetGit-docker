@@ -7,6 +7,11 @@ import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/core/LoginPage';
 import HomePage from './pages/core/HomePage';
 import ReposPage from './pages/core/ReposPage';
+import RepoPage from './pages/repo/RepoPage';
+import CommitPage from './pages/repo/CommitPage';
+import PullPage from './pages/repo/PullPage';
+import PullNewPage from './pages/repo/PullNewPage';
+import DbLocksPage from './pages/ext/dbconfig/DbLocksPage';
 import GiteaServerPage from './pages/admin/GiteaServerPage';
 import DbConnectionsPage from './pages/admin/DbConnectionsPage';
 
@@ -29,6 +34,11 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route path="repos" element={<ReposPage />} />
+        <Route path="repos/:owner/:repo" element={<RepoPage />} />
+        <Route path="repos/:owner/:repo/commits/:sha" element={<CommitPage />} />
+        <Route path="repos/:owner/:repo/pulls/new" element={<PullNewPage />} />
+        <Route path="repos/:owner/:repo/pulls/:n" element={<PullPage />} />
+        <Route path="ext/dbconfig/locks" element={<DbLocksPage />} />
         {isPortalAdmin(user) && (
           <>
             <Route path="admin/gitea-server" element={<GiteaServerPage />} />

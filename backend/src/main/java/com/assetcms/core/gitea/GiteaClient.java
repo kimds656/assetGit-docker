@@ -33,6 +33,13 @@ public class GiteaClient {
         return new Calls(rest(settings.current(), giteaUsername));
     }
 
+    /** 사용자 본인의 토큰으로 부른다(도구 API 의 인증 확인용). 서비스 토큰·Sudo 를 쓰지 않는다. */
+    public Calls withUserToken(String userToken) {
+        if (userToken == null || userToken.isBlank()) throw new IllegalArgumentException("토큰 없음");
+        GiteaConnection c = settings.current();
+        return new Calls(rest(new GiteaConnection(c.baseUrl(), c.gitUrl(), userToken, c.source()), null));
+    }
+
     public Calls admin() {
         return new Calls(rest(settings.current(), null));
     }
@@ -57,10 +64,23 @@ public class GiteaClient {
                 .baseUrl(stripSlash(c.baseUrl()) + "/api/v1")
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "token " + c.token())
                 .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {
-                    throw new GiteaException(res.getStatusCode().value(), "Gitea " + res.getStatusCode().value());
+                    throw new GiteaException(res.getStatusCode().value(), giteaMessage(res.getBody()));
                 });
         if (sudo != null) b.defaultHeader("Sudo", sudo);
         return b.build();
+    }
+
+    /** Gitea 오류 본문의 message. 비밀값이 들어갈 자리가 아니므로 그대로 옮긴다(최대 300자). */
+    private static String giteaMessage(java.io.InputStream body) {
+        try (body) {
+            byte[] b = body.readNBytes(8192);
+            JsonNode n = new com.fasterxml.jackson.databind.ObjectMapper().readTree(b);
+            String m = n == null ? null : n.path("message").asText(null);
+            if (m == null || m.isBlank()) return null;
+            return m.length() > 300 ? m.substring(0, 300) : m;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static String stripSlash(String s) {
@@ -91,11 +111,31 @@ public class GiteaClient {
                     return u.build();
                 }).retrieve().toEntity(JsonNode.class);
                 JsonNode body = res.getBody();
-                JsonNode arr = body != null && body.has("data") ? body.get("data") : body;
+                JsonNode arr = body;
+                if (body != null && body.has("data")) arr = body.get("data");
+                else if (body != null && body.has("workflow_runs")) arr = body.get("workflow_runs");
                 List<JsonNode> items = new ArrayList<>();
                 if (arr != null && arr.isArray()) arr.forEach(items::add);
                 String total = res.getHeaders().getFirst("X-Total-Count");
+                if (total == null && body != null && body.has("total_count")) total = body.get("total_count").asText();
                 return new Page(items, total == null ? items.size() : Long.parseLong(total));
+            } catch (ResourceAccessException e) {
+                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+            }
+        }
+
+        /** diff·raw 처럼 글자로 받는 것. */
+        public String text(String path, Object... uriVars) {
+            try {
+                return rest.get().uri(path, uriVars).retrieve().body(String.class);
+            } catch (ResourceAccessException e) {
+                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+            }
+        }
+
+        public JsonNode post(String path, Object body, Object... uriVars) {
+            try {
+                return rest.post().uri(path, uriVars).body(body == null ? Map.of() : body).retrieve().body(JsonNode.class);
             } catch (ResourceAccessException e) {
                 throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
             }

@@ -30,7 +30,7 @@ public class RepoController {
         query.put("page", Math.max(page, 1));
         query.put("limit", Math.min(Math.max(limit, 1), 50));
         if (org != null && !org.isBlank()) {
-            return g.page("/orgs/" + org + "/repos", query);
+            return g.page("/orgs/" + RepoNames.org(org) + "/repos", query);
         }
         query.put("q", q);
         return g.page("/repos/search", query);

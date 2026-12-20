@@ -39,7 +39,8 @@ public class GlobalExceptionHandler {
         switch (e.status()) {
             case 401, 403 -> { code = "E_FORBIDDEN"; message = "권한이 없습니다."; }
             case 404 -> { code = "E_NOT_FOUND"; message = "없습니다."; }
-            case 409 -> { code = "E_CONFLICT"; message = "다른 사람이 먼저 고쳤습니다. 다시 읽어 주세요."; }
+            case 409 -> { code = "E_CONFLICT"; message = e.getMessage() != null ? "충돌: " + e.getMessage() : "다른 사람이 먼저 고쳤습니다. 다시 읽어 주세요."; }
+            case 405, 422 -> { code = "E_GITEA_REJECTED"; message = "저장소 엔진이 거절했습니다" + (e.getMessage() != null ? ": " + e.getMessage() : "."); }
             case 503 -> { code = "E_GITEA_UNAVAILABLE"; message = e.getMessage(); }
             default -> { code = "E_GITEA"; message = "저장소 엔진 오류(" + e.status() + ")"; }
         }

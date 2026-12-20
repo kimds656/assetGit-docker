@@ -14,6 +14,9 @@ public interface SystemMapper {
     @Select("SELECT system_id, name, gitea_org, status FROM scm_system WHERE system_id = #{id}")
     SystemRow find(@Param("id") String systemId);
 
+    @Select("SELECT system_id, name, gitea_org, status FROM scm_system WHERE gitea_org = #{org}")
+    SystemRow findByOrg(@Param("org") String giteaOrg);
+
     @Select("SELECT ext_id FROM scm_system_ext WHERE system_id = #{id} AND enabled ORDER BY ext_id")
     List<String> enabledExtensions(@Param("id") String systemId);
 }

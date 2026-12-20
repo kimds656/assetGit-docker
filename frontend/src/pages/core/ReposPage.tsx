@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Input, Table } from 'antd';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useSession } from '../../store/session';
+import { fmtTime } from '../../util/format';
 
 interface Repo {
   id: number;
@@ -23,6 +25,7 @@ export default function ReposPage() {
   const params = new URLSearchParams({ page: String(page), limit: '20' });
   if (q) params.set('q', q);
   if (org) params.set('org', org);
+  const nav = useNavigate();
   const repos = useQuery({ queryKey: ['repos', q, page, org], queryFn: () => api<Page<Repo>>(`/repos?${params}`) });
 
   return (
@@ -34,11 +37,12 @@ export default function ReposPage() {
         loading={repos.isLoading}
         dataSource={repos.data?.items}
         pagination={{ current: page, pageSize: 20, total: repos.data?.total, onChange: setPage }}
+        onRow={(r) => ({ onClick: () => nav(`/repos/${r.full_name}`), style: { cursor: 'pointer' } })}
         columns={[
           { title: '저장소', dataIndex: 'full_name' },
           { title: '설명', dataIndex: 'description' },
           { title: '기본 브랜치', dataIndex: 'default_branch', width: 120 },
-          { title: '바뀐 시각', dataIndex: 'updated_at', width: 200 },
+          { title: '바뀐 시각', dataIndex: 'updated_at', width: 200, render: (v: string) => fmtTime(v) },
         ]}
       />
     </>
