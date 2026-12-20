@@ -1,0 +1,36 @@
+#!/bin/sh
+# A3-1. 조직 icam 과 팀 3개 만들기 (이미 있으면 건너뜀)
+#   사용: ops/01-org-teams.sh
+#
+#   팀            권한     모든 저장소   용도
+#   developers    write    예            개발
+#   db-approvers  write    예            DB 변경 PR 승인 (2명 이상 두기)
+#   admins        admin    예            스키마 생성 등 관리 작업, 워크플로 변경 병합
+. "$(dirname "$0")/lib.sh"
+need_token
+
+log "조직 $ORG"
+api GET "/orgs/$ORG"
+if [ "$CODE" = 200 ]; then
+  skip "이미 있음"
+else
+  api POST "/orgs" "{\"username\":\"$ORG\",\"full_name\":\"ICAM\",\"visibility\":\"private\",\"repo_admin_change_team_access\":false}"
+  [ "$CODE" = 201 ] || fail "조직 생성 ($CODE)"
+  ok "생성"
+fi
+
+UNITS='"units_map":{"repo.code":"PERM","repo.issues":"PERM","repo.pulls":"PERM","repo.releases":"PERM","repo.wiki":"PERM","repo.projects":"PERM","repo.actions":"PERM","repo.ext_issues":"read","repo.ext_wiki":"read"}'
+
+make_team() {
+  _name=$1; _perm=$2; _desc=$3
+  log "팀 $_name"
+  if [ -n "$(team_id "$_name")" ]; then skip "이미 있음"; return; fi
+  _units=$(printf '%s' "$UNITS" | sed "s/PERM/$_perm/g")
+  api POST "/orgs/$ORG/teams" "{\"name\":\"$_name\",\"description\":\"$_desc\",\"permission\":\"$_perm\",\"includes_all_repositories\":true,\"can_create_org_repo\":false,$_units}"
+  [ "$CODE" = 201 ] || fail "팀 생성 ($CODE)"
+  ok "생성 (권한 $_perm, 모든 저장소)"
+}
+
+make_team developers   write "개발"
+make_team db-approvers write "DB 변경 PR 승인"
+make_team admins       admin "관리 작업, 워크플로 변경 병합"

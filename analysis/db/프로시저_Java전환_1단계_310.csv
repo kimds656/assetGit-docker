@@ -1,0 +1,311 @@
+﻿owner,name,type,lines,tier,ref_cursor,web_direct,pb_direct,reach,web_mappers
+ICAM,CEILNUM,FUNCTION,11,S,,,,웹+PB,
+ICAM,EXT_SHELL,PROCEDURE,5,S,,,,웹+PB,
+ICAM,F_051_NM,FUNCTION,16,S,,,,웹+PB,
+ICAM,F_20402,FUNCTION,31,S,,Y,Y,웹+PB,sjb110
+ICAM,F_3BF_YMD,FUNCTION,24,S,,Y,Y,웹+PB,cronrecvfilelook
+ICAM,F_BACKGROUND_COLOR,FUNCTION,23,S,,Y,Y,웹+PB,ksd301 sja040
+ICAM,F_BALH_NM,FUNCTION,33,S,,Y,Y,웹+PB,code60 mon2task pzze050 scm5cjnma sgm5jmnma sgm6jmnma sjc110 sje010 sje0101 sje0102 sje0103 sjm5jjnma sjue130g15 sjue140 sjue160 sjue170 syjs065 syjs065kfs
+ICAM,F_BMSUIK_RT,FUNCTION,51,M,,Y,Y,웹+PB,uznr250
+ICAM,F_BM_DAEBI,FUNCTION,30,S,,Y,Y,웹+PB,skku001
+ICAM,F_BOND_NM,FUNCTION,18,S,,Y,Y,웹+PB,sja300
+ICAM,F_BOND_TYPE,FUNCTION,53,M,,Y,Y,웹+PB,sja414
+ICAM,F_BUNGI_YMD,FUNCTION,19,S,,Y,Y,웹+PB,nmajangodaesa nmajangodaesakfs sics040
+ICAM,F_BUSINESS_DAYS,FUNCTION,18,S,,Y,Y,웹+PB,szze410
+ICAM,F_CB_CONV,FUNCTION,36,S,,,,웹+PB,
+ICAM,F_CD_KEY,FUNCTION,25,S,,Y,Y,웹+PB,fundnetpopup kofia
+ICAM,F_CORP_COLOR,FUNCTION,59,M,,Y,Y,웹+PB,gijungacomrow mwjob skkr000 syjs030
+ICAM,F_CORP_GR_NM,FUNCTION,22,S,,Y,Y,웹+PB,cronrecvfilelook fundnetpopup fundyej ksd110s nmajangodaesakfs orderformsamu pyjs140 pyjs141 pyjs145 pyjs146 pyjs200 pzze040 pzze050 safe safe030 scnq100 scur090kfs sg160d sjb150kfs sjb160 sjc110 sjd070 sjd090 sjue130g sjue210kfs skkd040 skkd042 syur001 unfair10
+ICAM,F_COVCUR,FUNCTION,74,M,,,,웹+PB,
+ICAM,F_COVWON,FUNCTION,35,S,,Y,Y,웹+PB,sics2021 skkd060 syue002
+ICAM,F_COV_SEOLJ_AEK_YN,FUNCTION,17,S,,,Y,PB,
+ICAM,F_COV_SONIK,FUNCTION,140,M,,,,웹+PB,
+ICAM,F_CURRENCY_GB,FUNCTION,14,S,,Y,Y,웹+PB,szze110
+ICAM,F_CURRENCY_NM,FUNCTION,19,S,,,,웹+PB,
+ICAM,F_CURRENCY_RT,FUNCTION,30,S,,Y,Y,웹+PB,sjer105 syue001 syue002 syue005ja syue008 syue013 syue020 syue030 syue031 syur001 syur030 szze1201803 szze120ja
+ICAM,F_CURRENCY_SORT,FUNCTION,23,S,,Y,Y,웹+PB,szze110
+ICAM,F_DAECHA_SUSU_PER,FUNCTION,85,M,,Y,Y,웹+PB,sdur050
+ICAM,F_DANGA_GB,FUNCTION,17,S,,,,웹+PB,
+ICAM,F_DANGJ,FUNCTION,14,S,,Y,Y,웹+PB,checkpopup syjs020 syjs030ja
+ICAM,F_DATE_COLOR,FUNCTION,30,S,,Y,Y,웹+PB,gamsailjijt history historyprt szze110 szze170 weekly
+ICAM,F_DATE_GUGAN_COLOR,FUNCTION,21,S,,Y,Y,웹+PB,code70 scm5cjnma
+ICAM,F_DAYS,FUNCTION,17,S,,Y,Y,웹+PB,code70 code80 scue071 sdue100 sdue300 shue012 shur011 sja200su sje010p syue011 szm0gi szm0iapopup szm1gi szm1gipopup szze060 szze169 szze170 szze176ja szze410
+ICAM,F_DCF_ILSU,FUNCTION,53,M,,Y,Y,웹+PB,code80 sjd030
+ICAM,F_DH_BOKRI_INT,FUNCTION,57,M,,Y,Y,웹+PB,sje110
+ICAM,F_DH_DANRI_INT,FUNCTION,36,S,,Y,Y,웹+PB,sje110
+ICAM,F_FENCODE,FUNCTION,31,S,,,,웹+PB,
+ICAM,F_FIRST_YMD,FUNCTION,68,M,,Y,Y,웹+PB,syjs020
+ICAM,F_FS_NM,FUNCTION,28,S,,Y,Y,웹+PB,comcodejt
+ICAM,F_FULLPATH,FUNCTION,36,S,,Y,,웹,pgmmst pgmmstall
+ICOM,F_FULLPATH,FUNCTION,36,S,,Y,,웹,pgmmst pgmmstall
+ICAM,F_FUND_AUTH,FUNCTION,26,S,,Y,Y,웹+PB,ots1030 pyjs010im pyjs051 schr020 scnq040 scur020 scur020hs shhr010 shnq030 sics050 sics050month sics2021 sics2021m sja300 sja430 sjb110 sjb130 sjdr102 sjdr103 sjdr105 sjer102 sjer103 sjer105 sjur020 sjur105 sjur170 sjur175 sjur176 sjur561 sjur600 skkr000 skkr040 skkr040kc syjs101 syjs102 syjs111 syjs112 syur000 syur030 syur080 szze168 szze169 ujnr140 ujnr160im ujnr190 usnr080 uyjs030im uyjs031 uyjs031im uznr040 uznr041 uznr041kc uznr2601 uznr270 uznr400 uznr470 uznr480 uznr500 uznr510 uznr530
+ICAM,F_FUND_BMSUIK_2,FUNCTION,126,M,,,Y,PB,
+ICAM,F_FUND_BM_JISU,FUNCTION,107,M,,,,웹+PB,
+ICAM,F_FUND_NM,FUNCTION,41,S,,Y,Y,웹+PB,comcodejt fund gamsailjijt mon2task omsbond010i omsstock010i ots1020 ots1020ja ots1021 pa051u pyjs150 safe040 scnq100 scue020 scue020all scue020kfs scue021 scue022 scue040 scue050 scur090kfs sdue310 sdur040 sdur050 sg160d shue050 shue110 shue110kfs shur040 sics040 sics2021 sja034ja sjb150 sjb150kfs sjb160 sjc010 sjc110 sjd020 sjd030 sjd040 sjd060 sjd070 sjd080 sjd090 sjd201 sjd202 sjdr104 sje110 sje120 sje130 sje140 sje150 sje170 sje180 sje190 sje201 sjer102 sjer103 sjer104 sjer105 sjue040 sjue040kfs sjue080 sjue130g sjue130g10 sjue130g15 sjue140 sjue160 sjue160kfs sjue170 sjur561 sjur561ja skku040 syjs065 syjs065kfs syt0tax syue001ja syue004 syue004kr syue006 syue006g53 syue050 syue113 syur001 syur004 szm0fd szt0ck szze168 szze169 szze174 szze178 szze180 szze180cust szze180new szze200 szze410 szze720 ta009u ta109u unfair10 uznr042
+ICAM,F_FUND_SELL_ALL_NM,FUNCTION,66,M,,,Y,PB,
+ICAM,F_FUND_SORT,FUNCTION,40,S,,Y,Y,웹+PB,comcodefund fund fwwroleuserfund gijungacomrow pyjs010 scur310 shhr010 sja205ksd sja430 sjb005 sjb110 sjur105 skkr000 skkr040 skkr040kc skkr040mc skkr042 skkr081 skkr300 skt0gs spt0fd syue130 syur000 syur004 syur080 szze168 szze169 szze170 szze170ex szze175 ujnr401 uyjs031 uznq050 uznr040 uznr041 uznr041gyul uznr041hs uznr041ja uznr041kc uznr041mc uznr090 uznr270 uznr470 uznr480 uznr500 uznr510 uznr520 uznr530 uznr550
+ICAM,F_FUND_SUIK,FUNCTION,74,M,,,Y,PB,
+ICAM,F_FUND_SUIK_PER,FUNCTION,87,M,,,,PB,
+ICAM,F_G20_YMD,FUNCTION,24,S,,Y,Y,웹+PB,sjue130g10
+ICAM,F_GETDT3,FUNCTION,23,S,,,,웹+PB,
+ICOM,F_GET_BANY_VALUE,FUNCTION,84,M,,Y,Y,웹+PB,omsstock010i
+ICAM,F_GET_BANY_VALUE,FUNCTION,84,M,,Y,Y,웹+PB,omsstock010i
+ICAM,F_GET_CHAIB_JM_CD,FUNCTION,37,S,,Y,Y,웹+PB,sjer104
+ICAM,F_GET_GIJUNGA,FUNCTION,52,M,,,,웹+PB,
+ICAM,F_GET_JASAN_GB,FUNCTION,29,S,,Y,Y,웹+PB,omsbond010i
+ICAM,F_GET_SUNJASAN,FUNCTION,105,M,,Y,Y,웹+PB,omsstock010i
+ICAM,F_GET_TRENCH,FUNCTION,26,S,,Y,Y,웹+PB,sjue170
+ICAM,F_GI,FUNCTION,21,S,,Y,Y,웹+PB,ksd301 sja040 syue019
+ICAM,F_GIGAN_PER,FUNCTION,44,S,,Y,Y,웹+PB,ksd301 sja020 sja031 sja031d45 sja040 sjb004sa sjc050
+ICAM,F_GUGAN_HAN,FUNCTION,36,S,,Y,Y,웹+PB,szze151
+ICAM,F_GWAMOK_NM,FUNCTION,34,S,,Y,Y,웹+PB,check checkgroup sgm5jmnma sje010 sje0101 sje0102 sje0103 uznr042
+ICAM,F_HANDO_NM,FUNCTION,30,S,,Y,Y,웹+PB,sjue002
+ICAM,F_HIGHWATER_AEK,FUNCTION,49,S,,,Y,PB,
+ICAM,F_HOLI_CHK,FUNCTION,18,S,,,,웹+PB,
+ICAM,F_ICAM_BICG_YN,FUNCTION,119,M,,Y,Y,웹+PB,sja205ksd
+ICAM,F_IJAY,FUNCTION,52,M,,Y,Y,웹+PB,syue020
+ICAM,F_IM_COUNT,FUNCTION,28,S,,Y,Y,웹+PB,sics031im sjc060im sjur012im sjur015im uyjs011im uznr200im uznr260im
+ICAM,F_ING_AEK,FUNCTION,28,S,,Y,Y,웹+PB,ksd301 sja020 sja040
+ICAM,F_JAJUN_CASH,FUNCTION,106,M,,,,웹+PB,
+ICAM,F_JEKYO_YMD,FUNCTION,28,S,,,Y,PB,
+ICAM,F_JEOKYO_NM,FUNCTION,15,S,,,,웹+PB,
+ICAM,F_JJ_NM,FUNCTION,26,S,,Y,Y,웹+PB,scue080 sjue021 sjue021kfs sjue180
+ICAM,F_JK_NM,FUNCTION,16,S,,Y,Y,웹+PB,sjc010
+ICAM,F_JM_CHECK,FUNCTION,62,M,,Y,Y,웹+PB,
+ICAM,F_JM_MANGI,FUNCTION,35,S,,Y,Y,웹+PB,appr010 appr020
+ICOM,F_JM_UNION,FUNCTION,20,S,,Y,Y,웹+PB,omsbond010i
+ICAM,F_JM_UNION,FUNCTION,20,S,,Y,Y,웹+PB,omsbond010i
+ICAM,F_JONGA,FUNCTION,108,M,,Y,Y,웹+PB,sdue020 sjue010 syue110 ujnr020 ujnr250
+ICAM,F_JUSU,FUNCTION,26,S,,Y,Y,웹+PB,sjue050 sjue050kfs
+ICAM,F_KOSCOM_NM,FUNCTION,29,S,,Y,Y,웹+PB,gwansimjm sjb160 szze100 unfair10
+ICAM,F_KSD0JB,FUNCTION,28,S,,Y,Y,웹+PB,szze150
+ICAM,F_KSD2CORP,FUNCTION,43,S,,,,웹+PB,
+ICAM,F_KSDCASE,FUNCTION,22,S,,Y,Y,웹+PB,fundnetpopup
+ICAM,F_KSDCODE,FUNCTION,68,M,,Y,Y,웹+PB,code20 safe040 sdue010 sdue100 sdue300 shue012 shue012kfs sjd030 sjd204 syue011
+ICAM,F_KSDJM5,FUNCTION,19,S,,Y,Y,웹+PB,shm0hj
+ICAM,F_LAST_DAY,FUNCTION,17,S,,Y,Y,웹+PB,
+ICAM,F_LEAPYEAR_IJA,FUNCTION,25,S,,,,웹+PB,
+ICAM,F_LINK_CORP_GR,FUNCTION,26,S,,Y,Y,웹+PB,code70 comcodejt pyjs150 pyjs180 schr020 scm5cjnma scnq040 scnq040kfs scue010 scue010all scue010each scue010ja scue010kfs scue012 scue020 scue020all scue020each scue020ja scue020kfs scue020z70 scue021 scue022 scue030 scue040 scue050 scue070 scue071 scue080 scue100 scue210 scur020 scur020hs scur030 scur090kfs scur310 sdue010 sdue300 shue020ja sja034ja sja300 sja305 sja414 sjdr105 sje170 sjer105 ssue010s38 ssue010s38kfs ssue020 ssue030 syue004 szm0ia szze170ja szze670 uznr400
+ICAM,F_LOCK_JUSU,FUNCTION,29,S,,,,웹+PB,
+ICAM,F_MAIL_NM,FUNCTION,34,S,,Y,Y,웹+PB,mailcfg
+ICOM,F_MP_CODE_NM,FUNCTION,29,S,,,Y,PB,
+ICOM,F_N#,FUNCTION,53,M,,Y,Y,웹+PB,admintable
+ICAM,F_N#,FUNCTION,53,M,,Y,Y,웹+PB,admintable
+ICAM,F_N0,FUNCTION,62,M,,Y,Y,웹+PB,ots1020ja pgmmst pgmmstall safe030 scue020 scue020all scue020each scue020ja scue020kfs scue020z70 scue040 scue100 shue020 shue020kfs shue110 shue110kfs sjue170 skkd033 skkd035 ssue151 ssue151kfs ssue152 ssue170 syue004 syue006 ujnr020
+ICOM,F_N0,FUNCTION,55,M,,Y,Y,웹+PB,ots1020ja pgmmst pgmmstall safe030 scue020 scue020all scue020each scue020ja scue020kfs scue020z70 scue040 scue100 shue020 shue020kfs shue110 shue110kfs sjue170 skkd033 skkd035 ssue151 ssue151kfs ssue152 ssue170 syue004 syue006 ujnr020
+ICAM,F_NTRIM,FUNCTION,20,S,,Y,Y,웹+PB,comcodefund fundnetpopup ksdmap mon2task ots1020 ots1020ja ots1021 scue020 scue020all scue020each scue020ja scue020kfs scue020z70 scue040 scue100 shue020 shue020kfs shue100 shue100kfs shue110 shue110kfs sjb015 sjd080 sje110 sje120 sje130 sje140 sje170 sje190 sjue020 sjue021 sjue021kfs sjue031 sjue045 sjue050 sjue110ja sjue150 ssue030 ssue151 ssue151kfs ssue152 ssue170 syue001 syue001ja syue001kfs syue004 syue006 syue030 syue031 syue050 szze120 ta002u ujnr020
+ICOM,F_NTRIM,FUNCTION,20,S,,Y,Y,웹+PB,comcodefund fundnetpopup ksdmap mon2task ots1020 ots1020ja ots1021 scue020 scue020all scue020each scue020ja scue020kfs scue020z70 scue040 scue100 shue020 shue020kfs shue100 shue100kfs shue110 shue110kfs sjb015 sjd080 sje110 sje120 sje130 sje140 sje170 sje190 sjue020 sjue021 sjue021kfs sjue031 sjue045 sjue050 sjue110ja sjue150 ssue030 ssue151 ssue151kfs ssue152 ssue170 syue001 syue001ja syue001kfs syue004 syue006 syue030 syue031 syue050 szze120 ta002u ujnr020
+ICOM,F_NUM,FUNCTION,14,S,,Y,Y,웹+PB,sjd070 szze140 szze170
+ICAM,F_NUM,FUNCTION,14,S,,Y,Y,웹+PB,sjd070 szze140 szze170
+ICAM,F_NZERO,FUNCTION,34,S,,,Y,PB,
+ICOM,F_NZERO,FUNCTION,34,S,,,Y,PB,
+ICAM,F_OBJ_NM,FUNCTION,38,S,,Y,Y,웹+PB,manual
+ICAM,F_OBJ_NO,FUNCTION,38,S,,Y,Y,웹+PB,manual
+ICAM,F_OMS_BOND_NM,FUNCTION,27,S,,Y,Y,웹+PB,appr010 appr030 appr040 ta001ubrowse
+ICAM,F_OMS_FUND_NM,FUNCTION,31,S,,Y,Y,웹+PB,appr010 appr020 appr030 appr040 comppop gwansim omsbond010i omsstock010i ta001ubrowse ta002u
+ICAM,F_OMS_TAX_YN,FUNCTION,51,M,,Y,Y,웹+PB,appr010 appr020 gwansim omsstock010i
+ICOM,F_OMS_TAX_YN,FUNCTION,51,M,,Y,Y,웹+PB,appr010 appr020 gwansim omsstock010i
+ICAM,F_OMS_YMD,FUNCTION,29,S,,Y,Y,웹+PB,appr010 batch05p gwansim gwansimjm mangbond001i omsbond010i omsstock010i pa051u ta002u ta003u ta009u ta109u
+ICAM,F_OPEN_YMD,FUNCTION,50,S,,Y,Y,웹+PB,code50 cronrecvfilelook cty004 date ftpnew fxrep kofia loadtemp2 mailnew mailsend mwjob omsbond010i ots1020 safe safe020 safe040 scnq040 scnq040kfs scue010 scue010all scue010each scue010ja scue012 scue020 scue020all scue020each scue020ja scue020kfs scue020z70 scue021 scue070 scue080 scur030 sdue100 sdue300 sg130d sg140d sg160d shue020ja shue060 shue070 shue080 shue100 sics090 sics100 sjb004 sjb004sy sjb004sy1803 sjc010 sjc060im sjc102 sjue010 sjue011ja sjue020ja sjue150 sjue210 sjue210kfs sjur200 sjur220 skkd060 syue001 syue005ja syue011 syue041 syue110 szm0ia szzd000 szzd010 szze100 szze164 szze169 szze640 szze650 szze660 szze710 szzr770 szzr810 tableconvdata tableconvkfs uyjs031 uyjs032 uyjs033 uznr041 uznr041gyul uznr120 uznr240
+ICAM,F_OPEN_YMD_ADD,FUNCTION,27,S,,Y,Y,웹+PB,nmajangodaesa
+ICAM,F_ORD_NO,FUNCTION,22,S,,Y,Y,웹+PB,ta001ubrowse
+ICOM,F_ORD_NO,FUNCTION,22,S,,Y,Y,웹+PB,ta001ubrowse
+ICAM,F_PGM_NO,FUNCTION,19,S,,Y,Y,웹+PB,fwwpgmmst
+ICOM,F_PGM_NO,FUNCTION,19,S,,Y,Y,웹+PB,fwwpgmmst
+ICAM,F_PRODUCT,FUNCTION,40,S,,Y,Y,웹+PB,sjur561 sjur561ja
+ICAM,F_REQ_YMD,FUNCTION,22,S,,Y,Y,웹+PB,sja033im
+ICAM,F_ROUND,FUNCTION,12,S,,Y,Y,웹+PB,syue031
+ICAM,F_SAFE_NEW,FUNCTION,75,M,,Y,Y,웹+PB,szze170
+ICAM,F_SAMU_NM,FUNCTION,22,S,,Y,Y,웹+PB,skkd060
+ICAM,F_SB_NM,FUNCTION,22,S,,Y,Y,웹+PB,appr010 appr020 gwansim gwansimjm nmajangodaesa nmajangodaesakfs omsbond010i omsstock010i sics2021 sjue210 sjue210kfs szze176 szze176kfs ta001ubrowse ta002u tz010u
+ICAM,F_SCNQ100,FUNCTION,27,S,,Y,Y,웹+PB,scnq100
+ICAM,F_SELECT_TYPE,FUNCTION,22,S,,Y,Y,웹+PB,fund
+ICAM,F_SELL_NM,FUNCTION,40,S,,Y,Y,웹+PB,sellco sg160d skkr010 szze164 szze174 szze175 szze176 szze176kfs szze179 szze191 szze192 szze670
+ICAM,F_SERIES_NM,FUNCTION,16,S,,Y,Y,웹+PB,sics040
+ICAM,F_SERVER,FUNCTION,17,S,,Y,Y,웹+PB,bosurep checkgroup code code50 cty008 ftpnew last mailcfg mailnew mailsend mwjob nmajango nmajangotxt proposalkfs scnq040kfs scnq050kfs scnq100 scue010kfs scue020kfs scur020hs scur090hs scur090kfs scur310 series shm0hj shue012kfs shue020kfs shue070kfs shue100kfs shue110kfs sja375 sjhr030kfs sjue021kfs sjue040kfs sjue045kfs sjue050kfs sjue110kfs sjue130g10 sjue130g15 sjue160kfs sjue170kfs sjue230kfs sjur090kfs ssue010kfs ssue010s38kfs ssue011kfs ssue151kfs syjs065kfs syue001kfs syue002kfs syue014kfs syue016kfs szzd000 szzd010 szze176kfs szze670kfs szze710kfs tableconvkfs wfrm02mkfs
+ICAM,F_SHELL_FILE,FUNCTION,51,M,,Y,Y,웹+PB,ftpkoscom ftpnew
+ICAM,F_SHELL_LOG,FUNCTION,92,M,,Y,Y,웹+PB,ftpkoscom ftpnew
+ICAM,F_SIGA_PASS_CHECK_YN,FUNCTION,57,M,,Y,Y,웹+PB,mwjob szzd000
+ICAM,F_SJM0ER,FUNCTION,89,M,,,Y,PB,
+ICAM,F_SJUR561,FUNCTION,38,S,,Y,Y,웹+PB,sjur561 sjur561ja
+ICAM,F_STOCK,FUNCTION,41,S,,Y,Y,웹+PB,date ddcheck ots1020 ots1020ja ots1021 sics090 sjue010 sjue011ja sjue020 sjue020ja sjue021 sjue021kfs sjue02e sjue031 sjue070ja sjue130 sjue140 sjue150 sjue160 sjue245 sjue250 sjur220 syue005ja syue110 syue113
+ICAM,F_SUMFUND,FUNCTION,46,S,,Y,Y,웹+PB,pyjs140 sg160d
+ICAM,F_SUMFUND_1816,FUNCTION,23,S,,Y,Y,웹+PB,pyjs140
+ICAM,F_SUTAK_CD,FUNCTION,20,S,,,,웹+PB,
+ICAM,F_SUTAK_NM,FUNCTION,20,S,,Y,Y,웹+PB,nmajangodaesa nmajangodaesakfs sdue040 syjs030ja syur310 syur320
+ICOM,F_SYSDATE,FUNCTION,5,S,,Y,Y,웹+PB,code80 mwjob nmaftp nmajangodaesa omsbond010i proposalkfs scue100 shue000ja shur011 sics050create sics2021create sjb004sy sjd010 sjd015 sje010 sje0101 sje0102 sje0103 sje010p sje110 sje120 sje130 sje140 sje170 sjue010 syue110 syue113 szm0ia szzd000 szze110 szze1201803 tableconvkfs uznr120
+ICAM,F_SYSDATE,FUNCTION,5,S,,Y,Y,웹+PB,code80 mwjob nmaftp nmajangodaesa omsbond010i proposalkfs scue100 shue000ja shur011 sics050create sics2021create sjb004sy sjd010 sjd015 sje010 sje0101 sje0102 sje0103 sje010p sje110 sje120 sje130 sje140 sje170 sjue010 syue110 syue113 szm0ia szzd000 szze110 szze1201803 tableconvkfs uznr120
+ICAM,F_SYSTIMESTAMP,FUNCTION,5,S,,Y,Y,웹+PB,checkpopup codefundjt gamsailjifund history manual manualreport report sja035 sjb0061702 skkr044 skkr720 uznr060 weekly
+ICOM,F_SYSTIMESTAMP,FUNCTION,5,S,,Y,Y,웹+PB,checkpopup codefundjt gamsailjifund history manual manualreport report sja035 sjb0061702 skkr044 skkr720 uznr060 weekly
+ICAM,F_SZX0BS,FUNCTION,53,M,,Y,Y,웹+PB,sjb110
+ICAM,F_SZX0GR,FUNCTION,24,S,,Y,Y,웹+PB,code10 code20 jmcheck nmajangodaesakfs pyjs150 sdur050 sics050month sjd020 sjd030 sjd040 sjd060 sjd070 sjd100 sjdr104 sje170 sjue130g syue113 szt0ck szze410 uznr490
+ICAM,F_SZX1GR,FUNCTION,25,S,,Y,Y,웹+PB,sics040
+ICAM,F_SZX9YE_D19,FUNCTION,48,S,,Y,Y,웹+PB,syjs050
+ICAM,F_TAX,FUNCTION,14,S,,,,웹+PB,
+ICAM,F_TAX_RT,FUNCTION,20,S,,Y,Y,웹+PB,shue012
+ICAM,F_TIME,FUNCTION,23,S,,Y,Y,웹+PB,cronrecvfile cronrecvfilelook dblink tableconvkfs
+ICAM,F_TRADE_YMD,FUNCTION,31,S,,Y,Y,웹+PB,date ksdmap sja032 sjb004sy sjb150kfs sjue020 sjue020ja sjue021 sjue02e sjue031 sjue140 sjue210 sjue210kfs sjur220 ssue010 ssue151 szzd000 szze120ja szze151 tableconvkfs ujnr401
+ICAM,F_TRUNC,FUNCTION,16,S,,Y,Y,웹+PB,szze710 szze710kfs
+ICAM,F_TR_CO_NM,FUNCTION,38,S,,Y,Y,웹+PB,appr030 appr040 code111808 comppop omsbond010i ots1020 ots1020ja ots1021 pa051u pyjs180 scue020 scue020all scue020kfs scue022 scue040 scur090kfs sdue310 sdur040 sgm5jmnma shue100 shue100kfs siue001 sja200 sje010 sje0101 sje0102 sje0103 sje110 sje120 sje130 sje140 sje150 sje170 sje180 sjer101 sjue011ja sjue021 sjue021kfs sjue045 sjue045kfs sjur040 skkr130 ssue030 syjs030ja syue001ja syue110 syue113 syur310 szm0fd szm0iapopup szze200 szze410 szze670 szze710 szze750 ta009u ta109u usnr010 usnr080 usnr100 uyjs031ja
+ICAM,F_TR_NM,FUNCTION,18,S,,Y,Y,웹+PB,code41 fxrep mon2task scur090kfs sjdr104 sjer102 syur310 syur320 ta009u ta109u usnr080
+ICAM,F_TR_NM_AITAS,FUNCTION,17,S,,,,웹+PB,
+ICAM,F_UNYONG,FUNCTION,92,M,,,,PB,
+ICAM,F_UNYONG_EXISTS,FUNCTION,41,S,,Y,Y,웹+PB,sics2021 szze173
+ICAM,F_UNYONG_FUND,FUNCTION,42,S,,Y,Y,웹+PB,shue012 shue050 sjue010 sjue011ja sjue021 sjue021kfs sjue02e sjue031 sjue170 syjs065 syjs065kfs syue001 syue008 syue013 syue110 uyjs031 uznr270
+ICAM,F_UNYONG_MC_FUND,FUNCTION,30,S,,Y,Y,웹+PB,nmajangodaesa nmajangodaesakfs
+ICAM,F_UNYONG_NAME,FUNCTION,35,S,,Y,Y,웹+PB,fwwroleuserfund
+ICAM,F_UNYONG_SABUN,FUNCTION,41,S,,Y,Y,웹+PB,fund sics050 sics050month sics050send sja101 sja102 sja103 sjue010 sjue020 skku002 syue110 syue113
+ICOM,F_USER_NM,FUNCTION,60,M,,,,웹+PB,
+ICAM,F_VAL_BETA_F,FUNCTION,95,M,,,,웹+PB,
+ICAM,F_VAL_BETA_J,FUNCTION,156,M,,,,웹+PB,
+ICAM,F_VAL_DSD,FUNCTION,93,M,,,,웹+PB,
+ICAM,F_VAL_IR,FUNCTION,84,M,,,,웹+PB,
+ICAM,F_VAL_JENSA,FUNCTION,94,M,,,,웹+PB,
+ICAM,F_VAL_MDD,FUNCTION,46,S,,,,웹+PB,
+ICAM,F_VAL_R2,FUNCTION,116,M,,,,웹+PB,
+ICAM,F_VAL_RT,FUNCTION,67,M,,,,웹+PB,
+ICAM,F_VAL_SHRP,FUNCTION,61,M,,,,웹+PB,
+ICAM,F_VAL_SORT,FUNCTION,66,M,,,,웹+PB,
+ICAM,F_VAL_STD,FUNCTION,67,M,,,,웹+PB,
+ICAM,F_VAL_TE,FUNCTION,94,M,,,,웹+PB,
+ICAM,F_VAL_TRN,FUNCTION,80,M,,,,웹+PB,
+ICAM,F_VENTURE_TYPE,FUNCTION,37,S,,Y,Y,웹+PB,sja205ksd
+ICAM,F_WORKDATE,FUNCTION,23,S,,Y,Y,웹+PB,scue040 scur100 shur050 sics2021p sja421 sjb0061702 sjur110 skitcp05 skkr071 skkr140 skkr141 skkr141ja skkr145 skkr150 skkr201 skkr221 skkr700 skkr720 skkr720pef skkr730 syjs080 syur040 syur050 syur070 syur070ja szm0fd szze060 szze170 szze173p szze710 szze710kfs szzr715 uznr100 uznr190 uznr200 uznr200ja uznr220 uznr310 uznr310ja uznr311ja
+ICAM,F_WORK_DAYS,FUNCTION,18,S,,,,웹+PB,
+ICAM,F_WORK_GB,FUNCTION,22,S,,Y,Y,웹+PB,mailnew mailsend sja040 sjb110 skkd060
+ICAM,F_YDANGA,FUNCTION,32,S,,Y,Y,웹+PB,szze120 szze1201803 szze120ja
+ICAM,F_YJONGA,FUNCTION,31,S,,Y,Y,웹+PB,szze120 szze1201803 szze120ja
+ICAM,OM_B0M1020,PROCEDURE,155,M,,,,웹+PB,
+ICAM,RESULT_SET,PACKAGE,4,S,Y,,,웹+PB,
+ICAM,SPC_FW_D_BTN_ROLE_ASSIGN_DS1,PROCEDURE,76,M,,,Y,PB,
+ICOM,SPC_FW_D_BTN_ROLE_ASSIGN_DS1,PROCEDURE,76,M,,,Y,PB,
+ICAM,SPC_FW_D_BZINSA01_01_DS1,PROCEDURE,61,M,,,Y,PB,
+ICOM,SPC_FW_D_BZINSA01_01_DS1,PROCEDURE,61,M,,,Y,PB,
+ICOM,SPC_FW_D_ROLE_ASSIGN_DS3,PROCEDURE,97,M,,,Y,PB,
+ICAM,SPC_FW_D_ROLE_ASSIGN_DS3,PROCEDURE,97,M,,,Y,PB,
+ICOM,SPC_FW_D_ROLE_ASSIGN_DS4,PROCEDURE,93,M,,,Y,PB,
+ICAM,SPC_FW_D_ROLE_ASSIGN_DS4,PROCEDURE,93,M,,,Y,PB,
+ICOM,SPC_FW_D_ROLE_S_07_DS1,PROCEDURE,103,M,,,Y,PB,
+ICAM,SPC_FW_FULLROLLMENU,PROCEDURE,77,M,,Y,Y,웹+PB,auth
+ICOM,SPC_FW_FULLROLLMENU,PROCEDURE,74,M,,Y,Y,웹+PB,auth
+ICOM,SPF_FW_MLANG4NODE1,FUNCTION,25,S,,Y,Y,웹+PB,bzcm0002 fwwbtnroleassign fwwdime1 fwwlogview1 fwwnotice fwwpgmmst fwwroleassign fwwroleinforet i18n pgmmst
+ICAM,SPF_FW_MLANG4NODE1,FUNCTION,27,S,,Y,Y,웹+PB,bzcm0002 fwwbtnroleassign fwwdime1 fwwlogview1 fwwnotice fwwpgmmst fwwroleassign fwwroleinforet i18n pgmmst
+ICAM,SPG_FW_D_BTN_ROLE_ASSIGN_DS1,PACKAGE,23,S,Y,,,PB,
+ICOM,SPG_FW_D_BTN_ROLE_ASSIGN_DS1,PACKAGE,23,S,Y,,,PB,
+ICOM,SPG_FW_D_BZINSA01_01_DS1,PACKAGE,16,S,Y,,,PB,
+ICAM,SPG_FW_D_BZINSA01_01_DS1,PACKAGE,16,S,Y,,,PB,
+ICOM,SPG_FW_D_FULLROLLMENU,PACKAGE,24,S,Y,,,웹+PB,
+ICAM,SPG_FW_D_FULLROLLMENU,PACKAGE,24,S,Y,,,웹+PB,
+ICAM,SPG_FW_D_ROLE_ASSIGN_DS3,PACKAGE,26,S,Y,,,PB,
+ICOM,SPG_FW_D_ROLE_ASSIGN_DS3,PACKAGE,26,S,Y,,,PB,
+ICAM,SR_BOND_CASH,PROCEDURE,163,M,,,,웹+PB,
+KSD,SR_BSS,PROCEDURE,27,S,,Y,Y,웹+PB,last mwjob szx0aamagam szzd000 szzd090
+ICAM,SR_BSS,PROCEDURE,27,S,,Y,Y,웹+PB,last mwjob szx0aamagam szzd000 szzd090
+ICAM,SR_CLCAFD,PROCEDURE,50,S,,,,웹+PB,
+ICAM,SR_CLCIJAC,PROCEDURE,36,S,,,,웹+PB,
+ICAM,SR_CLCIJAS,PROCEDURE,71,M,,,,웹+PB,
+ICAM,SR_CLCIJAY,PROCEDURE,27,S,,,,웹+PB,
+ICAM,SR_DD_LIST,PROCEDURE,114,M,Y,Y,Y,웹+PB,ddcheck
+ICAM,SR_FSS_GYUL,PROCEDURE,32,S,Y,,Y,PB,
+ICAM,SR_FX_EXEC,PROCEDURE,38,S,,Y,Y,웹+PB,fxrep
+ICAM,SR_GETGC,PROCEDURE,22,S,,,,웹+PB,
+ICAM,SR_GETJJ4,PROCEDURE,23,S,,,,웹+PB,
+ICAM,SR_GETSUSU,PROCEDURE,37,S,,Y,Y,웹+PB,shue012
+ICAM,SR_JAMUN_001_1A,PROCEDURE,24,S,Y,,Y,PB,
+ICAM,SR_JAMUN_001_2A,PROCEDURE,26,S,Y,,Y,PB,
+ICAM,SR_JAMUN_001_3A,PROCEDURE,24,S,Y,,Y,PB,
+ICAM,SR_JAMUN_005_1,PROCEDURE,33,S,Y,,Y,PB,
+ICAM,SR_JAMUN_005_2,PROCEDURE,32,S,Y,,Y,PB,
+ICAM,SR_JAMUN_008_1,PROCEDURE,23,S,Y,,Y,PB,
+ICAM,SR_JAMUN_008_1A,PROCEDURE,21,S,Y,,Y,PB,
+ICAM,SR_JAMUN_008_3,PROCEDURE,36,S,Y,,Y,PB,
+ICAM,SR_JAMUN_011_1,PROCEDURE,31,S,Y,,Y,PB,
+ICAM,SR_MEME_V1,PROCEDURE,31,S,Y,Y,Y,웹+PB,meme
+ICAM,SR_PYJS010_JA,PROCEDURE,44,S,Y,Y,Y,웹+PB,pyjs010ja
+ICAM,SR_PYJS010_MC,PROCEDURE,134,M,Y,Y,Y,웹+PB,pyjs010
+ICAM,SR_SCUR030,PROCEDURE,76,M,Y,Y,Y,웹+PB,scur030
+ICAM,SR_SCUR060,PROCEDURE,56,M,Y,Y,Y,웹+PB,scur060
+ICAM,SR_SCUR090R,PROCEDURE,102,M,Y,Y,Y,웹+PB,scur090 scur0902 scur0909001
+ICAM,SR_SCUR090R_HS,PROCEDURE,97,M,Y,Y,Y,웹+PB,scur090hs
+ICAM,SR_SCUR090_2,PROCEDURE,133,M,Y,Y,Y,웹+PB,scur0902
+ICAM,SR_SCUR090_9001,PROCEDURE,127,M,Y,Y,Y,웹+PB,scur0909001
+ICAM,SR_SHELL_EXEC,PROCEDURE,42,S,,Y,Y,웹+PB,mwjob skkd034
+ICAM,SR_SHHR030R,PROCEDURE,79,M,Y,Y,Y,웹+PB,shhr030
+ICAM,SR_SHJ0IG,PROCEDURE,110,M,,Y,Y,웹+PB,shur011
+ICAM,SR_SHNQ030,PROCEDURE,55,M,Y,Y,Y,웹+PB,shnq030
+ICAM,SR_SHUE012,PROCEDURE,48,S,,Y,Y,웹+PB,shue012
+ICAM,SR_SHUR020,PROCEDURE,40,S,Y,Y,Y,웹+PB,shur020
+ICAM,SR_SHUR200,PROCEDURE,76,M,Y,,Y,PB,
+ICAM,SR_SJA300_10,PROCEDURE,38,S,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_11,PROCEDURE,40,S,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_12,PROCEDURE,44,S,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_13,PROCEDURE,46,S,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_4,PROCEDURE,162,M,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_5,PROCEDURE,167,M,Y,Y,Y,웹+PB,sja300 sja305
+ICAM,SR_SJA300_6,PROCEDURE,60,M,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_7,PROCEDURE,72,M,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_8,PROCEDURE,37,S,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJA300_9,PROCEDURE,41,S,Y,Y,Y,웹+PB,sja300
+ICAM,SR_SJB006_1,PROCEDURE,128,M,Y,Y,Y,웹+PB,sjb006
+ICAM,SR_SJB006_2,PROCEDURE,125,M,Y,Y,Y,웹+PB,sjb006
+ICAM,SR_SJB006_3,PROCEDURE,45,S,Y,Y,Y,웹+PB,sjb006
+ICAM,SR_SJC020_POPUP,PROCEDURE,25,S,Y,Y,Y,웹+PB,sjc020
+ICAM,SR_SJC102_1,PROCEDURE,114,M,Y,Y,Y,웹+PB,sjc102
+ICAM,SR_SJC102_2,PROCEDURE,116,M,Y,Y,Y,웹+PB,sjc102
+ICAM,SR_SJC102_3,PROCEDURE,37,S,Y,Y,Y,웹+PB,sjc102
+ICAM,SR_SJHR030,PROCEDURE,37,S,Y,Y,Y,웹+PB,sjhr030kfs
+ICAM,SR_SJUE011,PROCEDURE,83,M,Y,Y,Y,웹+PB,sjue010
+ICAM,SR_SJUE150,PROCEDURE,51,M,Y,Y,Y,웹+PB,sjue150 syjs065 syjs065kfs
+ICAM,SR_SJUR040,PROCEDURE,37,S,Y,Y,Y,웹+PB,sjur040
+ICAM,SR_SJUR561,PROCEDURE,118,M,Y,Y,Y,웹+PB,sjur561 sjur561ja
+ICAM,SR_SJUR561D,PROCEDURE,46,S,Y,Y,Y,웹+PB,sjur561 sjur561ja
+ICAM,SR_SKKP670,PROCEDURE,106,M,,,,웹+PB,
+ICAM,SR_SKKP673,PROCEDURE,32,S,,,,웹+PB,
+ICAM,SR_SKKP680,PROCEDURE,177,M,,,,웹+PB,
+ICAM,SR_SKKP683,PROCEDURE,51,M,,,,웹+PB,
+ICAM,SR_SKKP693,PROCEDURE,70,M,,,,웹+PB,
+ICAM,SR_SKKQ032_T1,PROCEDURE,37,S,Y,Y,Y,웹+PB,skkq032
+ICAM,SR_SKKQ032_T2,PROCEDURE,37,S,Y,Y,Y,웹+PB,skkq032
+ICAM,SR_SKKR130,PROCEDURE,43,S,Y,Y,Y,웹+PB,skkr130
+ICAM,SR_SYJS025,PROCEDURE,38,S,Y,Y,Y,웹+PB,syjs020
+ICAM,SR_SYUE110,PROCEDURE,68,M,Y,Y,Y,웹+PB,syue110
+ICAM,SR_SYUP010,PROCEDURE,105,M,Y,,Y,PB,
+ICAM,SR_SZ00000,PROCEDURE,51,M,,Y,Y,웹+PB,mwjob ots1020 ots1020ja ots1021 scue010ja scue020ja scue022 scue030 scue040 scue100 shue000ja shue020 shue020ja shue070 shue071 shue080 shue100 sjue020 sjue020ja sjue021 sjue02e sjue031 sjue040 sjue045 sjue050 sjue060 sjue110 sjue110ja sjue230 sjue245 ssue030 ssue151 ssue152 syue000 szzd000
+ICAM,SR_SZSL010,PROCEDURE,57,M,,,,웹+PB,
+ICAM,SR_SZSL011,PROCEDURE,86,M,,,,PB,
+ICAM,SR_SZSL020,PROCEDURE,93,M,,,,웹+PB,
+ICAM,SR_SZSL021,PROCEDURE,150,M,,,,웹+PB,
+ICAM,SR_SZSL999,PROCEDURE,63,M,,,,웹+PB,
+ICAM,SR_SZZP690,PROCEDURE,76,M,,Y,Y,웹+PB,szzp690
+ICAM,SR_UJNR010_JA,PROCEDURE,55,M,Y,Y,Y,웹+PB,ujnr010ja
+ICAM,SR_UJNR020R,PROCEDURE,113,M,Y,Y,Y,웹+PB,ujnr020 ujnr020ja ujnr021 ujnr022
+ICAM,SR_UJNR040,PROCEDURE,168,M,Y,Y,Y,웹+PB,ujnr040ja
+ICAM,SR_UJNR080,PROCEDURE,36,S,Y,Y,Y,웹+PB,ujnr080
+ICAM,SR_UJNR160_IM,PROCEDURE,101,M,Y,Y,Y,웹+PB,ujnr160im
+ICAM,SR_UJNR160_JA,PROCEDURE,62,M,Y,Y,Y,웹+PB,ujnr160ja
+ICAM,SR_UJNR160_JA_1801,PROCEDURE,66,M,Y,Y,Y,웹+PB,ujnr160ja
+ICAM,SR_UJNR170,PROCEDURE,79,M,Y,Y,Y,웹+PB,ujnr170
+ICAM,SR_UJNR170_JA,PROCEDURE,58,M,Y,Y,Y,웹+PB,ujnr170ja
+ICAM,SR_UJNR190,PROCEDURE,47,S,Y,Y,Y,웹+PB,ujnr190
+ICAM,SR_UJNR190_JA,PROCEDURE,50,S,Y,Y,Y,웹+PB,ujnr190ja
+ICAM,SR_UJNR190_JA_1801,PROCEDURE,50,S,Y,Y,Y,웹+PB,ujnr190ja
+ICAM,SR_UJNR401_5,PROCEDURE,128,M,Y,Y,Y,웹+PB,ujnr401
+ICAM,SR_UJNR401_6A,PROCEDURE,132,M,Y,Y,Y,웹+PB,ujnr401
+ICAM,SR_UJNR401_6B,PROCEDURE,88,M,Y,Y,Y,웹+PB,ujnr401
+ICAM,SR_UJNR401_T4B,PROCEDURE,108,M,Y,Y,Y,웹+PB,ujnr401
+ICAM,SR_UJNR402_2,PROCEDURE,91,M,Y,,Y,PB,
+ICAM,SR_UJNR402_T1_POPUP,PROCEDURE,37,S,Y,,Y,PB,
+ICAM,SR_UJNR402_T2_POPUP,PROCEDURE,43,S,Y,,Y,PB,
+ICAM,SR_UPDJM2,PROCEDURE,70,M,,,,웹+PB,
+ICAM,SR_USNR010,PROCEDURE,68,M,Y,Y,Y,웹+PB,usnr010
+ICAM,SR_USNR080,PROCEDURE,47,S,Y,Y,Y,웹+PB,usnr080
+ICAM,SR_USNR120,PROCEDURE,28,S,Y,Y,Y,웹+PB,usnr120
+ICAM,SR_UZNR460_1,PROCEDURE,70,M,Y,Y,Y,웹+PB,uznr460
+ICAM,SR_UZNR470,PROCEDURE,45,S,Y,Y,Y,웹+PB,uznr470
+ICAM,SR_UZNR500_1,PROCEDURE,36,S,Y,Y,Y,웹+PB,uznr500
+ICAM,SR_UZNR600_2A,PROCEDURE,53,M,Y,,Y,PB,
+ICAM,SR_UZNR600_2B,PROCEDURE,49,S,Y,,Y,PB,
+ICAM,TO_DECRYPTS,FUNCTION,5,S,,Y,Y,웹+PB,auth code20 cronrecvfile cronrecvfilelook cty005 ftpinfo ftpkoscom ftpnew fund fwwroleuserfund ksd300 ksd301 ksd302 ksd305 ksd306 pyjs010ja sendemail shue000ja sics050 sics050create sics050month sics050send sics2021 sja020 sja031 sja031d45 sja032 sja0321801 sja033 sja033hy sja033im sja036 sja050 sja0501701 sja200 sja200su sja201su sjb002 sjb004sa sjb004sy sjb015 sjb017 sjc030 sjc050 sjue010 sjue013 skkd033 skkd034 skkd035 syue031 syue110 syue113 syur0001803 syur000ja syur300 szm0fd szm0fddoc szm0fdhaeji szm0fdpb szm0ia szm0iamp szm0iamphy szm0iapopup szx2mm szze150 szze151 szze170ja szze170r4 szze200 tableconv tableconvdata tableconvkfs ujnr040ja uyjs031ja wfrm02mmanage
+ICOM,TO_DECRYPTS,FUNCTION,5,S,,Y,Y,웹+PB,auth code20 cronrecvfile cronrecvfilelook cty005 ftpinfo ftpkoscom ftpnew fund fwwroleuserfund ksd300 ksd301 ksd302 ksd305 ksd306 pyjs010ja sendemail shue000ja sics050 sics050create sics050month sics050send sics2021 sja020 sja031 sja031d45 sja032 sja0321801 sja033 sja033hy sja033im sja036 sja050 sja0501701 sja200 sja200su sja201su sjb002 sjb004sa sjb004sy sjb015 sjb017 sjc030 sjc050 sjue010 sjue013 skkd033 skkd034 skkd035 syue031 syue110 syue113 syur0001803 syur000ja syur300 szm0fd szm0fddoc szm0fdhaeji szm0fdpb szm0ia szm0iamp szm0iamphy szm0iapopup szx2mm szze150 szze151 szze170ja szze170r4 szze200 tableconv tableconvdata tableconvkfs ujnr040ja uyjs031ja wfrm02mmanage
+ICAM,TO_ENCRYPTS,FUNCTION,5,S,,Y,Y,웹+PB,auth code20 ftpinfo ksdmap memo sendemail shue000ja sics050 sics050month sics050send sja031 sja031d45 sja032 sja040 sja200 sjb002 sjb004sa sjb004sy sjb004sy1803 sjc050 sjue010 sjue021 sjue021kfs syue110 szm0fd szm0fddoc szm0fdpb szm0ia szm0iamp szm0iamphy szm0iapopup szze170ja szze170r4 szze200 wfrm02mkfs
+ICOM,TO_ENCRYPTS,FUNCTION,5,S,,Y,Y,웹+PB,auth code20 ftpinfo ksdmap memo sendemail shue000ja sics050 sics050month sics050send sja031 sja031d45 sja032 sja040 sja200 sjb002 sjb004sa sjb004sy sjb004sy1803 sjc050 sjue010 sjue021 sjue021kfs syue110 szm0fd szm0fddoc szm0fdpb szm0ia szm0iamp szm0iamphy szm0iapopup szze170ja szze170r4 szze200 wfrm02mkfs

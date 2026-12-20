@@ -1,0 +1,4 @@
+# Gitea CODEOWNERS — 경로는 정규식, 소유자는 @조직/팀
+# 브랜치 보호의 "코드 소유자 승인 필수"(block_on_codeowner_reviews)와 함께 동작한다.
+^db/.*$          @icam/db-approvers
+^\.gitea/.*$     @icam/admins

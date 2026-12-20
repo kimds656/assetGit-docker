@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" font-family="Malgun Gothic, '맑은 고딕', Apple SD Gothic Neo, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/></marker></defs><rect width="1240" height="600" fill="#FFFFFF"/>
+<text x="24" y="34" font-size="20" fill="#1A202C" text-anchor="start" font-weight="700">그림 4. 형상관리 흐름 — 소스와 테이블 변경을 같은 PR 하나로 (병행기·정착기 공통)</text>
+<g transform="translate(0,40)">
+<rect x="20" y="56" width="330" height="470" rx="12" fill="#DCE9F7" fill-opacity="0.55" stroke="#2B6CB0" stroke-width="2"/>
+<text x="34" y="80" font-size="14" fill="#2B6CB0" text-anchor="start" font-weight="700">개발 PC · 에이전트 작업 공간 (N개)</text>
+<rect x="40" y="96" width="290" height="56" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="185.0" y="128.68" font-size="14" fill="#1A202C" text-anchor="middle" font-weight="700">1. 브랜치 feat/&lt;ID&gt;-&lt;내용&gt;</text>
+<rect x="40" y="166" width="290" height="76" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="185.0" y="191.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">2. 함께 수정</text>
+<text x="185.0" y="208.32" font-size="12" fill="#1A202C" text-anchor="middle">서비스·화면 코드</text>
+<text x="185.0" y="225.32" font-size="12" fill="#1A202C" text-anchor="middle">db/changes/V&lt;시각&gt;__&lt;설명&gt;.sql</text>
+<rect x="40" y="256" width="290" height="76" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="185.0" y="281.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">3. 로컬 시험</text>
+<text x="185.0" y="298.32" font-size="12" fill="#1A202C" text-anchor="middle">H2 = 기준선 + 변경 스크립트</text>
+<text x="185.0" y="315.32" font-size="12" fill="#1A202C" text-anchor="middle">(선택) 개인 스키마 ICAM_&lt;ID&gt;</text>
+<rect x="40" y="346" width="290" height="56" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="185.0" y="378.68" font-size="14" fill="#1A202C" text-anchor="middle" font-weight="700">4. 셀프 검토 → push</text>
+<rect x="40" y="420" width="290" height="86" rx="8" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.6"/>
+<text x="185.0" y="450.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">개발자 B, C … 도 같은 방식</text>
+<text x="185.0" y="467.32" font-size="12" fill="#1A202C" text-anchor="middle">같은 파일 → Git 충돌로 발견</text>
+<text x="185.0" y="484.32" font-size="12" fill="#1A202C" text-anchor="middle">같은 테이블 → CI 경고</text>
+<path d="M185,152 L185,164" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M185,242 L185,254" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M185,332 L185,344" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="380" y="56" width="360" height="470" rx="12" fill="#F3E5F5" fill-opacity="0.55" stroke="#7B3F9E" stroke-width="2"/>
+<text x="394" y="80" font-size="14" fill="#7B3F9E" text-anchor="start" font-weight="700">Gitea (포털)</text>
+<rect x="400" y="96" width="320" height="66" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="560.0" y="124.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">5. PR 생성</text>
+<text x="560.0" y="141.82" font-size="12" fill="#1A202C" text-anchor="middle">코드 + db/changes 가 한 PR</text>
+<rect x="400" y="186" width="320" height="96" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="560.0" y="212.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">6. CI 자동 검사</text>
+<text x="560.0" y="229.82" font-size="12" fill="#1A202C" text-anchor="middle">빌드·단위 시험(H2)</text>
+<text x="560.0" y="246.82" font-size="12" fill="#1A202C" text-anchor="middle">CI 스키마에 변경 스크립트 적용·통합 시험</text>
+<text x="560.0" y="263.82" font-size="12" fill="#1A202C" text-anchor="middle">열린 PR 간 같은 테이블 경고</text>
+<rect x="400" y="306" width="320" height="76" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="560.0" y="339.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">7. 리뷰·승인</text>
+<text x="560.0" y="356.82" font-size="12" fill="#1A202C" text-anchor="middle">일반 1명 · db/ 변경은 db-approvers</text>
+<rect x="400" y="406" width="320" height="66" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="560.0" y="434.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">8. dev 병합</text>
+<text x="560.0" y="451.82" font-size="12" fill="#1A202C" text-anchor="middle">병합 순서 = DB 적용 순서</text>
+<path d="M330,374 L360,374 L360,129 L398,129" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="345" y="250" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">push</text>
+<path d="M560,162 L560,184" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M560,282 L560,304" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M560,382 L560,404" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M720,234 L760,234 L760,20 L290,20 L290,94" fill="none" stroke="#C0392B" stroke-width="1.8" marker-end="url(#ah)" stroke-dasharray="6 4"/>
+<text x="480" y="16" font-size="12" fill="#C0392B" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">실패 → 고쳐서 다시 push</text>
+<rect x="770" y="56" width="450" height="470" rx="12" fill="#DFF2E3" fill-opacity="0.55" stroke="#2F8A4A" stroke-width="2"/>
+<text x="784" y="80" font-size="14" fill="#2F8A4A" text-anchor="start" font-weight="700">DB 적용 (적용기, DB_CHANGE_HISTORY에 기록)</text>
+<rect x="790" y="96" width="410" height="76" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="995.0" y="129.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">9. 공용 개발 DB</text>
+<text x="995.0" y="146.82" font-size="12" fill="#1A202C" text-anchor="middle">dev 병합 때 자동 적용 · 통합 확인</text>
+<rect x="790" y="196" width="410" height="96" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="995.0" y="222.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">10. 검증 DB (운영 마스킹 사본)</text>
+<text x="995.0" y="239.82" font-size="12" fill="#1A202C" text-anchor="middle">릴리스 태그 때 적용</text>
+<text x="995.0" y="256.82" font-size="12" fill="#1A202C" text-anchor="middle">원본 대조 · 대형 배치 성능 · 사용자 검수</text>
+<text x="995.0" y="273.82" font-size="12" fill="#1A202C" text-anchor="middle">운영 배포 리허설</text>
+<rect x="790" y="316" width="410" height="66" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="995.0" y="344.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">11. 운영 승인</text>
+<text x="995.0" y="361.82" font-size="12" fill="#1A202C" text-anchor="middle">릴리스 승인자</text>
+<rect x="790" y="406" width="410" height="66" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="995.0" y="434.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">12. 운영 DB·서버 배포</text>
+<text x="995.0" y="451.82" font-size="12" fill="#1A202C" text-anchor="middle">같은 스크립트·같은 순서</text>
+<path d="M720,439 L750,439 L750,134 L788,134" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="750" y="300" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">자동</text>
+<path d="M995,172 L995,194" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M995,292 L995,314" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M995,382 L995,404" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="995" y="500" font-size="12" fill="#2F8A4A" text-anchor="middle" font-weight="700">매일 드리프트 감시: 각 DB 구조를 기준선과 비교</text>
+</g></svg>

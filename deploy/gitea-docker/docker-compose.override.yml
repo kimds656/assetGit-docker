@@ -1,0 +1,45 @@
+# ICAM 형상관리 추가 설정 (기존 docker-compose.yml 은 고치지 않음)
+#
+# - docker compose 는 같은 폴더의 docker-compose.override.yml 을 자동으로 함께 읽는다.
+#   environment 는 변수 이름 단위로 합쳐지고, services 는 추가된다.
+# - 적용 전 확인: docker compose config | less   (합쳐진 결과 미리 보기)
+# - 되돌리기: 이 파일 이름을 바꾸고 docker compose up -d --remove-orphans
+#
+# 필요한 값은 같은 폴더의 .env 에 둔다 (.env.example 참고).
+
+services:
+  gitea:
+    environment:
+      # A1. Actions 명시적으로 켜기 (기본값에 기대지 않음)
+      - GITEA__actions__ENABLED=true
+      # 서버에서 github.com 접속이 안 되면 .env 에 GITEA_DEFAULT_ACTIONS_URL=self
+      - GITEA__actions__DEFAULT_ACTIONS_URL=${GITEA_DEFAULT_ACTIONS_URL:-github}
+      # B3(포털 웹훅) 때 주석 해제: 기본값(external)은 사내 IP로 보내는 웹훅을 막는다.
+      # 포털 서버 주소가 정해지면 private 대신 그 주소만 적는다.
+      # - GITEA__webhook__ALLOWED_HOST_LIST=${GITEA_WEBHOOK_ALLOWED_HOSTS:-private}
+
+  # A7. 실행기(act_runner)
+  runner:
+    # 태그는 .env 의 ACT_RUNNER_TAG (Gitea 28.x 호환 태그 확인 필요)
+    image: gitea/act_runner:${ACT_RUNNER_TAG:-SET_ACT_RUNNER_TAG_IN_ENV}
+    container_name: gitea-runner
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      gitea:
+        condition: service_started
+    environment:
+      - TZ=Asia/Seoul
+      - GITEA_INSTANCE_URL=http://gitea:3000
+      - GITEA_RUNNER_REGISTRATION_TOKEN_FILE=/secrets/runner_token
+      - GITEA_RUNNER_NAME=icamdev-runner
+      - CONFIG_FILE=/data/config.yaml
+    volumes:
+      - ./runner:/data
+      - ./secrets/runner_token:/secrets/runner_token:ro
+      # 실행기가 작업 컨테이너를 띄우는 데 필요 (서버 Docker 전체 권한 — 적용절차 A7 주의 참고)
+      - /var/run/docker.sock:/var/run/docker.sock

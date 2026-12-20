@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="590" viewBox="0 0 1240 590" font-family="Malgun Gothic, '맑은 고딕', Apple SD Gothic Neo, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/></marker></defs><rect width="1240" height="590" fill="#FFFFFF"/>
+<text x="24" y="34" font-size="20" fill="#1A202C" text-anchor="start" font-weight="700">그림 3. 소스 전환·동기화 흐름 — PB는 3단계로 거르고, DB는 해시로 전체를 훑는다</text>
+<rect x="20" y="56" width="1200" height="250" rx="12" fill="#FDEBD0" fill-opacity="0.55" stroke="#C8741A" stroke-width="2"/>
+<text x="34" y="80" font-size="14" fill="#C8741A" text-anchor="start" font-weight="700">PB 소스 (python tools/pb_change_impact.py sync → report)</text>
+<rect x="40" y="100" width="178" height="92" rx="8" fill="#ECECEC" stroke="#6B6B6B" stroke-width="1.6"/>
+<text x="129.0" y="133.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">수정본 받기</text>
+<text x="129.0" y="150.32" font-size="12" fill="#1A202C" text-anchor="middle">pb-drop/</text>
+<text x="129.0" y="167.32" font-size="12" fill="#1A202C" text-anchor="middle">ICAM2021_YYYYMMDD</text>
+<rect x="238" y="100" width="178" height="92" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="327.0" y="133.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">① PBL 파일 해시</text>
+<text x="327.0" y="150.32" font-size="12" fill="#1A202C" text-anchor="middle">84개 PBL 비교</text>
+<text x="327.0" y="167.32" font-size="12" fill="#1A202C" text-anchor="middle">같으면 건너뜀</text>
+<rect x="436" y="100" width="178" height="92" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="525.0" y="133.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">② 오브젝트 시각</text>
+<text x="525.0" y="150.32" font-size="12" fill="#1A202C" text-anchor="middle">PBL 안 항목별 ts</text>
+<text x="525.0" y="167.32" font-size="12" fill="#1A202C" text-anchor="middle">새 항목·ts 바뀜 = 후보</text>
+<rect x="634" y="100" width="178" height="92" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="723.0" y="133.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">③ 내용 해시</text>
+<text x="723.0" y="150.32" font-size="12" fill="#1A202C" text-anchor="middle">export 텍스트 비교</text>
+<text x="723.0" y="167.32" font-size="12" fill="#1A202C" text-anchor="middle">실제로 다른 것만 기록</text>
+<rect x="832" y="100" width="178" height="92" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="921.0" y="133.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">영향 표 (report)</text>
+<text x="921.0" y="150.32" font-size="12" fill="#1A202C" text-anchor="middle">직접 화면·DW·공통</text>
+<text x="921.0" y="167.32" font-size="12" fill="#1A202C" text-anchor="middle">→ 반영 대상 목록</text>
+<rect x="1030" y="100" width="178" height="92" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1119.0" y="133.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">전환 작업 → PR</text>
+<text x="1119.0" y="150.32" font-size="12" fill="#1A202C" text-anchor="middle">바뀐 대상만</text>
+<text x="1119.0" y="167.32" font-size="12" fill="#1A202C" text-anchor="middle">TOBE 코드 수정</text>
+<path d="M218,146 L236,146" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M416,146 L434,146" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M614,146 L632,146" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M812,146 L830,146" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1010,146 L1028,146" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="129.0" y="216" font-size="12" fill="#4A5568" text-anchor="middle">사람이 할 일은 여기까지</text>
+<text x="327.0" y="216" font-size="12" fill="#4A5568" text-anchor="middle">PBL 293MB 전체 읽기 ≈10초</text>
+<text x="525.0" y="216" font-size="12" fill="#4A5568" text-anchor="middle">PBL 안 다른 항목은 무시</text>
+<text x="723.0" y="216" font-size="12" fill="#4A5568" text-anchor="middle">CRLF 차이는 같은 것으로</text>
+<text x="921.0" y="216" font-size="12" fill="#4A5568" text-anchor="middle">상속 자식·공통 사용처까지</text>
+<text x="1119.0" y="216" font-size="12" fill="#4A5568" text-anchor="middle">작업 1건 = 화면 1개</text>
+<rect x="40" y="236" width="1160" height="52" rx="8" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.6"/>
+<text x="620.0" y="266.32" font-size="12" fill="#1A202C" text-anchor="middle">기준 목록 src-export/_pbl_manifest.csv (PBL 해시·크기, 오브젝트별 ts·내용 해시) — sync가 끝날 때 갱신해 현행화 PR에 함께 커밋. --full 은 ①②를 건너뛰고 전체 비교</text>
+<rect x="20" y="326" width="1200" height="250" rx="12" fill="#DFF2E3" fill-opacity="0.55" stroke="#2F8A4A" stroke-width="2"/>
+<text x="34" y="350" font-size="14" fill="#2F8A4A" text-anchor="start" font-weight="700">DB (python tools/db_change_scan.py scan --save)</text>
+<rect x="40" y="370" width="230" height="92" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="155.0" y="403.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">전체 스캔 (SELECT 3개)</text>
+<text x="155.0" y="420.32" font-size="12" fill="#1A202C" text-anchor="middle">ICAM·KSD·ICOM</text>
+<text x="155.0" y="437.32" font-size="12" fill="#1A202C" text-anchor="middle">실측 18~22초</text>
+<rect x="290" y="370" width="230" height="92" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="405.0" y="403.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">SRC 2,932</text>
+<text x="405.0" y="420.32" font-size="12" fill="#1A202C" text-anchor="middle">ALL_SOURCE 본문</text>
+<text x="405.0" y="437.32" font-size="12" fill="#1A202C" text-anchor="middle">오브젝트별 서버 해시</text>
+<rect x="540" y="370" width="230" height="92" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="655.0" y="403.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">TAB 1,747 · OBJ</text>
+<text x="655.0" y="420.32" font-size="12" fill="#1A202C" text-anchor="middle">열 번호·이름·자료형·NULL</text>
+<text x="655.0" y="437.32" font-size="12" fill="#1A202C" text-anchor="middle">상태·시퀀스 있음/없음</text>
+<rect x="790" y="370" width="200" height="92" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="890.0" y="411.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">기준 목록과 비교</text>
+<text x="890.0" y="428.82" font-size="12" fill="#1A202C" text-anchor="middle">추가·변경·상태·삭제</text>
+<rect x="1010" y="370" width="190" height="92" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1105.0" y="403.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">변경 보고서 → PR</text>
+<text x="1105.0" y="420.32" font-size="12" fill="#1A202C" text-anchor="middle">Java·매퍼 확인</text>
+<text x="1105.0" y="437.32" font-size="12" fill="#1A202C" text-anchor="middle">baseline·H2 갱신</text>
+<path d="M270,416 L288,416" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M520,416 L538,416" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M770,416 L788,416" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M990,416 L1008,416" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="160" y="486" font-size="12" fill="#4A5568" text-anchor="middle">본문·데이터는 내려받지 않음</text>
+<text x="530" y="486" font-size="12" fill="#C0392B" text-anchor="middle">LAST_DDL_TIME은 참고만 (재컴파일에도 바뀜)</text>
+<text x="890" y="486" font-size="12" fill="#4A5568" text-anchor="middle">해시가 다를 때만 '변경'</text>
+<rect x="40" y="506" width="1160" height="52" rx="8" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.6"/>
+<text x="620.0" y="536.32" font-size="12" fill="#1A202C" text-anchor="middle">기준 목록 analysis/db/_db_manifest.csv (종류·스키마·이름·줄/열 수·해시·상태·마지막 DDL) — 날짜로 미리 거를 필요가 없을 만큼 전체 스캔이 싸서 매번 전체를 본다</text></svg>

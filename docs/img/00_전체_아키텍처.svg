@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="700" viewBox="0 0 1240 700" font-family="Malgun Gothic, '맑은 고딕', Apple SD Gothic Neo, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/></marker></defs><rect width="1240" height="700" fill="#FFFFFF"/>
+<text x="24" y="34" font-size="20" fill="#1A202C" text-anchor="start" font-weight="700">그림 0. ICAM 전체 아키텍처 — 확정(실선)과 결정 대기(점선)</text>
+<rect x="20" y="56" width="1200" height="250" rx="12" fill="#DCE9F7" fill-opacity="0.55" stroke="#2B6CB0" stroke-width="2"/>
+<text x="34" y="80" font-size="14" fill="#2B6CB0" text-anchor="start" font-weight="700">운영 실행 환경 (확정: VM·물리 서버 직접 설치, 컨테이너 미사용)</text>
+<rect x="40" y="100" width="170" height="80" rx="8" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.6"/>
+<text x="125.0" y="127.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">사용자 브라우저</text>
+<text x="125.0" y="144.32" font-size="12" fill="#1A202C" text-anchor="middle">React SPA</text>
+<text x="125.0" y="161.32" font-size="12" fill="#1A202C" text-anchor="middle">(TypeScript·AG Grid)</text>
+<rect x="250" y="100" width="190" height="80" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="345.0" y="127.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">Nginx</text>
+<text x="345.0" y="144.32" font-size="12" fill="#1A202C" text-anchor="middle">정적 화면 제공</text>
+<text x="345.0" y="161.32" font-size="12" fill="#1A202C" text-anchor="middle">/api → API 서버</text>
+<rect x="480" y="90" width="260" height="100" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="610.0" y="118.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">Spring Boot REST API</text>
+<text x="610.0" y="135.82" font-size="12" fill="#1A202C" text-anchor="middle">Java 21 · MyBatis</text>
+<text x="610.0" y="152.82" font-size="12" fill="#1A202C" text-anchor="middle">jar + systemd (이중화)</text>
+<text x="610.0" y="169.82" font-size="12" fill="#1A202C" text-anchor="middle">화면을 렌더링하지 않음</text>
+<rect x="790" y="90" width="200" height="100" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="890.0" y="118.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">운영 Tibero 6</text>
+<text x="890.0" y="135.82" font-size="12" fill="#1A202C" text-anchor="middle">테이블·데이터 그대로</text>
+<text x="890.0" y="152.82" font-size="12" fill="#1A202C" text-anchor="middle">프로시저·함수는</text>
+<text x="890.0" y="169.82" font-size="12" fill="#1A202C" text-anchor="middle">원본 호출 // DB CALL</text>
+<rect x="1020" y="90" width="180" height="100" rx="8" fill="#FDE2E1" stroke="#C0392B" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1110.0" y="118.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">DB 로직 Java 전환</text>
+<text x="1110.0" y="135.82" font-size="12" fill="#1A202C" text-anchor="middle">2,930개 (J1)</text>
+<text x="1110.0" y="152.82" font-size="12" fill="#1A202C" text-anchor="middle">채택 시 원본 호출을</text>
+<text x="1110.0" y="169.82" font-size="12" fill="#1A202C" text-anchor="middle">Java로 대체</text>
+<path d="M210,140 L248,140" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M440,140 L478,140" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M740,140 L788,140" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M990,140 L1018,140" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)" stroke-dasharray="6 4"/>
+<rect x="480" y="214" width="120" height="72" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="540.0" y="245.96" font-size="12" fill="#1A202C" text-anchor="middle" font-weight="700">JasperReports</text>
+<text x="540.0" y="261.96000000000004" font-size="11" fill="#1A202C" text-anchor="middle">→ PDF (RD 대체)</text>
+<rect x="612" y="214" width="120" height="72" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="672.0" y="245.96" font-size="12" fill="#1A202C" text-anchor="middle" font-weight="700">서버 FTP·SFTP</text>
+<text x="672.0" y="261.96000000000004" font-size="11" fill="#1A202C" text-anchor="middle">메일</text>
+<rect x="744" y="214" width="130" height="72" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="809.0" y="245.96" font-size="12" fill="#1A202C" text-anchor="middle" font-weight="700">서버 exe 실행</text>
+<text x="809.0" y="261.96000000000004" font-size="11" fill="#1A202C" text-anchor="middle">(PC exe 대체)</text>
+<rect x="886" y="214" width="150" height="72" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="961.0" y="245.96" font-size="12" fill="#1A202C" text-anchor="middle" font-weight="700">공유 스토리지</text>
+<text x="961.0" y="261.96000000000004" font-size="11" fill="#1A202C" text-anchor="middle">업로드·보고서 파일</text>
+<rect x="1048" y="214" width="152" height="72" rx="8" fill="#FDE2E1" stroke="#C0392B" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1124.0" y="245.96" font-size="12" fill="#1A202C" text-anchor="middle" font-weight="700">운영 컨테이너화</text>
+<text x="1124.0" y="261.96000000000004" font-size="11" fill="#1A202C" text-anchor="middle">결정 대기</text>
+<path d="M610,190 L540,212" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="20" y="330" width="1200" height="340" rx="12" fill="#FFFFFF" fill-opacity="0.55" stroke="#9AA5B1" stroke-width="2"/>
+<text x="34" y="354" font-size="14" fill="#9AA5B1" text-anchor="start" font-weight="700">개발·형상관리 환경</text>
+<rect x="40" y="372" width="230" height="110" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="155.0" y="405.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">개발 PC · AI 에이전트 (N)</text>
+<text x="155.0" y="422.82" font-size="12" fill="#1A202C" text-anchor="middle">Docker: frontend·backend</text>
+<text x="155.0" y="439.82" font-size="12" fill="#1A202C" text-anchor="middle">H2(Oracle 모드) 쓰기 시험</text>
+<text x="155.0" y="456.82" font-size="12" fill="#1A202C" text-anchor="middle">개발 Tibero는 읽기 전용(tibero-ro)</text>
+<rect x="310" y="372" width="250" height="110" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="435.0" y="405.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">형상관리 포털</text>
+<text x="435.0" y="422.82" font-size="12" fill="#1A202C" text-anchor="middle">AD(LDAPS) 로그인 · 가입 승인</text>
+<text x="435.0" y="439.82" font-size="12" fill="#1A202C" text-anchor="middle">여러 시스템 공용(ERP·메일·챗봇)</text>
+<text x="435.0" y="456.82" font-size="12" fill="#1A202C" text-anchor="middle">ICAM 확장: DB 형상·PB 반입</text>
+<rect x="600" y="372" width="220" height="110" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="710.0" y="405.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">Gitea 28.4 + 실행기</text>
+<text x="710.0" y="422.82" font-size="12" fill="#1A202C" text-anchor="middle">PR·리뷰·CODEOWNERS</text>
+<text x="710.0" y="439.82" font-size="12" fill="#1A202C" text-anchor="middle">dev / main 브랜치</text>
+<text x="710.0" y="456.82" font-size="12" fill="#1A202C" text-anchor="middle">조직(시스템) 단위 실행기</text>
+<rect x="860" y="352" width="340" height="150" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="1030.0" y="397.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">개발 Tibero (ERP와 공용)</text>
+<text x="1030.0" y="414.32" font-size="12" fill="#1A202C" text-anchor="middle">공용 개발 ICAM·KSD — 병합 뒤 자동 적용</text>
+<text x="1030.0" y="431.32" font-size="12" fill="#1A202C" text-anchor="middle">CI 스키마 — PR마다 적용·시험</text>
+<text x="1030.0" y="448.32" font-size="12" fill="#1A202C" text-anchor="middle"></text>
+<text x="1030.0" y="465.32" font-size="12" fill="#1A202C" text-anchor="middle"></text>
+<rect x="880" y="440" width="300" height="50" rx="8" fill="#FDE2E1" stroke="#C0392B" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1030.0" y="460.96" font-size="11" fill="#1A202C" text-anchor="middle">개인 스키마 10명 vs 작업용 풀 4세트</text>
+<text x="1030.0" y="476.96" font-size="11" fill="#1A202C" text-anchor="middle">→ 시범 1벌 먼저 (결정 대기)</text>
+<rect x="310" y="540" width="250" height="100" rx="8" fill="#FDE2E1" stroke="#C0392B" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="435.0" y="577.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">검증 DB (필수, 미구축)</text>
+<text x="435.0" y="594.32" font-size="12" fill="#1A202C" text-anchor="middle">운영 마스킹 사본</text>
+<text x="435.0" y="611.32" font-size="12" fill="#1A202C" text-anchor="middle">원본 대조·성능·UAT·리허설</text>
+<rect x="600" y="540" width="220" height="100" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="710.0" y="577.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">운영 배포</text>
+<text x="710.0" y="594.32" font-size="12" fill="#1A202C" text-anchor="middle">릴리스 태그 + 승인</text>
+<text x="710.0" y="611.32" font-size="12" fill="#1A202C" text-anchor="middle">같은 스크립트·같은 순서</text>
+<rect x="40" y="540" width="230" height="100" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="155.0" y="577.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">병행기 동기화 (임시)</text>
+<text x="155.0" y="594.32" font-size="12" fill="#1A202C" text-anchor="middle">PB: 오브젝트 시각 3단계</text>
+<text x="155.0" y="611.32" font-size="12" fill="#1A202C" text-anchor="middle">DB: 해시 전체 스캔 ~20초</text>
+<path d="M270,427 L308,427" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="289" y="418" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">push·PR</text>
+<path d="M560,427 L598,427" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M820,410 L858,410" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="839.0" y="404.0" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">적용</text>
+<path d="M710,482 L710,520 L435,520 L435,538" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="570" y="514" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">릴리스</text>
+<path d="M560,590 L598,590" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="579.0" y="584.0" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">승인</text>
+<path d="M820,610 L840,610 L840,318 L880,318 L880,192" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="840" y="520" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">운영 배포</text>
+<path d="M155,540 L155,484" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="155.0" y="506.0" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">작업 목록</text>
+<rect x="860" y="612" width="22" height="14" rx="3" fill="#DCE9F7" stroke="#2B6CB0"/>
+<text x="890" y="624" font-size="12" fill="#2D3748" text-anchor="start">확정</text>
+<rect x="860" y="634" width="22" height="14" rx="3" fill="#FDE2E1" stroke="#C0392B" stroke-dasharray="5 3"/>
+<text x="890" y="646" font-size="12" fill="#2D3748" text-anchor="start">결정 대기 (점선)</text>
+<rect x="1040" y="612" width="22" height="14" rx="3" fill="#FDEBD0" stroke="#C8741A"/>
+<text x="1070" y="624" font-size="12" fill="#2D3748" text-anchor="start">병행기 임시</text>
+<rect x="1040" y="634" width="22" height="14" rx="3" fill="#DFF2E3" stroke="#2F8A4A"/>
+<text x="1070" y="646" font-size="12" fill="#2D3748" text-anchor="start">DB</text></svg>

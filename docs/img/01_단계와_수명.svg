@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="700" viewBox="0 0 1240 700" font-family="Malgun Gothic, '맑은 고딕', Apple SD Gothic Neo, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/></marker></defs><rect width="1240" height="700" fill="#FFFFFF"/>
+<text x="24" y="34" font-size="20" fill="#1A202C" text-anchor="start" font-weight="700">그림 1. 두 단계와 구성요소의 수명 — 병행기 도구는 컷오버 때 걷어 낸다</text>
+<rect x="230" y="56" width="564" height="44" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="512.0" y="83.04" font-size="15" fill="#1A202C" text-anchor="middle" font-weight="700">① 병행기 (일시) — ASIS 유지보수와 TOBE 전환을 함께 진행</text>
+<rect x="806" y="56" width="404" height="44" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1008.0" y="83.04" font-size="15" fill="#1A202C" text-anchor="middle" font-weight="700">② 정착기 — TOBE 소스만으로 운영</text>
+<line x1="800" y1="50" x2="800" y2="596" stroke="#C0392B" stroke-width="2.5" stroke-dasharray="10 6"/>
+<text x="800" y="620" font-size="13" fill="#C0392B" text-anchor="middle" font-weight="700">컷오버(전환 완료·PB 동결)</text>
+<text x="24" y="148" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">ASIS PB 화면·소스</text>
+<rect x="233" y="122" width="564" height="52" rx="8" fill="#ECECEC" stroke="#6B6B6B" stroke-width="1.6"/>
+<text x="515.0" y="152.32" font-size="12" fill="#1A202C" text-anchor="middle">PB 수정 계속 → 수정본을 pb-drop·포털로 전달</text>
+<rect x="803" y="122" width="404" height="52" rx="8" fill="#ECECEC" stroke="#6B6B6B" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1005.0" y="152.32" font-size="12" fill="#1A202C" text-anchor="middle">동결 → 보관(읽기 전용) → 폐기</text>
+<text x="24" y="208" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">PB → TOBE 동기화</text>
+<rect x="233" y="182" width="564" height="52" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="515.0" y="203.82" font-size="12" fill="#1A202C" text-anchor="middle">pb_change_impact sync·report, _pbl_manifest.csv,</text>
+<text x="515.0" y="220.82" font-size="12" fill="#1A202C" text-anchor="middle">src-export/, 영향 표 (변경분만 전환)</text>
+<rect x="803" y="182" width="404" height="52" rx="8" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1005.0" y="212.32" font-size="12" fill="#1A202C" text-anchor="middle">없음 (걷어 냄)</text>
+<text x="24" y="268" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">DB 변경 감시</text>
+<rect x="233" y="242" width="564" height="52" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="515.0" y="263.82" font-size="12" fill="#1A202C" text-anchor="middle">db_change_scan (서버 해시 전체 스캔 ~20초)</text>
+<text x="515.0" y="280.82" font-size="12" fill="#1A202C" text-anchor="middle">_db_manifest.csv, db/objects/ (원문 사본)</text>
+<rect x="803" y="242" width="404" height="52" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1005.0" y="272.32" font-size="12" fill="#1A202C" text-anchor="middle">드리프트 감시만 (파이프라인 밖 변경 알림)</text>
+<text x="24" y="328" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">TOBE 소스 (Git)</text>
+<rect x="233" y="302" width="974" height="52" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="720.0" y="332.32" font-size="12" fill="#1A202C" text-anchor="middle">web/backend · web/frontend — 병행기에는 전환 결과, 정착기에는 유일한 원본</text>
+<text x="24" y="388" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">DB 형상 (Git)</text>
+<rect x="233" y="362" width="564" height="52" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="515.0" y="392.32" font-size="12" fill="#1A202C" text-anchor="middle">db/baseline + db/changes + db/objects(임시)</text>
+<rect x="803" y="362" width="404" height="52" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="1005.0" y="392.32" font-size="12" fill="#1A202C" text-anchor="middle">db/baseline + db/changes</text>
+<text x="24" y="448" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">DB 로직</text>
+<rect x="233" y="422" width="564" height="52" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="515.0" y="443.82" font-size="12" fill="#1A202C" text-anchor="middle">원본 프로시저 호출(// DB CALL)</text>
+<text x="515.0" y="460.82" font-size="12" fill="#1A202C" text-anchor="middle">+ Java 전환 진행(J1 결정 시)</text>
+<rect x="803" y="422" width="404" height="52" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1005.0" y="443.82" font-size="12" fill="#1A202C" text-anchor="middle">Java 서비스 + 남는 DB 오브젝트는</text>
+<text x="1005.0" y="460.82" font-size="12" fill="#1A202C" text-anchor="middle">db/changes로만 변경</text>
+<text x="24" y="508" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">검증</text>
+<rect x="233" y="482" width="564" height="52" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="515.0" y="512.32" font-size="12" fill="#1A202C" text-anchor="middle">골든 마스터·parity (ASIS 결과와 대조)</text>
+<rect x="803" y="482" width="404" height="52" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1005.0" y="512.32" font-size="12" fill="#1A202C" text-anchor="middle">회귀 시험 (TOBE 기준 시험)</text>
+<text x="24" y="568" font-size="14" fill="#1A202C" text-anchor="start" font-weight="700">개발·배포 환경</text>
+<rect x="233" y="542" width="974" height="52" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="720.0" y="572.32" font-size="12" fill="#1A202C" text-anchor="middle">H2(PC) + 개인·CI 스키마 → Gitea PR·CI → 개발 DB → 검증 DB → 운영 (두 단계 공통)</text>
+<rect x="24" y="610" width="22" height="14" rx="3" fill="#FDEBD0" stroke="#C8741A"/>
+<text x="54" y="622" font-size="12" fill="#2D3748" text-anchor="start">병행기에만 쓰는 임시 구성</text>
+<rect x="24" y="632" width="22" height="14" rx="3" fill="#DCE9F7" stroke="#2B6CB0"/>
+<text x="54" y="644" font-size="12" fill="#2D3748" text-anchor="start">계속 쓰는 구성</text>
+<rect x="300" y="610" width="22" height="14" rx="3" fill="#ECECEC" stroke="#6B6B6B"/>
+<text x="330" y="622" font-size="12" fill="#2D3748" text-anchor="start">ASIS(현행) 구성</text>
+<rect x="300" y="632" width="22" height="14" rx="3" fill="#DFF2E3" stroke="#2F8A4A"/>
+<text x="330" y="644" font-size="12" fill="#2D3748" text-anchor="start">DB 형상</text>
+<rect x="520" y="610" width="22" height="14" rx="3" fill="#FFFFFF" stroke="#9AA5B1" stroke-dasharray="5 3"/>
+<text x="550" y="622" font-size="12" fill="#2D3748" text-anchor="start">점선 = 걷어 내거나 동결</text></svg>

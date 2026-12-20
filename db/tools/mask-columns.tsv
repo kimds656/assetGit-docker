@@ -1,0 +1,2 @@
+# owner	table	column	expr  — 공용 데이터를 복사할 때 바꿔 넣을 식. 마스킹 방식 결정 전이라 비어 있음(결정 필요)
+owner	table	column	expr

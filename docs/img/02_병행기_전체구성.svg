@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" font-family="Malgun Gothic, '맑은 고딕', Apple SD Gothic Neo, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/></marker></defs><rect width="1240" height="600" fill="#FFFFFF"/>
+<text x="24" y="34" font-size="20" fill="#1A202C" text-anchor="start" font-weight="700">그림 2. 병행기 전체 구성 — ASIS 변경은 동기화 구간을 거쳐 PR로만 TOBE에 들어온다</text>
+<rect x="20" y="60" width="300" height="520" rx="12" fill="#ECECEC" fill-opacity="0.55" stroke="#6B6B6B" stroke-width="2"/>
+<text x="34" y="84" font-size="14" fill="#6B6B6B" text-anchor="start" font-weight="700">ASIS (현행)</text>
+<rect x="40" y="100" width="260" height="60" rx="8" fill="#ECECEC" stroke="#6B6B6B" stroke-width="1.6"/>
+<text x="170.0" y="125.68" font-size="14" fill="#1A202C" text-anchor="middle" font-weight="700">PB 개발자 (유지보수)</text>
+<text x="170.0" y="143.68" font-size="13" fill="#1A202C" text-anchor="middle">현행 요구사항 반영</text>
+<rect x="40" y="200" width="260" height="70" rx="8" fill="#ECECEC" stroke="#6B6B6B" stroke-width="1.6"/>
+<text x="170.0" y="230.68" font-size="14" fill="#1A202C" text-anchor="middle" font-weight="700">ICAM2021 폴더</text>
+<text x="170.0" y="248.68" font-size="13" fill="#1A202C" text-anchor="middle">kernel/*.pbl 84개 · img</text>
+<rect x="40" y="330" width="260" height="80" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="170.0" y="356.68" font-size="14" fill="#1A202C" text-anchor="middle" font-weight="700">현행 Tibero (운영·개발)</text>
+<text x="170.0" y="374.68" font-size="13" fill="#1A202C" text-anchor="middle">프로시저·함수·패키지 2,932</text>
+<text x="170.0" y="392.68" font-size="13" fill="#1A202C" text-anchor="middle">테이블 1,747 · 시퀀스 29</text>
+<rect x="40" y="450" width="260" height="90" rx="8" fill="#ECECEC" stroke="#6B6B6B" stroke-width="1.6"/>
+<text x="170.0" y="482.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">DBA·개발자 직접 변경</text>
+<text x="170.0" y="499.32" font-size="12" fill="#1A202C" text-anchor="middle">(병행기에는 여기서도</text>
+<text x="170.0" y="516.3199999999999" font-size="12" fill="#1A202C" text-anchor="middle">변경이 생긴다)</text>
+<path d="M170,160 L170,198" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="170.0" y="173.0" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">PB 수정</text>
+<path d="M170,450 L170,412" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="170.0" y="425.0" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">DDL</text>
+<rect x="350" y="60" width="380" height="520" rx="12" fill="#FDEBD0" fill-opacity="0.55" stroke="#C8741A" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="364" y="84" font-size="14" fill="#C8741A" text-anchor="start" font-weight="700">동기화 (병행기 한정, 임시)</text>
+<rect x="370" y="100" width="340" height="66" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="540.0" y="128.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">수정본 전달</text>
+<text x="540.0" y="145.82" font-size="12" fill="#1A202C" text-anchor="middle">pb-drop/ICAM2021_YYYYMMDD 또는 포털 업로드(zip)</text>
+<rect x="370" y="196" width="340" height="80" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="540.0" y="223.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">pb_change_impact sync</text>
+<text x="540.0" y="240.32" font-size="12" fill="#1A202C" text-anchor="middle">① PBL 해시 → ② 오브젝트 시각(ts)</text>
+<text x="540.0" y="257.32" font-size="12" fill="#1A202C" text-anchor="middle">→ ③ 내용 해시 (바뀐 것만 반영)</text>
+<rect x="370" y="300" width="340" height="66" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="540.0" y="328.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">src-export/ 갱신 + 영향 표</text>
+<text x="540.0" y="345.82" font-size="12" fill="#1A202C" text-anchor="middle">화면·DW·공통 객체별 반영 대상</text>
+<rect x="370" y="420" width="340" height="80" rx="8" fill="#FDEBD0" stroke="#C8741A" stroke-width="1.6"/>
+<text x="540.0" y="447.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">db_change_scan</text>
+<text x="540.0" y="464.32" font-size="12" fill="#1A202C" text-anchor="middle">SRC 본문·TAB 열 구성 서버 해시</text>
+<text x="540.0" y="481.32" font-size="12" fill="#1A202C" text-anchor="middle">기준 목록과 비교 → 변경 보고서</text>
+<path d="M300,235 L330,235 L330,133 L368,133" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="320" y="124" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">복사·업로드</text>
+<path d="M540,166 L540,194" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M540,276 L540,298" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M300,370 L335,370 L335,460 L368,460" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="318" y="455" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">SELECT만</text>
+<rect x="760" y="60" width="460" height="520" rx="12" fill="#DCE9F7" fill-opacity="0.55" stroke="#2B6CB0" stroke-width="2"/>
+<text x="774" y="84" font-size="14" fill="#2B6CB0" text-anchor="start" font-weight="700">TOBE (Gitea 형상관리)</text>
+<rect x="780" y="100" width="420" height="66" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="990.0" y="128.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">전환 작업 (개발자·AI 에이전트)</text>
+<text x="990.0" y="145.82" font-size="12" fill="#1A202C" text-anchor="middle">영향 표·변경 보고서를 작업 단위로 배분</text>
+<rect x="780" y="196" width="200" height="70" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="880.0" y="226.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">개발 PC (N대)</text>
+<text x="880.0" y="243.82" font-size="12" fill="#1A202C" text-anchor="middle">브랜치 · H2 시험</text>
+<rect x="1000" y="196" width="200" height="70" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="1100.0" y="226.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">Gitea PR</text>
+<text x="1100.0" y="243.82" font-size="12" fill="#1A202C" text-anchor="middle">리뷰·승인</text>
+<rect x="780" y="300" width="200" height="70" rx="8" fill="#F3E5F5" stroke="#7B3F9E" stroke-width="1.6"/>
+<text x="880.0" y="330.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">CI 실행기</text>
+<text x="880.0" y="347.82" font-size="12" fill="#1A202C" text-anchor="middle">빌드·H2·CI 스키마</text>
+<rect x="1000" y="300" width="200" height="70" rx="8" fill="#DCE9F7" stroke="#2B6CB0" stroke-width="1.6"/>
+<text x="1100.0" y="330.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">dev 병합</text>
+<text x="1100.0" y="347.82" font-size="12" fill="#1A202C" text-anchor="middle">공용 개발 DB 적용</text>
+<rect x="780" y="420" width="200" height="80" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="880.0" y="447.32" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">검증 DB</text>
+<text x="880.0" y="464.32" font-size="12" fill="#1A202C" text-anchor="middle">운영 마스킹 사본</text>
+<text x="880.0" y="481.32" font-size="12" fill="#1A202C" text-anchor="middle">대조·성능·UAT</text>
+<rect x="1000" y="420" width="200" height="80" rx="8" fill="#DFF2E3" stroke="#2F8A4A" stroke-width="1.6"/>
+<text x="1100.0" y="455.82" font-size="13" fill="#1A202C" text-anchor="middle" font-weight="700">운영</text>
+<text x="1100.0" y="472.82" font-size="12" fill="#1A202C" text-anchor="middle">승인된 릴리스만</text>
+<path d="M710,333 L745,333 L745,133 L778,133" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="727" y="230" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">영향 표</text>
+<path d="M710,460 L750,460 L750,150 L778,150" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="727" y="400" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">변경 보고서</text>
+<path d="M990,166 L990,180 L880,180 L880,194" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M980,231 L998,231" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="989" y="218" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">PR</text>
+<path d="M1100,266 L1100,283 L880,283 L880,298" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="880.0" y="284.5" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">자동</text>
+<path d="M980,335 L998,335" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="989" y="322" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">통과</text>
+<path d="M1100,370 L1100,395 L880,395 L880,418" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="880.0" y="400.5" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">릴리스 태그</text>
+<path d="M980,460 L998,460" fill="none" stroke="#4A5568" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="989" y="447" font-size="12" fill="#4A5568" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="4">승인</text>
+<text x="990" y="556" font-size="13" fill="#2B6CB0" text-anchor="middle" font-weight="700">정착기에는 왼쪽 두 묶음이 사라지고 이 묶음만 남는다</text></svg>
