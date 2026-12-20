@@ -42,6 +42,37 @@
 
 사내망이 막혀 있으면 포털 "설치 파일" 페이지나 사내 파일 공유의 오프라인 꾸러미를 씁니다.
 
+**작업 환경은 Windows가 표준이고, WSL2는 Docker 밑단으로만 씁니다.**
+
+Linux 컨테이너(백엔드·Gitea·CI)를 돌리려면 WSL2가 꼭 있어야 합니다. 하지만 Docker Desktop(또는 Rancher Desktop)이 자기 전용 WSL 공간을 만들어 관리하므로 개발자가 그 안에 들어가 작업할 일은 없습니다. Ubuntu 셸, Linux 쪽 JDK·Node·git 설치, 소스를 Linux 파일시스템으로 옮기는 일은 하지 않습니다.
+
+WSL을 작업 환경으로 삼지 않는 이유는 다음과 같습니다.
+- Tibero 조회 도구(32비트 PowerShell), PB 원본 반출, PC exe 실행이 Windows 전용입니다.
+- 원본 `ICAM2021/`, 접속정보 `%USERPROFILE%\.icam\`, Claude Code 메모리가 모두 Windows 경로 기준입니다.
+
+| 시점 | 할 일 | 누가 |
+|---|---|---|
+| 설치 전 | BIOS 가상화(VT-x/AMD-V) 켜기. 꺼져 있으면 WSL2가 동작하지 않음 | **전산팀 요청** |
+| 처음 설치 | WSL 기능 켜기(`wsl --install` 또는 Docker 설치 프로그램 안내)와 재부팅. **관리자 권한** 필요 | **전산팀 요청**(관리자 권한이 없으면) |
+| 설치 후 1회 | `%USERPROFILE%\.wslconfig`에 메모리 한도(권장 12GB, 최소 8GB). 없으면 Docker가 메모리를 과하게 차지 | 개발자(설치기가 만들 수 있음) |
+| 가끔 | `wsl --update`(안내가 뜰 때), `wsl --shutdown`(Docker가 멈추거나 메모리가 줄지 않을 때) | 개발자 |
+
+예외는 컨테이너 안에서 소스를 고치며 바로 반영하는 모드(구축가이드 1.7의 B-2)입니다. 이 모드에서는 저장소를 WSL 파일시스템에 두는 편이 빠릅니다. 표준 모드(B-1, Windows에서 JDK·Node 직접 실행)에는 해당하지 않습니다.
+
+**VS Code Java 기준 버전을 21로 고정합니다.**
+
+PC에 JDK가 여러 개(예: 17과 21) 있으면 VS Code Java 확장이 낮은 버전을 골라 `web/backend/target/classes`를 덮어 컴파일할 수 있습니다. 그러면 Maven 시험은 클래스가 소스보다 새것이라고 보고 다시 컴파일하지 않고, Java 21 기능을 쓰는 곳에서 `Unresolved compilation problems`로 실패합니다(2026-12-20 실제 사례: `PcExeRunner`의 `Thread.ofVirtual()`).
+
+`.vscode/settings.json`(git 제외 파일이라 PC마다 넣음)에 다음을 넣고, `Java: Clean Java Language Server Workspace`로 다시 시작합니다.
+
+```json
+"java.configuration.runtimes": [
+    { "name": "JavaSE-21", "path": "C:\\Program Files\\Eclipse Adoptium\\jdk-21.<버전>-hotspot", "default": true }
+]
+```
+
+이미 이렇게 실패했다면 `.\mvnw.cmd clean test`로 `target`을 비우고 다시 돌립니다.
+
 ### 1.2 개인 스키마 만들기 (포털 SCM-500)
 
 1. 포털 → ICAM → **내 스키마** → "만들기 요청"
@@ -80,7 +111,8 @@ powershell -ExecutionPolicy Bypass -File .\icam-setup.ps1 -Code 7KQ2-9XHM
 | 4 | 작업 폴더 만들기·받기 | `C:\PROJECT\source\icam-web`에 `git clone`, `dev` 브랜치. 다른 위치는 `-Root`로 지정 |
 | 5 | 접속정보 파일 만들기 | `%USERPROFILE%\.icam\db.env`. 권한은 **본인만 읽기**(ACL)로 설정 |
 | 6 | Tibero JDBC 드라이버 | 포털에서 받아 `%USERPROFILE%\.icam\lib\`에 두고 `TIBERO_JDBC_JAR`를 지정 |
-| 7 | 점검 `icam doctor` | 3장 |
+| 7 | VS Code Java 기준 버전 | `.vscode/settings.json`에 `java.configuration.runtimes`(JDK 21, default) 추가(1.1) |
+| 8 | 점검 `icam doctor` | 3장 |
 
 ### 1.5 작업 폴더 구조
 
@@ -135,6 +167,7 @@ ICAM_PERSONAL_ID=<ID>
 | 항목 | 확인 |
 |---|---|
 | 도구 | git, docker, java 21, node 24 버전 |
+| 편집기 Java 기준 | `.vscode/settings.json`의 기본 런타임이 JDK 21인지, `target/classes`에 Java 21보다 낮은 버전(바이트코드 65 미만) 클래스가 없는지 |
 | 저장소 | 원격 주소가 Gitea인지, `git fetch`가 되는지(토큰) |
 | 접속정보 파일 | 있는지, 권한이 본인만인지 |
 | 개인 DB | `ICAM_<ID>`로 접속, 내 스키마 4개가 보이는지, 공용 읽기가 되는지, **공용 쓰기가 거절되는지** |
