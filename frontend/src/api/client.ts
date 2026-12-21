@@ -14,7 +14,7 @@ function csrfToken(): string | undefined {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const method = (init.method ?? 'GET').toUpperCase();
   if (method !== 'GET') {
     const t = csrfToken();
@@ -33,3 +33,23 @@ export const post = <T>(path: string, data?: unknown) =>
   api<T>(path, { method: 'POST', body: data === undefined ? undefined : JSON.stringify(data) });
 export const put = <T>(path: string, data: unknown) => api<T>(path, { method: 'PUT', body: JSON.stringify(data) });
 export const del = (path: string) => api<void>(path, { method: 'DELETE' });
+
+/** 큰 파일 올리기: 진행률을 받으려고 XMLHttpRequest 를 쓴다(fetch 는 올리기 진행률이 없음). */
+export function uploadForm<T>(path: string, form: FormData, onProgress?: (percent: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${path}`);
+    xhr.withCredentials = true;
+    const t = csrfToken();
+    if (t) xhr.setRequestHeader('X-XSRF-TOKEN', decodeURIComponent(t));
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => {
+      let body: { code?: string; message?: string } = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* 본문 없음 */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
+      else reject(new ApiError(xhr.status, body.code ?? `HTTP_${xhr.status}`, body.message ?? (xhr.status === 413 ? '파일이 너무 큽니다(2GB 한도).' : '올리지 못했습니다.')));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'E_NETWORK', '서버에 연결하지 못했습니다.'));
+    xhr.send(form);
+  });
+}

@@ -16,3 +16,19 @@ export interface Page<T> {
   items: T[];
   total: number;
 }
+
+/** GitHub 처럼 "3일 전". 30일이 넘으면 날짜. */
+export function ago(v?: string | null): string {
+  if (!v) return '';
+  const d = new Date(v).getTime();
+  if (Number.isNaN(d)) return v;
+  const s = Math.max(0, (Date.now() - d) / 1000);
+  if (s < 60) return '방금';
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
+  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}일 전`;
+  return fmtTime(v).slice(0, 10);
+}
+
+export const fmtBytes = (n: number) =>
+  n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(1)} GB` : n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;

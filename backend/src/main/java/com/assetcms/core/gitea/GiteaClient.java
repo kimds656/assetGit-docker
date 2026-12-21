@@ -148,5 +148,32 @@ public class GiteaClient {
                 throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
             }
         }
+
+        public JsonNode patch(String path, Object body, Object... uriVars) {
+            try {
+                return rest.patch().uri(path, uriVars).body(body).retrieve().body(JsonNode.class);
+            } catch (ResourceAccessException e) {
+                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+            }
+        }
+
+        public void delete(String path, Object... uriVars) {
+            try {
+                rest.delete().uri(path, uriVars).retrieve().toBodilessEntity();
+            } catch (ResourceAccessException e) {
+                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+            }
+        }
+
+        /** 있으면 true, 404 면 false. 그 밖의 오류는 그대로 던진다. */
+        public boolean exists(String path, Object... uriVars) {
+            try {
+                get(path, uriVars);
+                return true;
+            } catch (GiteaException e) {
+                if (e.status() == 404) return false;
+                throw e;
+            }
+        }
     }
 }

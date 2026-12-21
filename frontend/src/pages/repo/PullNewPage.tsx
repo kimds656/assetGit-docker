@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Form, Input, Select, Space } from 'antd';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, post } from '../../api/client';
 import { Page } from '../../util/format';
 
@@ -12,6 +12,7 @@ export default function PullNewPage() {
   const { owner = '', repo = '' } = useParams();
   const base = `/repos/${owner}/${repo}`;
   const nav = useNavigate();
+  const [sp] = useSearchParams(); // ?head=&title= : 브랜치 화면·파일 올리기에서 넘어올 때(GitHub "Compare & pull request")
   const { message } = App.useApp();
   const info = useQuery({ queryKey: ['repo', owner, repo], queryFn: () => api<Repo>(base) });
   const branches = useQuery({ queryKey: ['branches', owner, repo], queryFn: () => api<Page<Branch>>(`${base}/branches`) });
@@ -28,7 +29,7 @@ export default function PullNewPage() {
       <Link to={`${base}?tab=pulls`}>← {owner}/{repo} PR 목록</Link>
       <Card title="PR 만들기" style={{ maxWidth: 800 }}>
         {create.isError && <Alert type="error" message={(create.error as Error).message} style={{ marginBottom: 16 }} />}
-        <Form layout="vertical" initialValues={{ base: defaultBase }} onFinish={(v) => create.mutate(v)}>
+        <Form layout="vertical" initialValues={{ base: sp.get('base') ?? defaultBase, head: sp.get('head') ?? undefined, title: sp.get('title') ?? undefined }} onFinish={(v) => create.mutate(v)}>
           <Space>
             <Form.Item name="base" label="기준 브랜치(여기로 병합)" rules={[{ required: true }]}>
               <Select style={{ width: 240 }} options={names.map((n) => ({ value: n, label: n }))} />

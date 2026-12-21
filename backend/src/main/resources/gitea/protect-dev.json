@@ -1,0 +1,18 @@
+{
+  "rule_name": "dev",
+  "priority": 1,
+  "enable_push": false,
+  "enable_force_push": false,
+  "required_approvals": 1,
+  "enable_approvals_whitelist": false,
+  "block_on_rejected_reviews": true,
+  "block_on_official_review_requests": false,
+  "block_on_codeowner_reviews": true,
+  "block_on_outdated_branch": false,
+  "dismiss_stale_approvals": true,
+  "enable_status_check": false,
+  "status_check_contexts": [],
+  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**",
+  "block_admin_merge_override": false,
+  "require_signed_commits": false
+}

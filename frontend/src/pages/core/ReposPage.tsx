@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Input, Table } from 'antd';
+import { Alert, Input, Space, Table } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
-import { useSession } from '../../store/session';
+import { isPortalAdmin, useSession } from '../../store/session';
+import { GreenButton } from '../../theme';
 import { fmtTime } from '../../util/format';
 
 interface Repo {
@@ -17,7 +18,7 @@ interface Page<T> { items: T[]; total: number }
 
 /** SCM-100 프로젝트 목록. Gitea 가 이 사용자에게 보여 주는 저장소만(Sudo). */
 export default function ReposPage() {
-  const { systemId } = useSession();
+  const { systemId, user } = useSession();
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<{ systemId: string; giteaOrg: string }[]>('/systems') });
   const org = systems.data?.find((s) => s.systemId === systemId)?.giteaOrg;
   const [q, setQ] = useState('');
@@ -30,7 +31,10 @@ export default function ReposPage() {
 
   return (
     <>
-      <Input.Search placeholder="저장소 검색" allowClear onSearch={(v) => { setQ(v); setPage(1); }} style={{ width: 320, marginBottom: 16 }} />
+      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Input.Search placeholder="저장소 검색" allowClear onSearch={(v) => { setQ(v); setPage(1); }} style={{ width: 320 }} />
+        {isPortalAdmin(user) && <GreenButton onClick={() => nav('/repos/new')}>새 저장소</GreenButton>}
+      </Space>
       {repos.isError && <Alert type="error" message={(repos.error as Error).message} style={{ marginBottom: 16 }} />}
       <Table<Repo>
         rowKey="id"

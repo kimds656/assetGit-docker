@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Breadcrumb, Button, Card, Empty, Radio, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, Breadcrumb, Button, Card, Dropdown, Empty, Radio, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { Page, firstLine, fmtTime, shortSha } from '../../util/format';
+import { isPortalAdmin, useSession } from '../../store/session';
+import BranchesTab from './BranchesTab';
+import QuickSetup from './QuickSetup';
+import SettingsTab from './SettingsTab';
 
-interface Repo { full_name: string; description: string; default_branch: string; html_url: string; clone_url: string; ssh_url: string }
-interface Branch { name: string; protected: boolean; commit: { id: string; message: string; timestamp: string; author?: { name: string } } }
+interface Repo { full_name: string; description: string; default_branch: string; html_url: string; clone_url: string; ssh_url: string; empty: boolean; permissions?: { admin: boolean; push: boolean; pull: boolean } }
+interface Branch { name: string; protected: boolean; commit: { id: string; message: string; timestamp: string; author?: { name: string; username?: string } } }
 interface Entry { name: string; path: string; type: string; size: number }
 interface Contents { type: 'dir' | 'file'; path: string; entries?: Entry[]; content?: string; binary?: boolean; tooLarge?: boolean; size?: number }
 interface Commit { sha: string; commit: { message: string; author: { name: string; date: string } }; author?: { login: string } }
@@ -27,7 +31,22 @@ export default function RepoPage() {
   const tab = sp.get('tab') ?? 'code';
   const base = `/repos/${owner}/${repo}`;
   const info = useQuery({ queryKey: ['repo', owner, repo], queryFn: () => api<Repo>(base) });
-  const branches = useQuery({ queryKey: ['branches', owner, repo], queryFn: () => api<Page<Branch>>(`${base}/branches`) });
+  const user = useSession((s) => s.user);
+  // 브랜치는 50개씩 쪽으로 온다. 브랜치 화면의 분류(내 것·활성·오래됨)를 위해 모두 읽는다(최대 1,000개).
+  const branches = useQuery({
+    queryKey: ['branches', owner, repo],
+    queryFn: async () => {
+      const all: Branch[] = [];
+      for (let page = 1; page <= 20; page++) {
+        const r = await api<Page<Branch>>(`${base}/branches?page=${page}`);
+        all.push(...r.items);
+        if (r.items.length < 50 || all.length >= r.total) break;
+      }
+      return { items: all, total: all.length } as Page<Branch>;
+    },
+    enabled: info.data?.empty === false,
+  });
+  const canWrite = !!info.data?.permissions?.push;
   const ref = sp.get('ref') ?? info.data?.default_branch ?? '';
 
   const set = (k: string, v: string | null) => {
@@ -54,11 +73,16 @@ export default function RepoPage() {
         activeKey={tab}
         onChange={(k) => set('tab', k)}
         items={[
-          { key: 'code', label: '코드', children: <CodeTab base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} path={sp.get('path') ?? ''} onRef={(r) => set('ref', r)} onPath={(p) => set('path', p)} /> },
+          { key: 'code', label: '코드', children: info.data?.empty
+            ? <QuickSetup owner={owner} repo={repo} cloneUrl={info.data.clone_url} sshUrl={info.data.ssh_url} defaultBranch={info.data.default_branch} isAdmin={isPortalAdmin(user)} />
+            : <CodeTab canWrite={canWrite} base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} path={sp.get('path') ?? ''} onRef={(r) => set('ref', r)} onPath={(p) => set('path', p)} /> },
           { key: 'commits', label: '커밋', children: <CommitsTab base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} onRef={(r) => set('ref', r)} /> },
-          { key: 'branches', label: '브랜치', children: <BranchesTab branches={branches.data?.items ?? []} loading={branches.isLoading} defaultBranch={info.data?.default_branch} onOpen={(r) => { const n = new URLSearchParams(sp); n.set('tab', 'code'); n.set('ref', r); n.delete('path'); setSp(n); }} /> },
+          { key: 'branches', label: '브랜치', children: <BranchesTab owner={owner} repo={repo} canWrite={canWrite} branches={branches.data?.items ?? []} loading={branches.isLoading} defaultBranch={info.data?.default_branch} onOpen={(r) => { const n = new URLSearchParams(sp); n.set('tab', 'code'); n.set('ref', r); n.delete('path'); setSp(n); }} /> },
           { key: 'pulls', label: 'PR', children: <PullsTab base={base} owner={owner} repo={repo} /> },
           { key: 'runs', label: '파이프라인', children: <RunsTab base={base} /> },
+          ...(info.data?.permissions?.admin || isPortalAdmin(user)
+            ? [{ key: 'settings', label: '설정', children: <SettingsTab owner={owner} repo={repo} isPortalAdmin={isPortalAdmin(user)} /> }]
+            : []),
         ]}
       />
     </Space>
@@ -78,7 +102,7 @@ function RefSelect({ refName, branches, onRef }: { refName: string; branches: Br
   );
 }
 
-function CodeTab(props: { base: string; owner: string; repo: string; refName: string; branches: Branch[]; path: string; onRef: (r: string) => void; onPath: (p: string) => void }) {
+function CodeTab(props: { canWrite: boolean; base: string; owner: string; repo: string; refName: string; branches: Branch[]; path: string; onRef: (r: string) => void; onPath: (p: string) => void }) {
   const { base, refName, path, onPath } = props;
   const q = new URLSearchParams();
   if (path) q.set('path', path);
@@ -89,11 +113,17 @@ function CodeTab(props: { base: string; owner: string; repo: string; refName: st
     enabled: !!refName,
   });
   const parts = path ? path.split('/') : [];
+  const nav = useNavigate();
 
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Space wrap>
         <RefSelect refName={refName} branches={props.branches} onRef={props.onRef} />
+        {props.canWrite && (
+          <Dropdown menu={{ items: [{ key: 'upload', label: '파일 올리기' }], onClick: () => nav(`/repos/${props.owner}/${props.repo}/upload?ref=${encodeURIComponent(refName)}${path ? `&path=${encodeURIComponent(contents.data?.type === 'dir' ? path : path.split('/').slice(0, -1).join('/'))}` : ''}`) }}>
+            <Button>파일 추가 ▾</Button>
+          </Dropdown>
+        )}
         <Breadcrumb
           items={[
             { title: <a onClick={() => onPath('')}>{props.repo}</a> },
@@ -161,33 +191,6 @@ function CommitsTab(props: { base: string; owner: string; repo: string; refName:
         ]}
       />
     </Space>
-  );
-}
-
-function BranchesTab({ branches, loading, defaultBranch, onOpen }: { branches: Branch[]; loading: boolean; defaultBranch?: string; onOpen: (r: string) => void }) {
-  return (
-    <Table<Branch>
-      rowKey="name"
-      size="small"
-      loading={loading}
-      dataSource={branches}
-      pagination={false}
-      columns={[
-        {
-          title: '브랜치',
-          dataIndex: 'name',
-          render: (v: string, r) => (
-            <Space>
-              <a onClick={() => onOpen(v)}>{v}</a>
-              {v === defaultBranch && <Tag color="blue">기본</Tag>}
-              {r.protected && <Tag color="gold">보호</Tag>}
-            </Space>
-          ),
-        },
-        { title: '마지막 커밋', render: (_, r) => firstLine(r.commit.message) },
-        { title: '시각', width: 160, render: (_, r) => fmtTime(r.commit.timestamp) },
-      ]}
-    />
   );
 }
 

@@ -36,6 +36,7 @@ export default function AppLayout() {
       label: '관리',
       children: [
         { key: '/admin/gitea-server', label: 'Gitea 서버' },
+        { key: '/admin/db-environments', label: 'DB 환경' },
         { key: '/admin/db-connections', label: 'DB 접속 정보' },
       ],
     });

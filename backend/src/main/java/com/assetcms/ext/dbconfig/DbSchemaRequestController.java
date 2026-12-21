@@ -1,0 +1,195 @@
+package com.assetcms.ext.dbconfig;
+
+import com.assetcms.common.ApiException;
+import com.assetcms.core.admin.AdminActor;
+import com.assetcms.core.api.RepoNames;
+import com.assetcms.core.audit.AuditService;
+import com.assetcms.core.auth.CurrentUserService;
+import com.assetcms.core.dbconn.DbConnectionMapper;
+import com.assetcms.core.dbconn.DbConnectionRow;
+import com.assetcms.core.dbconn.DbConnectionService;
+import com.assetcms.core.gitea.GiteaClient;
+import com.assetcms.core.system.SystemMapper;
+import com.assetcms.core.system.SystemRow;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * 공용 작업 스키마·CI 스키마 만들기 요청(SCM-500 의 asset-cms 판, DB 3단계 4A).
+ * DB 에 바로 만들지 않는다. "모든 작업은 PR → 승인 → 파이프라인" 규칙대로:
+ * <ol>
+ *   <li>스키마 비밀번호를 저장소 Actions 비밀값(&lt;용도&gt;_SCHEMA_PW)으로 넣는다. 파일·PR 에는 자리표시자만.</li>
+ *   <li>db/admin/A&lt;14자리&gt;__create_&lt;스키마&gt;.sql 을 새 브랜치에 커밋하고 dev 로 PR 을 연다.</li>
+ *   <li>db-approvers 승인 → 병합되면 db-admin 워크플로가 관리 계정으로 실행한다.</li>
+ *   <li>(선택) 접속 정보를 asset-cms 에 미리 등록한다. 스키마가 생긴 뒤 연결 시험·비밀값 반영을 한다.</li>
+ * </ol>
+ */
+@RestController
+@RequestMapping("/api/admin/db-schemas")
+public class DbSchemaRequestController {
+    /** db-admin.yml 이 env 로 넘겨 주는 자리표시자만 쓴다. 새 용도를 더하면 워크플로에도 한 줄 더한다. */
+    static final Map<String, String> PLACEHOLDER = Map.of("WORK", "WORK_SCHEMA_PW", "CI", "CI_SCHEMA_PW");
+    static final Pattern SCHEMA = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");
+    static final Pattern TABLESPACE = Pattern.compile("^[A-Z][A-Z0-9_$#]{0,29}$");
+    /** 따옴표 없이 쓸 수 있는 비밀번호(Tibero·Oracle 공통): 영문으로 시작, 영문·숫자·_ 10~30자. */
+    static final Pattern PASSWORD = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{9,29}$");
+    static final Set<String> RESERVED = Set.of("SYS", "SYSTEM", "SYSCAT", "SYSGIS", "OUTLN", "PUBLIC", "TIBERO", "TIBERO1");
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
+    private final GiteaClient gitea;
+    private final CurrentUserService current;
+    private final SystemMapper systems;
+    private final DbConnectionMapper connections;
+    private final DbConnectionService connectionService;
+    private final AuditService audit;
+    private final AdminActor admin;
+
+    public DbSchemaRequestController(GiteaClient gitea, CurrentUserService current, SystemMapper systems,
+                                     DbConnectionMapper connections, DbConnectionService connectionService,
+                                     AuditService audit, AdminActor admin) {
+        this.gitea = gitea;
+        this.current = current;
+        this.systems = systems;
+        this.connections = connections;
+        this.connectionService = connectionService;
+        this.audit = audit;
+        this.admin = admin;
+    }
+
+    /**
+     * @param repo      db/ 폴더가 있는 저장소(같은 조직)
+     * @param jdbcUrl   값이 있으면 접속 정보도 등록(계정 = 스키마 이름)
+     */
+    public record Input(String systemId, String envCode, String schemaName, String repo, String baseBranch,
+                        String tablespace, String password, String jdbcUrl, String dbType) {}
+
+    @PostMapping("/request")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> request(@RequestBody Input in) {
+        String actor = admin.require();
+        SystemRow sys = in.systemId() == null ? null : systems.find(in.systemId());
+        if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
+        String placeholder = PLACEHOLDER.get(in.envCode());
+        if (placeholder == null) throw bad("E_ENV", "만들 수 있는 것은 WORK(공용 작업 스키마)·CI(CI 스키마)입니다.");
+        String schema = in.schemaName() == null ? "" : in.schemaName().strip().toUpperCase(Locale.ROOT);
+        if (!SCHEMA.matcher(schema).matches() || RESERVED.contains(schema)) {
+            throw bad("E_SCHEMA_NAME", "스키마 이름은 영문 대문자로 시작하고 대문자·숫자·_ 2~30자입니다(예: ICAM_WORK).");
+        }
+        List<DbConnectionRow> conns = connections.list(sys.systemId());
+        for (DbConnectionRow c : conns) {
+            if (Set.of("DEV", "PROD", "ADMIN").contains(c.envCode()) && schema.equalsIgnoreCase(c.username())) {
+                throw bad("E_SCHEMA_BASE", schema + " 은(는) " + c.envCode() + " 계정입니다. 기준·운영 스키마는 여기서 만들지 않습니다.");
+            }
+        }
+        String ts = in.tablespace() == null || in.tablespace().isBlank() ? null : in.tablespace().strip().toUpperCase(Locale.ROOT);
+        if (ts != null && !TABLESPACE.matcher(ts).matches()) throw bad("E_TABLESPACE", "테이블스페이스 이름이 올바르지 않습니다.");
+        if (in.password() == null || !PASSWORD.matcher(in.password()).matches()) {
+            throw bad("E_PASSWORD", "비밀번호는 영문으로 시작하고 영문·숫자·_ 10~30자입니다(따옴표 없이 쓰기 위해).");
+        }
+        String repo = in.repo();
+        RepoNames.check(sys.giteaOrg(), repo == null ? "" : repo);
+        String baseBranch = RepoNames.ref(in.baseBranch() == null || in.baseBranch().isBlank() ? "dev" : in.baseBranch());
+        String repoBase = "/repos/" + sys.giteaOrg() + "/" + repo;
+        String branch = "feature/db-admin-create-" + schema.toLowerCase(Locale.ROOT).replace('_', '-');
+
+        GiteaClient.Calls me = current.gitea();
+        if (me.exists(repoBase + "/branches/" + branch)) {
+            throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_EXISTS", "이미 요청 브랜치(" + branch + ")가 있습니다. 그 PR 을 마무리하거나 브랜치를 지우세요.");
+        }
+
+        // 1) 비밀번호 → 저장소 Actions 비밀값. db-admin 워크플로만 읽는다.
+        gitea.admin().put(repoBase + "/actions/secrets/" + placeholder, Map.of("data", in.password()));
+
+        // 2) 관리 스크립트 커밋 + PR (요청한 사람 이름으로)
+        String stamp = ZonedDateTime.now(ZoneId.of("Asia/Seoul")).format(TS);
+        String path = "db/admin/A" + stamp + "__create_" + schema + ".sql";
+        String sql = script(in.envCode(), schema, ts, placeholder, actor);
+        Map<String, Object> commit = new LinkedHashMap<>();
+        commit.put("branch", baseBranch);
+        commit.put("new_branch", branch);
+        commit.put("message", "DB 관리: " + schema + " 스키마 만들기(" + in.envCode() + ")");
+        commit.put("files", List.of(Map.of("operation", "create", "path", path,
+                "content", Base64.getEncoder().encodeToString(sql.getBytes(StandardCharsets.UTF_8)))));
+        me.post(repoBase + "/contents", commit);
+
+        Map<String, Object> pr = new LinkedHashMap<>();
+        pr.put("base", baseBranch);
+        pr.put("head", branch);
+        pr.put("title", "[DB 관리] " + schema + " 스키마 만들기 (" + in.envCode() + ")");
+        pr.put("body", prBody(in.envCode(), schema, path, placeholder, in.jdbcUrl() != null && !in.jdbcUrl().isBlank()));
+        JsonNode created = me.post(repoBase + "/pulls", pr);
+
+        // 3) (선택) 접속 정보 등록. 비밀값 반영은 스키마가 생긴 뒤 시험하고 한다.
+        Long connId = null;
+        if (in.jdbcUrl() != null && !in.jdbcUrl().isBlank()) {
+            DbConnectionRow existing = conns.stream().filter(c -> c.envCode().equals(in.envCode())).findFirst().orElse(null);
+            DbConnectionService.Input ci = new DbConnectionService.Input(sys.systemId(), in.envCode(),
+                    in.dbType() == null || in.dbType().isBlank() ? "TIBERO" : in.dbType(), in.jdbcUrl(), schema, in.password(),
+                    "스키마 만들기 요청 PR #" + created.path("number").asInt(), "DB_" + in.envCode(),
+                    existing == null ? "NONE" : existing.syncTarget(), true);
+            connId = existing == null ? connectionService.create(ci, actor).connId() : connectionService.update(existing.connId(), ci, actor).connId();
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("repo", sys.giteaOrg() + "/" + repo);
+        out.put("pullNumber", created.path("number").asInt());
+        out.put("branch", branch);
+        out.put("file", path);
+        out.put("secret", placeholder);
+        out.put("connId", connId);
+        Map<String, Object> detail = new LinkedHashMap<>(out);
+        detail.put("envCode", in.envCode());
+        detail.put("schema", schema);
+        audit.record(actor, "DB_SCHEMA_REQUEST", sys.systemId(), sys.giteaOrg() + "/" + repo + "#" + created.path("number").asInt(), detail);
+        return out;
+    }
+
+    /** Tibero·Oracle 공통 문법. 비밀번호는 자리표시자(db-admin 워크플로가 비밀값으로 채움). */
+    static String script(String env, String schema, String tablespace, String placeholder, String actor) {
+        String purpose = "WORK".equals(env) ? "공용 작업 스키마" : "CI 스키마";
+        return "-- " + purpose + " " + schema + " 만들기 (asset-cms 스키마 만들기 요청, 요청자 " + actor + ")\n"
+                + "-- ${" + placeholder + "} 는 db-admin 워크플로가 저장소 비밀값으로 채운다. 값은 파일에 넣지 않는다.\n"
+                + "-- 기준 스키마 오브젝트 복사는 이 스크립트가 하지 않는다(만든 뒤 별도 작업).\n"
+                + "CREATE USER " + schema + " IDENTIFIED BY ${" + placeholder + "}"
+                + (tablespace == null ? "" : " DEFAULT TABLESPACE " + tablespace) + ";\n"
+                + "GRANT CONNECT, RESOURCE TO " + schema + ";\n"
+                + "GRANT CREATE VIEW, CREATE SYNONYM TO " + schema + ";\n";
+    }
+
+    static String prBody(String env, String schema, String path, String placeholder, boolean connRegistered) {
+        return "asset-cms 의 **스키마 만들기 요청**으로 만든 PR 입니다.\n\n"
+                + "| 항목 | 값 |\n|---|---|\n"
+                + "| 용도 | " + env + " |\n"
+                + "| 스키마 | `" + schema + "` |\n"
+                + "| 관리 스크립트 | `" + path + "` |\n"
+                + "| 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n"
+                + "| 접속 정보 | " + (connRegistered ? "asset-cms 에 등록함(연결 시험은 스키마가 생긴 뒤)" : "등록 안 함") + " |\n\n"
+                + "### 병합 뒤\n"
+                + "1. `db-admin` 워크플로가 관리 계정(`DB_ADMIN_*`)으로 스크립트를 실행합니다.\n"
+                + "2. asset-cms → 관리 → DB 환경에서 " + env + " 연결 시험 → Actions 비밀값으로 반영(`DB_" + env + "_*`).\n\n"
+                + "### 검토할 것 (DBA)\n"
+                + "- [ ] 테이블스페이스·용량\n"
+                + "- [ ] 부여 권한(CONNECT, RESOURCE, CREATE VIEW, CREATE SYNONYM)이 충분하고 과하지 않은지\n";
+    }
+
+    private static ApiException bad(String code, String msg) {
+        return new ApiException(HttpStatus.BAD_REQUEST, code, msg);
+    }
+}

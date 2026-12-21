@@ -14,6 +14,9 @@ import PullNewPage from './pages/repo/PullNewPage';
 import DbLocksPage from './pages/ext/dbconfig/DbLocksPage';
 import GiteaServerPage from './pages/admin/GiteaServerPage';
 import DbConnectionsPage from './pages/admin/DbConnectionsPage';
+import DbEnvironmentsPage from './pages/admin/DbEnvironmentsPage';
+import RepoNewPage from './pages/core/RepoNewPage';
+import UploadPage from './pages/repo/UploadPage';
 
 export default function App() {
   const { user, setUser } = useSession();
@@ -35,6 +38,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="repos" element={<ReposPage />} />
         <Route path="repos/:owner/:repo" element={<RepoPage />} />
+        <Route path="repos/:owner/:repo/upload" element={<UploadPage />} />
         <Route path="repos/:owner/:repo/commits/:sha" element={<CommitPage />} />
         <Route path="repos/:owner/:repo/pulls/new" element={<PullNewPage />} />
         <Route path="repos/:owner/:repo/pulls/:n" element={<PullPage />} />
@@ -43,6 +47,8 @@ export default function App() {
           <>
             <Route path="admin/gitea-server" element={<GiteaServerPage />} />
             <Route path="admin/db-connections" element={<DbConnectionsPage />} />
+            <Route path="admin/db-environments" element={<DbEnvironmentsPage />} />
+            <Route path="repos/new" element={<RepoNewPage />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/" replace />} />
