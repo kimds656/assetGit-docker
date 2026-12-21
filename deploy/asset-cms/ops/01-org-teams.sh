@@ -1,11 +1,13 @@
 #!/bin/sh
-# A3-1. 조직 icam 과 팀 3개 만들기 (이미 있으면 건너뜀)
+# A3-1. 조직 icam 과 팀 5개 만들기 (이미 있으면 건너뜀)
 #   사용: ops/01-org-teams.sh
 #
 #   팀            권한     모든 저장소   용도
 #   developers    write    예            개발
 #   db-approvers  write    예            DB 변경 PR 승인 (2명 이상 두기)
-#   admins        admin    예            스키마 생성 등 관리 작업, 워크플로 변경 병합
+#   admins        admin    예            보호 파일(워크플로·CODEOWNERS·db/tools·db/admin) 변경 병합
+#   dba           write    예            db/admin(계정·스키마·권한·테이블스페이스) 승인, 운영 DB 반영 승인
+#   release       write    예            release/ → main 병합 승인, 릴리스 태그
 . "$(dirname "$0")/lib.sh"
 need_token
 
@@ -33,4 +35,6 @@ make_team() {
 
 make_team developers   write "개발"
 make_team db-approvers write "DB 변경 PR 승인"
-make_team admins       admin "관리 작업, 워크플로 변경 병합"
+make_team admins       admin "보호 파일 변경 병합"
+make_team dba          write "db/admin 승인, 운영 DB 반영 승인"
+make_team release      write "main 병합 승인, 릴리스 태그"

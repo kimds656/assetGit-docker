@@ -1,4 +1,6 @@
-# db-pr — PR 검증(구성방안 5.1). 브랜치 보호의 필수 검사로 건다: "db-pr / verify (pull_request)"
+# db-pr — PR 검증(구성방안 5.1). dev 브랜치 보호의 필수 검사다: "db-pr / verify (pull_request)"
+#  필수 검사이므로 모든 PR 에서 돈다(paths 로 거르면 db 를 안 바꾼 PR 은 검사 결과가 안 와서 병합이 막힌다).
+#  db/ 변경이 없으면 db 도구를 받지 않고 바로 통과한다.
 #  1) 파일 규칙(V/U 짝, 이미 올라간 스크립트 수정 금지, 폴더 형식)
 #  2) 작업 스키마 대조: PR 파일 원문 = 공용 작업 스키마 실제 원문(시험한 것 = 올린 것)
 #  3) CI 스키마에 이 PR 변경만 적용 → INVALID 증가 없음 → 되돌리기(U)·재적용 왕복 → CI 스키마 원상 복구
@@ -10,7 +12,6 @@
 name: db-pr
 on:
   pull_request:
-    paths: ['db/**']
 
 jobs:
   verify:
@@ -19,11 +20,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: DB 변경 확인
+        id: changed
+        run: |
+          git fetch -q origin "${{ gitea.base_ref }}"
+          BASE=$(git merge-base "origin/${{ gitea.base_ref }}" HEAD)
+          if git diff --quiet "$BASE" HEAD -- db/; then
+            echo "db/ 변경 없음 → 검증 건너뜀(통과)"
+            echo "db=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-status "$BASE" HEAD -- db/
+            echo "db=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: db 도구 받기
+        if: steps.changed.outputs.db == 'true'
         run: |
           curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
             "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
       - name: 검증
+        if: steps.changed.outputs.db == 'true'
         env:
           DB_DRIVER_DIR: /opt/tibero-jdbc
           DB_CI_JDBC_URL: ${{ secrets.DB_CI_JDBC_URL }}
@@ -40,7 +55,7 @@ jobs:
           java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar verify \
             --base "$BASE" --head HEAD --target DB_CI --compare DB_WORK --report /tmp/db-pr.md
       - name: 결과를 PR 댓글로
-        if: always()
+        if: always() && steps.changed.outputs.db == 'true'
         continue-on-error: true
         run: |
           [ -f /tmp/db-pr.md ] || exit 0

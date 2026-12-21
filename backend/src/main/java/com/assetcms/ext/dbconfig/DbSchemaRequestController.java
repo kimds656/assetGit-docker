@@ -181,6 +181,8 @@ public class DbSchemaRequestController {
                 + "| 관리 스크립트 | `" + path + "` |\n"
                 + "| 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n"
                 + "| 접속 정보 | " + (connRegistered ? "asset-cms 에 등록함(연결 시험은 스키마가 생긴 뒤)" : "등록 안 함") + " |\n\n"
+                + "### 병합\n"
+                + "`db/admin/**` 은 보호 파일이라 `dba` 승인(코드 소유자) 뒤 `admins`(저장소 관리자)만 병합할 수 있습니다.\n\n"
                 + "### 병합 뒤\n"
                 + "1. `db-admin` 워크플로가 관리 계정(`DB_ADMIN_*`)으로 스크립트를 실행합니다.\n"
                 + "2. asset-cms → 관리 → DB 환경에서 " + env + " 연결 시험 → Actions 비밀값으로 반영(`DB_" + env + "_*`).\n\n"

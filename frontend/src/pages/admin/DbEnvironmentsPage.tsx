@@ -61,7 +61,7 @@ export default function DbEnvironmentsPage() {
         <Steps size="small" items={[
           { title: '요청', description: '비밀번호는 저장소 비밀값으로' },
           { title: 'PR', description: 'db/admin/A…__create_스키마.sql' },
-          { title: 'DBA 승인·병합', description: 'db-approvers' },
+          { title: '승인·병합', description: 'dba 승인 → admins 병합(보호 파일)' },
           { title: 'db-admin 실행', description: '관리 계정(DB_ADMIN_*)' },
           { title: '연결 시험·비밀값 반영', description: '이 화면' },
         ]} />

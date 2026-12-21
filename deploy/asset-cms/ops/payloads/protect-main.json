@@ -5,7 +5,12 @@
   "enable_force_push": false,
   "required_approvals": 1,
   "enable_approvals_whitelist": true,
-  "approvals_whitelist_teams": ["db-approvers"],
+  "approvals_whitelist_teams": [
+    "release",
+    "admins",
+    "db-approvers",
+    "dba"
+  ],
   "block_on_rejected_reviews": true,
   "block_on_official_review_requests": false,
   "block_on_codeowner_reviews": true,
@@ -13,7 +18,7 @@
   "dismiss_stale_approvals": true,
   "enable_status_check": false,
   "status_check_contexts": [],
-  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**",
+  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**",
   "block_admin_merge_override": false,
   "require_signed_commits": false
 }

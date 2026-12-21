@@ -10,9 +10,11 @@
   "block_on_codeowner_reviews": true,
   "block_on_outdated_branch": false,
   "dismiss_stale_approvals": true,
-  "enable_status_check": false,
-  "status_check_contexts": [],
-  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**",
+  "enable_status_check": true,
+  "status_check_contexts": [
+    "db-pr / verify (pull_request)"
+  ],
+  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**",
   "block_admin_merge_override": false,
   "require_signed_commits": false
 }

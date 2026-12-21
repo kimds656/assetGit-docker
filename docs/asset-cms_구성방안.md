@@ -112,8 +112,9 @@ flowchart LR
 | `developers` | 코드, PR, 리뷰, 이슈, 작업 스키마 `db apply` |
 | `admins` | 보호 파일(워크플로·CODEOWNERS) 변경 병합, 그 시스템의 사용자·저장소·보호 규칙·비밀값 |
 | `db-approvers` | `db/objects`·`db/changes`·`db/seed` 변경 승인 |
-| `dba` **(신설 권고)** | `db/admin/`(계정·스키마·권한) 승인, 운영 DB 반영 승인 |
-| `release` / `prod-approvers` **(신설 권고)** | 릴리스 태그·운영 배포 요청 / 운영 배포 승인(요청자와 다른 사람) |
+| `dba` | `db/admin/`(계정·스키마·권한) 승인, 운영 DB 반영 승인 |
+| `release` | release/ → main 병합 승인, 릴리스 태그 |
+| `prod-approvers` **(신설 권고)** | 운영 배포 승인(요청자와 다른 사람) |
 | `intake-uploaders` | ASIS 최종본 업로드 |
 | 감리(asset-cms 역할) | 읽기 전용 + 증적 내보내기 |
 
@@ -142,10 +143,11 @@ icam-docker/
 |---|---|
 | 브랜치 | `feature/<이슈>-<설명>`, `fix/…`는 `dev`에서. `hotfix/…`는 `main`에서 |
 | `dev`·`main` | 직접 push 금지, 승인 1명 이상, 반려 시 차단, 코드 소유자 승인 필수, 새 커밋 시 승인 무효 |
-| 검사 | **필수 상태 검사 켬**(`build`, `db-pr`) — 지금 payload는 꺼져 있음(7장) |
+| 검사 | `dev`: 필수 상태 검사 `db-pr / verify (pull_request)`(모든 PR 에서 돌고 DB 변경이 없으면 바로 통과). `build`는 `build.yml`이 생기면 더함. `main`: 필수 검사 없음(DB 변경은 dev 에서 이미 검증, 작업 스키마가 앞서 있어 main 기준 대조는 틀리게 실패할 수 있음) |
 | 병합 | 스쿼시 병합, `dev` 최신 반영 필요 |
-| CODEOWNERS | `^db/admin/` → `dba`, `^db/` → `db-approvers`, `^\.gitea/` → `admins` |
-| 보호 파일 | `.gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**` |
+| CODEOWNERS | `^db/admin/` → `dba`, `^db/` → `db-approvers`, `^\.gitea/` → `admins`. Gitea 는 맞는 줄을 모두 합치므로 `db/admin` 은 `dba`·`db-approvers` 둘 다 요청됨(T5 로 확인) |
+| main 승인 허용 팀 | `release`·`admins`·`db-approvers`·`dba` |
+| 보호 파일 | `.gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**`. 이 파일을 바꾼 PR 은 승인 뒤 `admins`(저장소 관리자)만 병합 |
 
 ---
 
@@ -266,15 +268,15 @@ icam-docker/
 
 ### 7.1 Gitea 설정 자료에서 고칠 것 (지금 위치: `deploy/asset-cms`)
 
-2026-12-20: 기존 Gitea에 덧붙이던 `deploy/gitea-docker`는 쓰지 않기로 하고, Gitea를 asset-cms compose 안에 넣었다. 아래 표의 compose·`.env` 항목(실행기 분리, `DEFAULT_ACTIONS_URL=self`)은 새 compose에 반영했다. 나머지(보호 규칙·CODEOWNERS·팀)는 아직 그대로다.
+2026-12-21: 보호 규칙·CODEOWNERS·팀(아래 표의 앞 5줄)을 반영했다. 2026-12-20: 기존 Gitea에 덧붙이던 `deploy/gitea-docker`는 쓰지 않기로 하고, Gitea를 asset-cms compose 안에 넣었다. 아래 표의 compose·`.env` 항목(실행기 분리, `DEFAULT_ACTIONS_URL=self`)은 새 compose에 반영했다. 나머지(보호 규칙·CODEOWNERS·팀)는 아직 그대로다.
 
 | 파일 | 지금 | 고칠 것 |
 |---|---|---|
-| `ops/payloads/protect-*.json` | `enable_status_check: false` | 2단계에서 `true` + `status_check_contexts: ["build", "db-pr"]` |
-| 〃 | 보호 파일에 `db/admin/**` 없음 | 추가 |
-| `protect-main.json` | 승인 허용 팀이 `db-approvers`만 | 웹 코드 릴리스도 막힘. 허용 팀을 `admins`·`release`로 넓히거나 화이트리스트 끔 |
-| `template-repo/.gitea/CODEOWNERS` | `db/admin` 규칙 없음 | `^db/admin/.*$ @icam/dba`를 `^db/` 줄보다 위에 |
-| `ops/01-org-teams.sh` | `developers`·`db-approvers`·`admins` | `dba`, `release`(또는 `prod-approvers`) 추가, `platform` 조직 |
+| `ops/payloads/protect-*.json` | ~~`enable_status_check: false`~~ | **반영(2026-12-21)**: dev 에 `true` + `db-pr / verify (pull_request)`. `db-pr.yml`은 paths 필터를 빼고 DB 변경이 없으면 바로 통과. `build`는 `build.yml` 작성 뒤 추가 |
+| 〃 | ~~보호 파일에 `db/admin/**` 없음~~ | **반영** |
+| `protect-main.json` | ~~승인 허용 팀이 `db-approvers`만~~ | **반영**: `release`·`admins`·`db-approvers`·`dba`(코드 소유자 팀이 빠지면 DB 변경이 든 릴리스의 코드 소유자 승인이 인정되지 않음) |
+| `template-repo/.gitea/CODEOWNERS` | ~~`db/admin` 규칙 없음~~ | **반영**: `^db/admin/.*$ @icam/dba`. 이미 만든 저장소(`icam-web`)는 PR 로 같은 줄을 넣어야 함 |
+| `ops/01-org-teams.sh` | ~~`developers`·`db-approvers`·`admins`~~ | **반영**: `dba`·`release` 추가. 남은 것: `prod-approvers`(운영 배포 워크플로와 함께), `platform` 조직 |
 | `docker-compose.override.yml` | 실행기를 Gitea 서버에 `docker.sock`으로 | 별도 VM 권고(분석설계서 결정 1). 같은 서버면 빌드용만 두고 DB·운영 실행기는 분리 |
 | `runner/config.yaml` | 라벨 `icam-db` 1개, 동시 1건 | 실행기별로 라벨 분리(`build`, `icam-db`, `prod-deploy`). DB 실행기는 동시 1건 유지 |
 | `.env` | `DEFAULT_ACTIONS_URL=github` 기본 | 내부망이므로 `self` + 사내 액션 미러 |
