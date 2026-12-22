@@ -17,6 +17,14 @@ import DbConnectionsPage from './pages/admin/DbConnectionsPage';
 import DbEnvironmentsPage from './pages/admin/DbEnvironmentsPage';
 import RepoNewPage from './pages/core/RepoNewPage';
 import UploadPage from './pages/repo/UploadPage';
+import IssuePage from './pages/repo/IssuePage';
+import OrgsPage from './pages/org/OrgsPage';
+import OrgPage from './pages/org/OrgPage';
+import NotificationsPage from './pages/user/NotificationsPage';
+import MySettingsPage from './pages/user/MySettingsPage';
+import UsersPage from './pages/admin/UsersPage';
+import OrgsAdminPage from './pages/admin/OrgsAdminPage';
+import SiteAdminPage from './pages/admin/SiteAdminPage';
 
 export default function App() {
   const { user, setUser } = useSession();
@@ -42,9 +50,17 @@ export default function App() {
         <Route path="repos/:owner/:repo/commits/:sha" element={<CommitPage />} />
         <Route path="repos/:owner/:repo/pulls/new" element={<PullNewPage />} />
         <Route path="repos/:owner/:repo/pulls/:n" element={<PullPage />} />
+        <Route path="repos/:owner/:repo/issues/:n" element={<IssuePage />} />
+        <Route path="orgs" element={<OrgsPage />} />
+        <Route path="orgs/:org" element={<OrgPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="settings" element={<MySettingsPage />} />
         <Route path="ext/dbconfig/locks" element={<DbLocksPage />} />
         {isPortalAdmin(user) && (
           <>
+            <Route path="admin/users" element={<UsersPage />} />
+            <Route path="admin/orgs" element={<OrgsAdminPage />} />
+            <Route path="admin/site" element={<SiteAdminPage />} />
             <Route path="admin/gitea-server" element={<GiteaServerPage />} />
             <Route path="admin/db-connections" element={<DbConnectionsPage />} />
             <Route path="admin/db-environments" element={<DbEnvironmentsPage />} />

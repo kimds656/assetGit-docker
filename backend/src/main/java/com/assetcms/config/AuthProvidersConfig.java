@@ -36,6 +36,22 @@ public class AuthProvidersConfig {
         return provider;
     }
 
+    /**
+     * 자체 계정(관리 → 사용자에서 source=LOCAL 로 만든 사람, 예: 협력사). asset-cms.auth.local-accounts=true 일 때만.
+     * 운영에서 켜려면 TOTP(2단계 인증)를 먼저 붙인다(설계서 D4 다음 차수).
+     */
+    @Bean
+    @ConditionalOnProperty(name = "asset-cms.auth.local-accounts", havingValue = "true")
+    AuthenticationProvider localAccountProvider(com.assetcms.core.admin.UserAdminMapper users) {
+        var provider = new DaoAuthenticationProvider(PasswordEncoderFactories.createDelegatingPasswordEncoder());
+        provider.setUserDetailsService(login -> {
+            String hash = users.localPasswordHash(login);
+            if (hash == null) throw new org.springframework.security.core.userdetails.UsernameNotFoundException(login);
+            return User.withUsername(login).password(hash).roles().build();
+        });
+        return provider;
+    }
+
     @Bean
     @ConditionalOnProperty(name = "asset-cms.auth.mode", havingValue = "ad")
     AuthenticationProvider adProvider(AssetCmsProperties props) {

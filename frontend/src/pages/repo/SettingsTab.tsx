@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Divider, Form, Input, InputNumber, List, Modal, Popconfirm, Space, Switch, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Divider, Form, Input, InputNumber, List, Menu, Modal, Popconfirm, Space, Switch, Typography } from 'antd';
 import { useState } from 'react';
 import { ApiError, api, del, post, put } from '../../api/client';
 import { Box, GreenButton, Label, gh } from '../../theme';
+import { AccessSettings, ActionsSecrets, DangerZone, DeployKeys, GeneralSettings, NotifySettings, TagProtections, Webhooks } from './RepoSettings';
 
 /** Gitea 브랜치 보호 규칙(필요한 항목만). 이름은 Gitea API 그대로. */
 interface Rule {
@@ -24,13 +25,44 @@ interface Rule {
 interface Setup { empty: boolean; defaultBranch: string; hasMain: boolean; hasDev: boolean; protections: string[] }
 interface Step { step: string; ok: boolean; message: string }
 
-/** 저장소 설정(GitHub Settings): 브랜치 보호 규칙, 초기 설정 마무리(포털 관리자). */
-export default function SettingsTab({ owner, repo, isPortalAdmin }: { owner: string; repo: string; isPortalAdmin: boolean }) {
+/**
+ * 저장소 설정(GitHub Settings): 왼쪽 메뉴 + 오른쪽 내용.
+ * 일반 · 협업자와 팀(관리자 지정) · 브랜치(초기 설정·보호 규칙) · 태그 보호 · 웹훅 · 배포 키 · Actions 비밀값 · 알림 메일 · 위험 영역.
+ */
+export default function SettingsTab({ owner, repo, isPortalAdmin, branches, archived }: { owner: string; repo: string; isPortalAdmin: boolean; branches: string[]; archived?: boolean }) {
+  const [sec, setSec] = useState('general');
+  const items = [
+    { key: 'general', label: '일반' },
+    { key: 'access', label: '협업자·팀(관리자)' },
+    { key: 'branches', label: '브랜치' },
+    { key: 'tags', label: '태그 보호' },
+    { key: 'hooks', label: '웹훅' },
+    { key: 'keys', label: '배포 키' },
+    { key: 'actions', label: 'Actions 비밀값·변수' },
+    { key: 'notify', label: '알림 메일' },
+    { key: 'danger', label: '위험 영역' },
+  ];
+  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 960 }}>
-      {isPortalAdmin && <InitialSetup owner={owner} repo={repo} />}
-      <ProtectionRules owner={owner} repo={repo} />
-    </Space>
+    <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
+      <Menu mode="inline" selectedKeys={[sec]} onClick={(e) => setSec(e.key)} items={items} style={{ width: 200, flex: 'none', borderInlineEnd: 'none' }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {sec === 'general' && <GeneralSettings owner={owner} repo={repo} branches={branches} />}
+        {sec === 'access' && <AccessSettings owner={owner} repo={repo} />}
+        {sec === 'branches' && (
+          <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 960 }}>
+            {isPortalAdmin && <InitialSetup owner={owner} repo={repo} />}
+            <ProtectionRules owner={owner} repo={repo} />
+          </Space>
+        )}
+        {sec === 'tags' && <TagProtections owner={owner} repo={repo} />}
+        {sec === 'hooks' && <Webhooks base={base} />}
+        {sec === 'keys' && <DeployKeys owner={owner} repo={repo} />}
+        {sec === 'actions' && <ActionsSecrets base={base} />}
+        {sec === 'notify' && <NotifySettings owner={owner} repo={repo} />}
+        {sec === 'danger' && <DangerZone owner={owner} repo={repo} isPortalAdmin={isPortalAdmin} archived={archived} />}
+      </div>
+    </div>
   );
 }
 

@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Gitea 웹훅 수신(포털 설계서 5.3): 서명 검증 → 전달 ID 중복 제거 → 기록.
- * 처리: PR 병합 → 그 브랜치의 DB 작업 선점 해제(확장 DB 형상이 켜진 시스템).
+ * 처리: PR 병합 → 그 브랜치의 DB 작업 선점 해제(확장 DB 형상이 켜진 시스템), 프로젝트 알림 메일.
  * 다음 차수: SSE 발행, push 면 git 사본 갱신.
  */
 @RestController
@@ -27,10 +27,12 @@ public class WebhookController {
     private final com.fasterxml.jackson.databind.ObjectMapper json;
     private final com.assetcms.core.system.SystemMapper systems;
     private final com.assetcms.ext.dbconfig.DbLockService dbLocks;
+    private final com.assetcms.core.notify.ProjectNotifyService notify;
 
     public WebhookController(WebhookEventMapper events, GiteaSettingsService settings, AssetCmsProperties props,
                              com.fasterxml.jackson.databind.ObjectMapper json, com.assetcms.core.system.SystemMapper systems,
-                             com.assetcms.ext.dbconfig.DbLockService dbLocks) {
+                             com.assetcms.ext.dbconfig.DbLockService dbLocks, com.assetcms.core.notify.ProjectNotifyService notify) {
+        this.notify = notify;
         this.systems = systems;
         this.dbLocks = dbLocks;
         this.events = events;
@@ -54,6 +56,7 @@ public class WebhookController {
             return ResponseEntity.noContent().build(); // 이미 처리한 전달
         }
         if ("pull_request".equals(event)) onPullRequest(root, repo);
+        notify.onEvent(event, root, repo); // 프로젝트 대표 메일(실패해도 웹훅 처리는 끝낸다)
         return ResponseEntity.noContent().build();
     }
 

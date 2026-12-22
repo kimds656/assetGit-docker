@@ -8,8 +8,20 @@ import { isPortalAdmin, useSession } from '../../store/session';
 import BranchesTab from './BranchesTab';
 import QuickSetup from './QuickSetup';
 import SettingsTab from './SettingsTab';
+import IssuesTab from './IssuesTab';
+import ReleasesTab from './ReleasesTab';
+import WikiTab from './WikiTab';
+import ProjectsTab from './ProjectsTab';
+import ActivityTab, { repoFeedPath } from './ActivityTab';
+import WorkflowsPanel from './WorkflowsPanel';
+import WatchStar from './WatchStar';
 
-interface Repo { full_name: string; description: string; default_branch: string; html_url: string; clone_url: string; ssh_url: string; empty: boolean; permissions?: { admin: boolean; push: boolean; pull: boolean } }
+interface Repo {
+  full_name: string; description: string; default_branch: string; html_url: string; clone_url: string; ssh_url: string; empty: boolean; archived?: boolean;
+  has_issues?: boolean; has_wiki?: boolean; has_projects?: boolean; has_releases?: boolean; has_actions?: boolean; has_pull_requests?: boolean;
+  open_issues_count?: number; open_pr_counter?: number; release_counter?: number; stars_count?: number; watchers_count?: number; forks_count?: number;
+  permissions?: { admin: boolean; push: boolean; pull: boolean };
+}
 interface Branch { name: string; protected: boolean; commit: { id: string; message: string; timestamp: string; author?: { name: string; username?: string } } }
 interface Entry { name: string; path: string; type: string; size: number }
 interface Contents { type: 'dir' | 'file'; path: string; entries?: Entry[]; content?: string; binary?: boolean; tooLarge?: boolean; size?: number }
@@ -46,7 +58,9 @@ export default function RepoPage() {
     },
     enabled: info.data?.empty === false,
   });
-  const canWrite = !!info.data?.permissions?.push;
+  const canWrite = !!info.data?.permissions?.push && !info.data?.archived;
+  const d = info.data;
+  const branchNames = (branches.data?.items ?? []).map((b) => b.name);
   const ref = sp.get('ref') ?? info.data?.default_branch ?? '';
 
   const set = (k: string, v: string | null) => {
@@ -63,6 +77,8 @@ export default function RepoPage() {
       <Space align="baseline" wrap>
         <Typography.Title level={4} style={{ margin: 0 }}>{info.data?.full_name ?? `${owner}/${repo}`}</Typography.Title>
         <Typography.Text type="secondary">{info.data?.description}</Typography.Text>
+        {d?.archived && <Tag color="orange">보관됨(읽기 전용)</Tag>}
+        {d && <WatchStar owner={owner} repo={repo} stars={d.stars_count} watchers={d.watchers_count} />}
         {info.data && (
           <Typography.Text copyable={{ text: info.data.clone_url }} type="secondary" style={{ fontSize: 12 }}>
             {info.data.clone_url}
@@ -78,16 +94,26 @@ export default function RepoPage() {
             : <CodeTab canWrite={canWrite} base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} path={sp.get('path') ?? ''} onRef={(r) => set('ref', r)} onPath={(p) => set('path', p)} /> },
           { key: 'commits', label: '커밋', children: <CommitsTab base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} onRef={(r) => set('ref', r)} /> },
           { key: 'branches', label: '브랜치', children: <BranchesTab owner={owner} repo={repo} canWrite={canWrite} branches={branches.data?.items ?? []} loading={branches.isLoading} defaultBranch={info.data?.default_branch} onOpen={(r) => { const n = new URLSearchParams(sp); n.set('tab', 'code'); n.set('ref', r); n.delete('path'); setSp(n); }} /> },
-          { key: 'pulls', label: 'PR', children: <PullsTab base={base} owner={owner} repo={repo} /> },
-          { key: 'runs', label: '파이프라인', children: <RunsTab base={base} /> },
-          ...(info.data?.permissions?.admin || isPortalAdmin(user)
-            ? [{ key: 'settings', label: '설정', children: <SettingsTab owner={owner} repo={repo} isPortalAdmin={isPortalAdmin(user)} /> }]
+          ...(d?.has_issues !== false ? [{ key: 'issues', label: <>이슈 <Counter n={d?.open_issues_count} /></>, children: <IssuesTab owner={owner} repo={repo} canWrite={canWrite} /> }] : []),
+          ...(d?.has_pull_requests !== false ? [{ key: 'pulls', label: <>PR <Counter n={d?.open_pr_counter} /></>, children: <PullsTab base={base} owner={owner} repo={repo} /> }] : []),
+          ...(d?.has_actions !== false ? [{ key: 'runs', label: '파이프라인', children: <>
+            <WorkflowsPanel owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} defaultBranch={d?.default_branch} />
+            <RunsTab base={base} />
+          </> }] : []),
+          ...(d?.has_projects !== false ? [{ key: 'projects', label: '프로젝트', children: <ProjectsTab base={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} repoBase={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} canWrite={canWrite} /> }] : []),
+          ...(d?.has_wiki !== false ? [{ key: 'wiki', label: '위키', children: <WikiTab owner={owner} repo={repo} canWrite={canWrite} /> }] : []),
+          ...(d?.has_releases !== false ? [{ key: 'releases', label: <>릴리스 <Counter n={d?.release_counter} /></>, children: <ReleasesTab owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} /> }] : []),
+          { key: 'activity', label: '활동', children: <ActivityTab path={repoFeedPath(owner, repo)} /> },
+          ...(d?.permissions?.admin || isPortalAdmin(user)
+            ? [{ key: 'settings', label: '설정', children: <SettingsTab owner={owner} repo={repo} isPortalAdmin={isPortalAdmin(user)} branches={branchNames} archived={d?.archived} /> }]
             : []),
         ]}
       />
     </Space>
   );
 }
+
+const Counter = ({ n }: { n?: number }) => (n ? <span style={{ marginLeft: 4, padding: '0 6px', borderRadius: 10, background: '#eff2f5', fontSize: 12 }}>{n}</span> : null);
 
 function RefSelect({ refName, branches, onRef }: { refName: string; branches: Branch[]; onRef: (r: string) => void }) {
   return (

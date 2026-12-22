@@ -56,8 +56,12 @@ public class GiteaClient {
     }
 
     private static RestClient rest(GiteaConnection c, String sudo) {
-        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(5));
+        // JDK HttpClient: PATCH 를 지원한다(HttpURLConnection 기반 SimpleClientHttpRequestFactory 는 PATCH 를 못 보냄).
+        var http = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+                .build();
+        var factory = new org.springframework.http.client.JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(Duration.ofSeconds(30));
         RestClient.Builder b = RestClient.builder()
                 .requestFactory(factory)
@@ -160,6 +164,38 @@ public class GiteaClient {
         public void delete(String path, Object... uriVars) {
             try {
                 rest.delete().uri(path, uriVars).retrieve().toBodilessEntity();
+            } catch (ResourceAccessException e) {
+                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+            }
+        }
+
+        /**
+         * 그대로 넘기기(Gitea 통로). 경로 조각은 하나씩 인코딩한다. 응답은 상태·본문을 고치지 않고 out 으로 옮긴다.
+         * Gitea 오류도 그 상태·본문({message}) 그대로 간다.
+         */
+        public void forward(org.springframework.http.HttpMethod method, List<String> segments, Map<String, List<String>> query,
+                            Object body, org.springframework.http.MediaType contentType, jakarta.servlet.http.HttpServletResponse out) {
+            try {
+                RestClient.RequestBodySpec spec = rest.method(method).uri(u -> {
+                    u.pathSegment(segments.toArray(String[]::new));
+                    query.forEach((k, vs) -> vs.forEach(v -> u.queryParam(k, v)));
+                    return u.build();
+                });
+                if (body != null) {
+                    if (contentType != null) spec.contentType(contentType);
+                    spec.body(body);
+                }
+                spec.exchange((req, res) -> {
+                    out.setStatus(res.getStatusCode().value());
+                    for (String h : List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.CONTENT_DISPOSITION, "X-Total-Count", HttpHeaders.LINK)) {
+                        String v = res.getHeaders().getFirst(h);
+                        if (v != null) out.setHeader(h, v);
+                    }
+                    try (var in = res.getBody()) {
+                        in.transferTo(out.getOutputStream());
+                    }
+                    return null;
+                }, true);
             } catch (ResourceAccessException e) {
                 throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
             }
