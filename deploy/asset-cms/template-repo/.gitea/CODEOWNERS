@@ -2,5 +2,6 @@
 # 브랜치 보호의 "코드 소유자 승인 필수"(block_on_codeowner_reviews)와 함께 동작한다.
 # db/admin 은 dba 승인. Gitea 는 맞는 줄을 모두 합치므로 db-approvers 도 함께 요청된다(시험 항목 T5 로 확인)
 ^db/admin/.*$    @icam/dba
+^db/config/.*$   @icam/dba
 ^db/.*$          @icam/db-approvers
 ^\.gitea/.*$     @icam/admins

@@ -3,9 +3,10 @@ import { Alert, App, Button, Card, Form, Input, Popconfirm, Select, Space, Table
 import { api, del, post } from '../../../api/client';
 import { isPortalAdmin, useSession } from '../../../store/session';
 import { fmtTime } from '../../../util/format';
+import ColumnChangeCard from './ColumnChangeCard';
 
 interface Lock { systemId: string; objectKey: string; holder: string; branch: string; lockedAt: string }
-interface SystemView { systemId: string; name: string; extensions: string[] }
+interface SystemView { systemId: string; name: string; giteaOrg: string; extensions: string[] }
 
 const TYPES = ['procedure', 'function', 'package', 'package_body', 'trigger', 'view', 'table', 'index', 'sequence', 'synonym', 'type'];
 
@@ -50,6 +51,7 @@ export default function DbLocksPage() {
           <Button type="primary" htmlType="submit" loading={acquire.isPending}>선점</Button>
         </Form>
       </Card>
+      {sys && <ColumnChangeCard org={sys.giteaOrg} />}
       {locks.isError && <Alert type="error" message={(locks.error as Error).message} />}
       <Table<Lock>
         rowKey="objectKey"

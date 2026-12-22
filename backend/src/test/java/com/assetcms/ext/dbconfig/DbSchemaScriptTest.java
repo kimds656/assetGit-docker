@@ -25,6 +25,17 @@ class DbSchemaScriptTest {
     @Test
     void placeholdersMatchDbAdminWorkflow() {
         // template-repo/.gitea/workflows/db-admin.yml 의 env 이름과 같아야 한다
-        assertThat(DbSchemaRequestController.PLACEHOLDER).containsEntry("WORK", "WORK_SCHEMA_PW").containsEntry("CI", "CI_SCHEMA_PW");
+        assertThat(DbSchemaRequestController.PLACEHOLDER).containsEntry("WORK", "WORK_SCHEMA_PW").containsEntry("CI", "CI_SCHEMA_PW").containsEntry("ME", "ME_SCHEMA_PW");
+    }
+
+    @Test
+    void personalScriptGrantsDirectlyOnShared() {
+        String sql = DbSchemaRequestController.personalScript("ICAM_DEV01", "ICAM_WORK", null, "ME_SCHEMA_PW", "admin");
+        assertThat(sql).contains("CREATE USER ICAM_DEV01 IDENTIFIED BY ${ME_SCHEMA_PW};")
+                .contains("GRANT CREATE VIEW, CREATE SYNONYM, CREATE PROCEDURE, CREATE TYPE TO ICAM_DEV01;")
+                .contains("WHERE OWNER = 'ICAM_WORK'")
+                .contains("' ON ICAM_WORK.\"' || r.OBJECT_NAME || '\" TO ICAM_DEV01'")
+                .doesNotContain(" ROLE ")
+                .endsWith("END;\n/\n");
     }
 }

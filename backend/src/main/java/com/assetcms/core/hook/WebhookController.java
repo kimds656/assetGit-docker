@@ -28,11 +28,14 @@ public class WebhookController {
     private final com.assetcms.core.system.SystemMapper systems;
     private final com.assetcms.ext.dbconfig.DbLockService dbLocks;
     private final com.assetcms.core.notify.ProjectNotifyService notify;
+    private final com.assetcms.core.notice.NoticeService notices;
 
     public WebhookController(WebhookEventMapper events, GiteaSettingsService settings, AssetCmsProperties props,
                              com.fasterxml.jackson.databind.ObjectMapper json, com.assetcms.core.system.SystemMapper systems,
-                             com.assetcms.ext.dbconfig.DbLockService dbLocks, com.assetcms.core.notify.ProjectNotifyService notify) {
+                             com.assetcms.ext.dbconfig.DbLockService dbLocks, com.assetcms.core.notify.ProjectNotifyService notify,
+                             com.assetcms.core.notice.NoticeService notices) {
         this.notify = notify;
+        this.notices = notices;
         this.systems = systems;
         this.dbLocks = dbLocks;
         this.events = events;
@@ -57,6 +60,8 @@ public class WebhookController {
         }
         if ("pull_request".equals(event)) onPullRequest(root, repo);
         notify.onEvent(event, root, repo); // 프로젝트 대표 메일(실패해도 웹훅 처리는 끝낸다)
+        try { notices.onGiteaEvent(event, root, repo); } // 형상관리 공지(DB 관리 요청 병합·실행 결과)
+        catch (RuntimeException e) { org.slf4j.LoggerFactory.getLogger(WebhookController.class).warn("공지 처리 실패: {}", e.toString()); }
         return ResponseEntity.noContent().build();
     }
 

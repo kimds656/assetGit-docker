@@ -3,6 +3,7 @@ import { Alert, App, Button, Checkbox, Col, Form, Input, Modal, Result, Row, Sel
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, post } from '../../api/client';
+import { g } from '../../api/gitea';
 import { useSession } from '../../store/session';
 import { Box, GreenButton, Label, gh } from '../../theme';
 import { Page, ago } from '../../util/format';
@@ -53,6 +54,7 @@ export default function DbEnvironmentsPage() {
         <Space>
           <Select style={{ width: 240 }} value={systemId ?? undefined} onChange={setSystemId} loading={systems.isLoading}
             options={(systems.data ?? []).map((s) => ({ value: s.systemId, label: `${s.giteaOrg} — ${s.name}` }))} />
+          <Button disabled={!sys} onClick={() => setRequesting('ME')}>개인 스키마 요청</Button>
           <GreenButton disabled={!sys} onClick={() => setRequesting('WORK')}>스키마 만들기 요청</GreenButton>
         </Space>
       </Space>
@@ -67,6 +69,21 @@ export default function DbEnvironmentsPage() {
         ]} />
       </Box>
 
+      <Box title="작업 스키마 운영: ③ 공용 + 개인 덧씌움">
+        <Typography.Paragraph style={{ margin: 0 }}>
+          표·데이터·안정된 코드는 공용 작업 스키마(<Typography.Text code>{byEnv('WORK')?.username ?? 'ICAM_WORK'}</Typography.Text>) 한 벌,
+          개발자마다 개인 스키마(<Typography.Text code>ICAM_아이디</Typography.Text>)에는 <b>고친 코드 오브젝트만</b> 둡니다.
+          나머지 이름은 공용을 가리키는 개인 동의어입니다. 로컬 웹은 <Typography.Text code>CURRENT_SCHEMA=ICAM_아이디</Typography.Text> 로 붙어
+          내가 고친 프로시저를 시험하고, 다른 사람은 공용(기존) 것을 그대로 씁니다.
+        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
+          개발자 PC: <Typography.Text code>db apply</Typography.Text> 가 코드는 개인 스키마(DB_ME)로, 표 변경(V)·트리거는 공용(DB_WORK)으로 나눠 넣습니다.
+          dev 병합 뒤 db-deploy-dev 가 공용에도 반영하면, 같아진 개인 덧씌움은 다음 <Typography.Text code>db apply</Typography.Text>·<Typography.Text code>db overlay clean</Typography.Text> 때 풀립니다.
+        </Typography.Paragraph>
+      </Box>
+
+      {sys && <WorkOpsBox system={sys} work={byEnv('WORK')?.username} />}
+
       {list.isError && <Alert type="error" message={(list.error as Error).message} />}
       <Row gutter={[16, 16]}>
         {ENVS.map((e) => (
@@ -77,7 +94,7 @@ export default function DbEnvironmentsPage() {
       </Row>
 
       {sys && (
-        <SchemaRequestModal open={!!requesting} env={requesting ?? 'WORK'} system={sys} devConn={byEnv('DEV')} existing={requesting ? byEnv(requesting) : undefined}
+        <SchemaRequestModal open={!!requesting} env={requesting ?? 'WORK'} system={sys} devConn={byEnv('DEV')} workConn={byEnv('WORK')} existing={requesting && requesting !== 'ME' ? byEnv(requesting) : undefined}
           onClose={() => setRequesting(null)} />
       )}
     </Space>
@@ -138,7 +155,7 @@ function EnvCard({ env, conn, loading, onRequest }: { env: (typeof ENVS)[number]
   );
 }
 
-interface ReqForm { envCode: string; schemaName: string; repo: string; baseBranch: string; tablespace?: string; password: string; password2: string; register: boolean; jdbcUrl?: string }
+interface ReqForm { envCode: string; schemaName: string; repo: string; baseBranch: string; tablespace?: string; password: string; password2: string; register: boolean; jdbcUrl?: string; sharedSchema?: string }
 
 /** 10~30자, 영문으로 시작, 영문·숫자·_ (서버 규칙과 같음). */
 function genPassword() {
@@ -149,7 +166,7 @@ function genPassword() {
   return a[buf[0] % a.length] + Array.from(buf.slice(1), (n) => all[n % all.length]).join('');
 }
 
-function SchemaRequestModal(props: { open: boolean; env: string; system: SystemView; devConn?: DbConn; existing?: DbConn; onClose: () => void }) {
+function SchemaRequestModal(props: { open: boolean; env: string; system: SystemView; devConn?: DbConn; workConn?: DbConn; existing?: DbConn; onClose: () => void }) {
   const [form] = Form.useForm<ReqForm>();
   const qc = useQueryClient();
   const env = Form.useWatch('envCode', form) ?? props.env;
@@ -158,15 +175,18 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
   const req = useMutation({
     mutationFn: (v: ReqForm) => post<RequestResult>('/admin/db-schemas/request', {
       systemId: props.system.systemId, envCode: v.envCode, schemaName: v.schemaName, repo: v.repo, baseBranch: v.baseBranch,
-      tablespace: v.tablespace, password: v.password, jdbcUrl: v.register ? v.jdbcUrl : null, dbType: props.devConn?.dbType ?? 'TIBERO',
+      tablespace: v.tablespace, password: v.password, jdbcUrl: v.register && v.envCode !== 'ME' ? v.jdbcUrl : null, dbType: props.devConn?.dbType ?? 'TIBERO',
+      sharedSchema: v.envCode === 'ME' ? v.sharedSchema : null,
     }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'db-connections'] }),
   });
   const org = props.system.giteaOrg.toUpperCase();
+  const me = useSession((s) => s.user?.giteaUsername ?? '');
+  const defaultName = (e: string) => (e === 'ME' ? `${org}_${String(me).toUpperCase().replace(/[^A-Z0-9_]/g, '_')}` : `${org}_${e}`);
   const close = () => { req.reset(); form.resetFields(); props.onClose(); };
 
   return (
-    <Modal title="스키마 만들기 요청" open={props.open} onCancel={close} width={680} destroyOnClose
+    <Modal title={props.env === 'ME' ? '개인 덧씌움 스키마 요청' : '스키마 만들기 요청'} open={props.open} onCancel={close} width={680} destroyOnClose
       footer={req.data ? [<Button key="c" onClick={close}>닫기</Button>] : [<Button key="c" onClick={close}>취소</Button>, <GreenButton key="o" loading={req.isPending} onClick={() => form.submit()}>PR 만들기</GreenButton>]}>
       {req.data ? (
         <Result status="success" title={`PR #${req.data.pullNumber} 을 만들었습니다`}
@@ -179,12 +199,12 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
           {req.isError && <Alert type="error" message={(req.error as Error).message} style={{ marginBottom: 12 }} />}
           {props.existing && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={`${props.env} 접속 정보가 이미 있습니다(${props.existing.username}). 접속 정보를 등록하면 덮어씁니다.`} />}
           <Form form={form} layout="vertical" requiredMark={false} onFinish={(v) => req.mutate(v)}
-            initialValues={{ envCode: props.env, schemaName: `${org}_${props.env}`, baseBranch: 'dev', register: true, jdbcUrl: props.devConn?.jdbcUrl, password: '', password2: '' }}>
+            initialValues={{ envCode: props.env, schemaName: defaultName(props.env), sharedSchema: props.workConn?.username?.toUpperCase() ?? `${org}_WORK`, baseBranch: 'dev', register: true, jdbcUrl: props.devConn?.jdbcUrl, password: '', password2: '' }}>
             <Row gutter={12}>
               <Col span={8}>
                 <Form.Item name="envCode" label="용도">
-                  <Select options={[{ value: 'WORK', label: 'WORK 공용 작업' }, { value: 'CI', label: 'CI 스키마' }]}
-                    onChange={(v) => form.setFieldValue('schemaName', `${org}_${v}`)} />
+                  <Select options={[{ value: 'WORK', label: 'WORK 공용 작업' }, { value: 'CI', label: 'CI 스키마' }, { value: 'ME', label: 'ME 개인 덧씌움' }, { value: 'SNAP', label: 'SNAP 운용 적재용' }]}
+                    onChange={(v) => form.setFieldValue('schemaName', defaultName(v))} />
                 </Form.Item>
               </Col>
               <Col span={8}>
@@ -221,10 +241,26 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
               rules={[({ getFieldValue }) => ({ validator: (_, v) => (v === getFieldValue('password') ? Promise.resolve() : Promise.reject(new Error('다릅니다'))) })]}>
               <Input.Password autoComplete="new-password" />
             </Form.Item>
+            {env === 'ME' ? (
+              <>
+                <Alert type="info" showIcon style={{ marginBottom: 12 }}
+                  message="개인 덧씌움 스키마"
+                  description={<>스키마 이름은 <Typography.Text code>{org}_아이디</Typography.Text>(그 개발자의 아이디로 바꾸세요). 공용 작업 스키마 오브젝트 권한을 역할이 아니라 계정에 직접 줍니다(PL/SQL 컴파일에 필요).
+                    비밀번호는 첫 비밀번호이므로 개발자에게 전하고 바로 바꾸게 하세요. 접속 정보는 asset-cms 에 등록하지 않고 개발자 PC 의 <Typography.Text code>DB_ME_*</Typography.Text> 로만 씁니다.</>} />
+                <Form.Item name="sharedSchema" label="공용 작업 스키마" rules={[{ required: true }, { pattern: /^[A-Z][A-Z0-9_]{1,29}$/, message: '대문자·숫자·_' }]}
+                  normalize={(v: string) => v?.toUpperCase()}>
+                  <Input style={{ fontFamily: gh.mono }} />
+                </Form.Item>
+              </>
+            ) : env === 'SNAP' ? (
+              <Alert type="info" showIcon style={{ marginBottom: 12 }} message="운용 데이터 적재용 스키마"
+                description="db-prod-snapshot 워크플로가 반출 파일을 넣는 곳입니다. 표는 db 도구가 적재 때마다 만듭니다. 접속 정보는 등록하지 않습니다(관리 계정으로 넣음)." />
+            ) : (
             <Form.Item name="register" valuePropName="checked" style={{ marginBottom: 4 }}>
               <Checkbox>asset-cms 에 {env} 접속 정보도 등록 (계정 = 스키마 이름)</Checkbox>
             </Form.Item>
-            {register && (
+            )}
+            {register && env !== 'ME' && env !== 'SNAP' && (
               <Form.Item name="jdbcUrl" rules={[{ required: true, message: 'JDBC 주소' }, { pattern: /^jdbc:/, message: 'jdbc: 로 시작' }]}
                 extra={props.devConn ? '개발 DB 는 1대라 기준 스키마(DEV)와 같은 주소를 채워 두었습니다.' : undefined}>
                 <Input style={{ fontFamily: gh.mono }} placeholder="jdbc:tibero:thin:@<host>:<port>:<db>" />
@@ -234,5 +270,84 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
         </>
       )}
     </Modal>
+  );
+}
+
+type WorkOp = 'SYNC' | 'RELOAD' | 'SNAPSHOT';
+interface WorkReq { repo: string; op: WorkOp; tables: string[]; reason: string; baseBranch: string }
+interface WorkCreated { repo: string; pullNumber: number; branch: string }
+
+/**
+ * 공용 작업 스키마 운영: 원본(기준 스키마)과 비교(읽기만, 워크플로 실행) · 동기화 요청 · 데이터 재적재 요청(PR → dba 승인 → db-admin).
+ * 개발 서버 1대라 원본·공용이 같은 DB 안에 있다. 운용 DB → 개발 DB 재적재는 여기서 하지 않는다(연계 문서 2.9).
+ */
+function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm<WorkReq>();
+  const [open, setOpen] = useState<WorkOp | null>(null);
+  const [repo, setRepo] = useState<string>();
+  const repos = useQuery({ queryKey: ['repos', 'org', system.giteaOrg], queryFn: () => api<Page<{ name: string }>>(`/repos?org=${system.giteaOrg}&limit=50`) });
+  const compare = useMutation({
+    mutationFn: (r: string) => g.post(`/repos/${encodeURIComponent(system.giteaOrg)}/${encodeURIComponent(r)}/actions/workflows/db-work-compare.yml/dispatches`, { ref: 'dev' }),
+    onSuccess: () => message.success('비교를 시작했습니다. 저장소 → 파이프라인에서 db-work-compare 결과를 보세요.'),
+    onError: (e: Error) => message.error(e.message),
+  });
+  const req = useMutation({
+    mutationFn: (v: WorkReq) => post<WorkCreated>('/admin/db-work/request', { ...v, systemId: system.systemId, op: open }),
+  });
+  const close = () => { setOpen(null); req.reset(); form.resetFields(); };
+  const shared = work?.toUpperCase() ?? `${system.giteaOrg.toUpperCase()}_WORK`;
+  const baseName = system.giteaOrg.toUpperCase();
+
+  return (
+    <Box title={`공용 작업 스키마 운영 — 원본 ${baseName} → 공용 ${shared}`}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Typography.Text type="secondary">
+          비교는 읽기만 합니다(db-work-compare 워크플로). 동기화·데이터 재적재는 요청 파일로 PR 을 열고, dba 승인·병합 뒤 db-admin 워크플로가 관리 계정으로 실행합니다.
+        </Typography.Text>
+        <Space wrap>
+          <Select style={{ width: 220 }} placeholder="db/ 가 있는 저장소" value={repo} onChange={setRepo} loading={repos.isLoading}
+            options={(repos.data?.items ?? []).map((r) => ({ value: r.name, label: r.name }))} />
+          <Button disabled={!repo} loading={compare.isPending} onClick={() => repo && compare.mutate(repo)}>원본과 비교</Button>
+          {repo && <Link to={`/repos/${system.giteaOrg}/${repo}?tab=runs`}>비교 결과(파이프라인)</Link>}
+          <Button disabled={!repo} onClick={() => { setOpen('SYNC'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>원본 동기화 요청</Button>
+          <Button danger disabled={!repo} onClick={() => { setOpen('RELOAD'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>데이터 재적재 요청</Button>
+          <Button danger type="dashed" disabled={!repo} onClick={() => { setOpen('SNAPSHOT'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>운용 데이터 재적재 요청</Button>
+        </Space>
+      </Space>
+      <Modal open={!!open} onCancel={close} destroyOnClose width={620}
+        title={open === 'SYNC' ? '공용 작업 스키마 원본 동기화 요청' : open === 'SNAPSHOT' ? '운용 데이터 재적재 요청 (운용 → 기준 → 공용)' : '공용 작업 스키마 데이터 재적재 요청'}
+        footer={req.data ? [<Button key="c" onClick={close}>닫기</Button>] : [<Button key="c" onClick={close}>취소</Button>, <GreenButton key="o" loading={req.isPending} onClick={() => form.submit()}>PR 만들기</GreenButton>]}>
+        {req.data ? (
+          <Result status="success" title={`PR #${req.data.pullNumber} 을 만들었습니다`} subTitle="dba 승인 → admins 병합 → db-admin 워크플로가 실행합니다."
+            extra={<Link to={`/repos/${req.data.repo}/pulls/${req.data.pullNumber}`} onClick={close}>PR 열기</Link>} />
+        ) : (
+          <Form form={form} layout="vertical" requiredMark={false} onFinish={(v) => req.mutate(v)}>
+            {req.isError && <Alert type="error" message={(req.error as Error).message} style={{ marginBottom: 12 }} />}
+            {open === 'SNAPSHOT' ? (
+              <Alert type="error" showIcon style={{ marginBottom: 12 }} message="기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 모두 운용 데이터로 바뀝니다."
+                description={<>운영 전용 실행기가 운용 DB 에서 <b>데이터만</b> 반출하고(구조는 옮기지 않음), 가림 규칙 <Typography.Text code>db/config/masking.txt</Typography.Text> 를 운영 서버 안에서 적용합니다.
+                  제외 표는 <Typography.Text code>db/config/reload-exclude.txt</Typography.Text>. 시퀀스는 운용 값 이상으로 올립니다. 요청·병합·완료 때 형상관리 공지와 assetTalk 로 알립니다. 업무 외 시간에 병합하세요.</>} />
+            ) : open === 'SYNC' ? (
+              <Alert type="info" showIcon style={{ marginBottom: 12 }} message="원본에만 있는 표·열을 공용에 더하고, 원문이 다른 코드 오브젝트를 원본 것으로 맞춥니다."
+                description="공용에만 있는 표·열·오브젝트(병합 전 변경)는 지우지 않습니다. 열 정의가 다른 것은 보고만 합니다. 먼저 '원본과 비교'로 차이를 보세요." />
+            ) : (
+              <>
+                <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="공용 작업 스키마의 시험 데이터가 지워지고 원본 데이터로 바뀝니다."
+                  description="요청·병합·완료 때 형상관리 공지와 assetTalk 로 알립니다. 같은 이름 열만 복사하고, 표마다 따로 커밋합니다(실패한 표는 그대로). 끝나면 시퀀스를 원본 값 이상으로 올립니다." />
+                <Form.Item name="tables" label="대상 표 (비우면 db/config/reload-exclude.txt 를 뺀 전체)">
+                  <Select mode="tags" tokenSeparators={[',', ' ']} placeholder="TB_SETTLE, TB_CODE" />
+                </Form.Item>
+              </>
+            )}
+            <Form.Item name="repo" hidden><Input /></Form.Item>
+            <Form.Item name="baseBranch" label="PR 기준 브랜치"><Input style={{ fontFamily: gh.mono }} /></Form.Item>
+            <Form.Item name="reason" label="사유" rules={[{ required: true, message: '사유를 적으세요' }]}>
+              <Input placeholder="예: 원본 코드표 갱신 반영, 시험 데이터 초기화" />
+            </Form.Item>
+          </Form>
+        )}
+      </Modal>
+    </Box>
   );
 }

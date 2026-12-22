@@ -50,6 +50,13 @@ public final class Config {
         return new Target(prefix, url, require(prefix + "_USER"), require(prefix + "_PASSWORD"), SchemaMap.parse(map));
     }
 
+    /** 접속 없이 스키마 대응만(개인 덧씌움에서 공용 스키마 이름을 알 때). */
+    public SchemaMap schemaMap(String prefix) {
+        String map = get(prefix + "_SCHEMA_MAP");
+        if (map == null) map = get("DB_SCHEMA_MAP");
+        return SchemaMap.parse(map);
+    }
+
     public boolean has(String prefix) {
         return get(prefix + "_JDBC_URL") != null;
     }

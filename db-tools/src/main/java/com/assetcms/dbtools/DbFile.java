@@ -24,6 +24,7 @@ public record DbFile(String path, Kind kind, String schema, String type, String 
     /** db/ 밖이거나 README 면 null. 형식이 틀리면 OTHER. */
     public static DbFile of(String path) {
         if (path == null || !path.startsWith("db/") || path.endsWith(".md")) return null;
+        if (path.startsWith("db/config/") || path.startsWith("db/meta/")) return null; // 설정·자동 생성 파일: DB 에 넣는 것이 아님
         Matcher m = OBJECT.matcher(path);
         if (m.matches() && OBJECT_TYPES.containsKey(m.group(2))) {
             return new DbFile(path, Kind.OBJECT, m.group(1).toUpperCase(Locale.ROOT), m.group(2), m.group(3).toUpperCase(Locale.ROOT), null);

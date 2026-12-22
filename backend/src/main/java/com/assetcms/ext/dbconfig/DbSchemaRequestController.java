@@ -32,7 +32,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 공용 작업 스키마·CI 스키마 만들기 요청(SCM-500 의 asset-cms 판, DB 3단계 4A).
+ * 공용 작업 스키마·CI 스키마·개인 덧씌움 스키마 만들기 요청(SCM-500 의 asset-cms 판, DB 3단계 4A, 연계 문서 2.5).
+ * 개인 덧씌움(ME): ICAM_&lt;아이디&gt;. 공용 작업 스키마 오브젝트 권한을 역할이 아니라 계정에 직접 준다(PL/SQL 컴파일에 필요).
  * DB 에 바로 만들지 않는다. "모든 작업은 PR → 승인 → 파이프라인" 규칙대로:
  * <ol>
  *   <li>스키마 비밀번호를 저장소 Actions 비밀값(&lt;용도&gt;_SCHEMA_PW)으로 넣는다. 파일·PR 에는 자리표시자만.</li>
@@ -45,7 +46,7 @@ import java.util.regex.Pattern;
 @RequestMapping("/api/admin/db-schemas")
 public class DbSchemaRequestController {
     /** db-admin.yml 이 env 로 넘겨 주는 자리표시자만 쓴다. 새 용도를 더하면 워크플로에도 한 줄 더한다. */
-    static final Map<String, String> PLACEHOLDER = Map.of("WORK", "WORK_SCHEMA_PW", "CI", "CI_SCHEMA_PW");
+    static final Map<String, String> PLACEHOLDER = Map.of("WORK", "WORK_SCHEMA_PW", "CI", "CI_SCHEMA_PW", "ME", "ME_SCHEMA_PW", "SNAP", "SNAP_SCHEMA_PW");
     static final Pattern SCHEMA = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");
     static final Pattern TABLESPACE = Pattern.compile("^[A-Z][A-Z0-9_$#]{0,29}$");
     /** 따옴표 없이 쓸 수 있는 비밀번호(Tibero·Oracle 공통): 영문으로 시작, 영문·숫자·_ 10~30자. */
@@ -78,7 +79,7 @@ public class DbSchemaRequestController {
      * @param jdbcUrl   값이 있으면 접속 정보도 등록(계정 = 스키마 이름)
      */
     public record Input(String systemId, String envCode, String schemaName, String repo, String baseBranch,
-                        String tablespace, String password, String jdbcUrl, String dbType) {}
+                        String tablespace, String password, String jdbcUrl, String dbType, String sharedSchema) {}
 
     @PostMapping("/request")
     @ResponseStatus(HttpStatus.CREATED)
@@ -87,7 +88,8 @@ public class DbSchemaRequestController {
         SystemRow sys = in.systemId() == null ? null : systems.find(in.systemId());
         if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
         String placeholder = PLACEHOLDER.get(in.envCode());
-        if (placeholder == null) throw bad("E_ENV", "만들 수 있는 것은 WORK(공용 작업 스키마)·CI(CI 스키마)입니다.");
+        if (placeholder == null) throw bad("E_ENV", "만들 수 있는 것은 WORK(공용 작업 스키마)·CI(CI 스키마)·ME(개인 덧씌움 스키마)·SNAP(운용 데이터 적재용)입니다.");
+        boolean personal = "ME".equals(in.envCode());
         String schema = in.schemaName() == null ? "" : in.schemaName().strip().toUpperCase(Locale.ROOT);
         if (!SCHEMA.matcher(schema).matches() || RESERVED.contains(schema)) {
             throw bad("E_SCHEMA_NAME", "스키마 이름은 영문 대문자로 시작하고 대문자·숫자·_ 2~30자입니다(예: ICAM_WORK).");
@@ -96,6 +98,17 @@ public class DbSchemaRequestController {
         for (DbConnectionRow c : conns) {
             if (Set.of("DEV", "PROD", "ADMIN").contains(c.envCode()) && schema.equalsIgnoreCase(c.username())) {
                 throw bad("E_SCHEMA_BASE", schema + " 은(는) " + c.envCode() + " 계정입니다. 기준·운영 스키마는 여기서 만들지 않습니다.");
+            }
+        }
+        String shared = null;
+        if (personal) {
+            DbConnectionRow work = conns.stream().filter(c -> "WORK".equals(c.envCode())).findFirst().orElse(null);
+            shared = in.sharedSchema() != null && !in.sharedSchema().isBlank() ? in.sharedSchema().strip().toUpperCase(Locale.ROOT)
+                    : work == null ? null : work.username().toUpperCase(Locale.ROOT);
+            if (shared == null || !SCHEMA.matcher(shared).matches()) throw bad("E_SHARED", "공용 작업 스키마 이름을 정하세요(예: ICAM_WORK). WORK 접속 정보가 있으면 그 계정을 씁니다.");
+            if (shared.equals(schema)) throw bad("E_SCHEMA_NAME", "개인 스키마는 공용 작업 스키마와 달라야 합니다.");
+            for (DbConnectionRow c : conns) {
+                if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " 은(는) " + c.envCode() + " 계정입니다.");
             }
         }
         String ts = in.tablespace() == null || in.tablespace().isBlank() ? null : in.tablespace().strip().toUpperCase(Locale.ROOT);
@@ -113,6 +126,13 @@ public class DbSchemaRequestController {
         if (me.exists(repoBase + "/branches/" + branch)) {
             throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_EXISTS", "이미 요청 브랜치(" + branch + ")가 있습니다. 그 PR 을 마무리하거나 브랜치를 지우세요.");
         }
+        // 비밀값 자리(<용도>_SCHEMA_PW)는 용도마다 하나다. 같은 용도 요청이 열려 있으면 비밀번호가 덮이므로 막는다.
+        for (JsonNode pr : me.page(repoBase + "/pulls", Map.of("state", "open", "limit", 50)).items()) {
+            String title = pr.path("title").asText("");
+            if (title.startsWith("[DB 관리]") && title.endsWith("(" + in.envCode() + ")")) {
+                throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_OPEN", "같은 용도의 스키마 만들기 PR #" + pr.path("number").asInt() + " 이 열려 있습니다. 그것을 병합·닫은 뒤 요청하세요.");
+            }
+        }
 
         // 1) 비밀번호 → 저장소 Actions 비밀값. db-admin 워크플로만 읽는다.
         gitea.admin().put(repoBase + "/actions/secrets/" + placeholder, Map.of("data", in.password()));
@@ -120,7 +140,7 @@ public class DbSchemaRequestController {
         // 2) 관리 스크립트 커밋 + PR (요청한 사람 이름으로)
         String stamp = ZonedDateTime.now(ZoneId.of("Asia/Seoul")).format(TS);
         String path = "db/admin/A" + stamp + "__create_" + schema + ".sql";
-        String sql = script(in.envCode(), schema, ts, placeholder, actor);
+        String sql = personal ? personalScript(schema, shared, ts, placeholder, actor) : script(in.envCode(), schema, ts, placeholder, actor);
         Map<String, Object> commit = new LinkedHashMap<>();
         commit.put("branch", baseBranch);
         commit.put("new_branch", branch);
@@ -133,12 +153,13 @@ public class DbSchemaRequestController {
         pr.put("base", baseBranch);
         pr.put("head", branch);
         pr.put("title", "[DB 관리] " + schema + " 스키마 만들기 (" + in.envCode() + ")");
-        pr.put("body", prBody(in.envCode(), schema, path, placeholder, in.jdbcUrl() != null && !in.jdbcUrl().isBlank()));
+        boolean register = !personal && !"SNAP".equals(in.envCode()) && in.jdbcUrl() != null && !in.jdbcUrl().isBlank();
+        pr.put("body", personal ? personalPrBody(schema, shared, path, placeholder) : prBody(in.envCode(), schema, path, placeholder, register));
         JsonNode created = me.post(repoBase + "/pulls", pr);
 
         // 3) (선택) 접속 정보 등록. 비밀값 반영은 스키마가 생긴 뒤 시험하고 한다.
         Long connId = null;
-        if (in.jdbcUrl() != null && !in.jdbcUrl().isBlank()) {
+        if (register) {
             DbConnectionRow existing = conns.stream().filter(c -> c.envCode().equals(in.envCode())).findFirst().orElse(null);
             DbConnectionService.Input ci = new DbConnectionService.Input(sys.systemId(), in.envCode(),
                     in.dbType() == null || in.dbType().isBlank() ? "TIBERO" : in.dbType(), in.jdbcUrl(), schema, in.password(),
@@ -163,7 +184,7 @@ public class DbSchemaRequestController {
 
     /** Tibero·Oracle 공통 문법. 비밀번호는 자리표시자(db-admin 워크플로가 비밀값으로 채움). */
     static String script(String env, String schema, String tablespace, String placeholder, String actor) {
-        String purpose = "WORK".equals(env) ? "공용 작업 스키마" : "CI 스키마";
+        String purpose = switch (env) { case "WORK" -> "공용 작업 스키마"; case "SNAP" -> "운용 데이터 적재용 스키마(반출 파일을 넣는 곳, 표는 db 도구가 만든다)"; default -> "CI 스키마"; };
         return "-- " + purpose + " " + schema + " 만들기 (asset-cms 스키마 만들기 요청, 요청자 " + actor + ")\n"
                 + "-- ${" + placeholder + "} 는 db-admin 워크플로가 저장소 비밀값으로 채운다. 값은 파일에 넣지 않는다.\n"
                 + "-- 기준 스키마 오브젝트 복사는 이 스크립트가 하지 않는다(만든 뒤 별도 작업).\n"
@@ -171,6 +192,51 @@ public class DbSchemaRequestController {
                 + (tablespace == null ? "" : " DEFAULT TABLESPACE " + tablespace) + ";\n"
                 + "GRANT CONNECT, RESOURCE TO " + schema + ";\n"
                 + "GRANT CREATE VIEW, CREATE SYNONYM TO " + schema + ";\n";
+    }
+
+    /**
+     * 개인 덧씌움 스키마: 코드 오브젝트를 만들 권한 + 공용 작업 스키마 오브젝트 권한(계정에 직접).
+     * 동의어는 개발자가 db overlay sync 로 만든다(공용에 새 오브젝트가 생길 때마다 db apply 가 맞춘다).
+     * 공용에 나중에 생기는 표 권한은 db 도구가 DB_WORK 계정으로 준다(Overlay.grantMissing).
+     */
+    static String personalScript(String schema, String shared, String tablespace, String placeholder, String actor) {
+        return "-- 개인 덧씌움 스키마 " + schema + " 만들기 (공용 " + shared + " + 개인 덧씌움, asset-cms 요청자 " + actor + ")\n"
+                + "-- ${" + placeholder + "} 는 db-admin 워크플로가 저장소 비밀값으로 채운다. 첫 비밀번호이므로 받은 사람이 바로 바꾼다.\n"
+                + "CREATE USER " + schema + " IDENTIFIED BY ${" + placeholder + "}"
+                + (tablespace == null ? "" : " DEFAULT TABLESPACE " + tablespace) + ";\n"
+                + "GRANT CONNECT, RESOURCE TO " + schema + ";\n"
+                + "GRANT CREATE VIEW, CREATE SYNONYM, CREATE PROCEDURE, CREATE TYPE TO " + schema + ";\n"
+                + "-- 공용 작업 스키마 오브젝트 권한: 역할로 주면 개인 스키마의 프로시저가 컴파일되지 않으므로 계정에 직접 준다\n"
+                + "BEGIN\n"
+                + "  FOR r IN (SELECT OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS\n"
+                + "            WHERE OWNER = '" + shared + "'\n"
+                + "              AND OBJECT_TYPE IN ('TABLE', 'VIEW', 'SEQUENCE', 'PROCEDURE', 'FUNCTION', 'PACKAGE', 'TYPE')\n"
+                + "              AND OBJECT_NAME NOT LIKE 'BIN$%') LOOP\n"
+                + "    EXECUTE IMMEDIATE 'GRANT '\n"
+                + "      || CASE r.OBJECT_TYPE WHEN 'TABLE' THEN 'SELECT, INSERT, UPDATE, DELETE' WHEN 'VIEW' THEN 'SELECT' WHEN 'SEQUENCE' THEN 'SELECT' ELSE 'EXECUTE' END\n"
+                + "      || ' ON " + shared + ".\"' || r.OBJECT_NAME || '\" TO " + schema + "';\n"
+                + "  END LOOP;\n"
+                + "END;\n"
+                + "/\n";
+    }
+
+    static String personalPrBody(String schema, String shared, String path, String placeholder) {
+        return "asset-cms 의 **개인 덧씌움 스키마 만들기 요청**으로 만든 PR 입니다(③ 공용 + 개인 덧씌움).\n\n"
+                + "| 항목 | 값 |\n|---|---|\n"
+                + "| 개인 스키마 | `" + schema + "` |\n"
+                + "| 공용 작업 스키마 | `" + shared + "` |\n"
+                + "| 관리 스크립트 | `" + path + "` |\n"
+                + "| 첫 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n\n"
+                + "### 병합\n"
+                + "`db/admin/**` 은 보호 파일이라 `dba` 승인(코드 소유자) 뒤 `admins`(저장소 관리자)만 병합할 수 있습니다.\n\n"
+                + "### 병합 뒤 (개발자)\n"
+                + "1. 첫 비밀번호를 받아 접속한 뒤 바로 바꿉니다: `ALTER USER " + schema + " IDENTIFIED BY <새 비밀번호>`\n"
+                + "2. `~/.asset-cms/db.properties` 에 `DB_ME_JDBC_URL`·`DB_ME_USER=" + schema + "`·`DB_ME_PASSWORD`·`DB_ME_SCHEMA_MAP=ICAM=" + schema + "` 를 넣습니다.\n"
+                + "3. `db overlay sync` → 공용 이름마다 개인 동의어가 생깁니다. 로컬 웹은 `CURRENT_SCHEMA=" + schema + "` 로 붙습니다.\n\n"
+                + "### 검토할 것 (DBA)\n"
+                + "- [ ] 관리 계정에 다른 스키마 오브젝트 권한을 줄 권한(GRANT ANY OBJECT PRIVILEGE 또는 DBA)이 있는지\n"
+                + "- [ ] 공용 표 DML 권한(SELECT·INSERT·UPDATE·DELETE)이 개발 서버에서 허용되는 범위인지\n"
+                + "- [ ] 테이블스페이스(개인 스키마에는 코드만 두므로 작아도 됨)\n";
     }
 
     static String prBody(String env, String schema, String path, String placeholder, boolean connRegistered) {

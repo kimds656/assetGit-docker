@@ -61,6 +61,12 @@ asset-cms:
   # 상용 JDBC 드라이버(Tibero 등) 위치. 이미지에 넣지 않고 읽기 전용 볼륨으로 붙인다.
   jdbc:
     driver-dir: ${JDBC_DRIVER_DIR:/opt/jdbc}
+  # 알림 링크를 밖에서 열 주소(예: https://asset-cms.<사내 도메인>). 없으면 /repos/... 경로만 보낸다.
+  public-url: ${ASSET_CMS_PUBLIC_URL:}
+  notify:
+    assettalk:                             # 형상관리 공지 → assetTalk(결정 R3). 연동 방식 확정 전: 웹훅 JSON POST
+      url: ${ASSETTALK_WEBHOOK_URL:}
+      token: ${ASSETTALK_TOKEN:}
 
 logging:
   level:

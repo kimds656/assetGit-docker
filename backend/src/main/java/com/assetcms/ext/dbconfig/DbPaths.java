@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * </pre>
  */
 public final class DbPaths {
-    public enum Kind { OBJECT, CHANGE, ADMIN, SEED, META, OTHER }
+    public enum Kind { OBJECT, CHANGE, ADMIN, SEED, META, CONFIG, OTHER }
 
     /** 파일 하나의 분류. key 는 OBJECT 일 때만, version·undo 는 CHANGE 일 때만. */
     public record DbFile(String path, Kind kind, String key, String version, boolean undo, boolean wellFormed) {}
@@ -47,6 +47,7 @@ public final class DbPaths {
         if (path.startsWith("db/admin/")) return new DbFile(path, Kind.ADMIN, null, null, false, ADMIN.matcher(path).matches());
         if (path.startsWith("db/seed/")) return new DbFile(path, Kind.SEED, null, null, false, true);
         if (path.startsWith("db/meta/")) return new DbFile(path, Kind.META, null, null, false, true);
+        if (path.startsWith("db/config/")) return new DbFile(path, Kind.CONFIG, null, null, false, path.matches("^db/config/(masking|reload-exclude)\\.txt$"));
         if (path.equals("db/README.md")) return null;
         return new DbFile(path, Kind.OTHER, null, null, false, false);
     }

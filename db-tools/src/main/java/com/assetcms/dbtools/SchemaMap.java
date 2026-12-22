@@ -41,6 +41,9 @@ public final class SchemaMap {
 
     public java.util.Collection<String> targets() { return map.values(); }
 
+    /** 원문 스키마 이름들(순서 유지). */
+    public java.util.Collection<String> sources() { return map.keySet(); }
+
     /** 원문 → 대상 이름으로. */
     public String forward(String sql) { return replace(sql, map); }
 

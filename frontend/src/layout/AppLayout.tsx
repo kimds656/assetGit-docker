@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Notice, unseen } from './notices';
 import { Badge, Layout, Menu, Select, Space, Button, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -20,12 +21,15 @@ export default function AppLayout() {
   const menuKey = loc.pathname.startsWith('/repos') ? '/repos' : loc.pathname.startsWith('/orgs') ? '/orgs' : loc.pathname;
   const unread = useQuery({ queryKey: ['unread'], queryFn: () => api<{ new: number }>('/gitea/notifications/new'), refetchInterval: 60_000 });
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<SystemView[]>('/systems') });
+  const notices = useQuery({ queryKey: ['notices-badge', systemId], queryFn: () => api<Notice[]>(`/notices?limit=50${systemId ? `&systemId=${systemId}` : ''}`), refetchInterval: 60_000 });
+  const newNotices = unseen(notices.data);
 
   const items: MenuProps['items'] = [
     { key: '/', label: '홈' },
     { key: '/repos', label: '프로젝트' },
     { key: '/orgs', label: '조직' },
-    { key: '/notifications', label: <>알림 {unread.data?.new ? <Badge count={unread.data.new} size="small" style={{ marginLeft: 4 }} /> : null}</> },
+    { key: '/notifications', label: <>알림 {unread.data?.new ? <Badge count={unread.data.new} size="small" style={{ marginLeft: 4 }} /> : null}
+      {newNotices ? <Badge count={newNotices} size="small" color="orange" title="형상관리 공지" style={{ marginLeft: 4 }} /> : null}</> },
     { key: '/settings', label: '내 설정' },
   ];
   // 확장 메뉴: 고른 시스템에 켜진 것만. 시스템을 안 골랐으면 속한 시스템 중 하나라도 켜져 있을 때.

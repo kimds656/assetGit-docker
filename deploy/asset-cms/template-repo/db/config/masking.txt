@@ -1,0 +1,16 @@
+# 가림 규칙(결정 R2) — 운용 DB 반출 때 운영 서버 안에서 적용한다. 가리지 않은 값은 운영 서버를 떠나지 않는다.
+# 이 파일이 없으면 반출하지 않는다. 바꾸면 dba 승인(CODEOWNERS)이 필요하다. 열 목록은 개인정보 담당자가 확인한다.
+#
+# 형식:  표.열   방법   [값]
+#   FIXED   값으로 바꿈          예) TB_CUST.RRN     FIXED   000000-0000000
+#   PARTIAL 첫·끝 글자만 남김     예) TB_CUST.CUST_NM PARTIAL           (홍길동 → 홍*동)
+#   PHONE   끝 4자리만 남김       예) TB_CUST.TEL_NO  PHONE             (01012345678 → *******5678)
+#   EMAIL   user<행번호>@test.invalid
+#   NULL    비움
+# 규칙에 적은 표·열이 운용 DB 에 없으면 반출이 멈춘다(낡은 규칙으로 새 열이 새는 것을 막음).
+#
+# 아래는 예시다. 실제 표·열로 바꾼다.
+# TB_CUST.CUST_NM    PARTIAL
+# TB_CUST.RRN        FIXED    000000-0000000
+# TB_CUST.TEL_NO     PHONE
+# TB_CUST.EMAIL      EMAIL

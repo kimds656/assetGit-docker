@@ -84,6 +84,11 @@ public final class DbPrAnalyzer {
                     out.add(new Finding(Level.INFO, "관리 작업(계정·스키마·권한): dba 팀 승인이 필요합니다."));
                 }
                 case SEED -> out.add(new Finding(Level.INFO, "기본정보 변경"));
+                case CONFIG -> {
+                    dba = true;
+                    if (!d.wellFormed()) out.add(new Finding(Level.ERROR, "db/config 에는 masking.txt(가림 규칙)·reload-exclude.txt(재적재 제외 표)만 둡니다."));
+                    else out.add(new Finding(Level.INFO, "재적재 설정 변경(가림 규칙·제외 표): dba 팀 승인이 필요합니다."));
+                }
                 case META -> out.add(new Finding(Level.WARN, "db/meta 는 자동으로 만드는 폴더입니다. 손으로 고치지 않습니다."));
                 case OTHER -> out.add(new Finding(Level.WARN, "정해진 폴더(objects·changes·admin·seed) 밖입니다."));
             }

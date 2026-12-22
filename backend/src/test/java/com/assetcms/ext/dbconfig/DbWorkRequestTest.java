@@ -1,0 +1,60 @@
+package com.assetcms.ext.dbconfig;
+
+import com.assetcms.common.ApiException;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class DbWorkRequestTest {
+    private static DbWorkRequestController.Col col(String action, String type, Boolean notNull, String def, String comment) {
+        return DbWorkRequestController.Col.of(new DbWorkRequestController.ColumnInput(null, "tb_settle", action, "remark", type, notNull, def, comment, null, null), "icam");
+    }
+
+    @Test
+    void addNullableIsCompatible() {
+        var c = col("ADD", "varchar2( 200 char )", false, null, "비고's");
+        assertThat(c.breaking()).isFalse();
+        assertThat(c.forward()).contains("ALTER TABLE ICAM.TB_SETTLE ADD (REMARK VARCHAR2(200 CHAR));")
+                .contains("COMMENT ON COLUMN ICAM.TB_SETTLE.REMARK IS '비고''s';");
+        assertThat(c.backward()).contains("ALTER TABLE ICAM.TB_SETTLE DROP COLUMN REMARK;");
+    }
+
+    @Test
+    void notNullWithoutDefaultAndDropAreBreaking() {
+        assertThat(col("ADD", "NUMBER(15,2)", true, null, null).breaking()).isTrue();
+        var withDefault = col("ADD", "NUMBER(15,2)", true, "0", null);
+        assertThat(withDefault.breaking()).isFalse();
+        assertThat(withDefault.forward()).contains("ADD (REMARK NUMBER(15,2) DEFAULT 0 NOT NULL);");
+        var drop = col("DROP", "DATE", null, null, null);
+        assertThat(drop.breaking()).isTrue();
+        assertThat(drop.backward()).contains("ADD (REMARK DATE);");
+    }
+
+    @Test
+    void rejectsUnsafeInput() {
+        assertThatThrownBy(() -> col("ADD", "VARCHAR2(10)); DROP TABLE X; --", false, null, null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> col("ADD", "VARCHAR2(10)", false, "1); DROP", null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> col("RENAME", "DATE", false, null, null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> DbWorkRequestController.tables(List.of("TB_A", "x y"))).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void workScriptCarriesDirectiveOnly() {
+        String s = DbWorkRequestController.workScript("RELOAD", List.of("TB_A", "TB_B"), "시험 데이터 초기화", "admin");
+        assertThat(s).contains("\n-- @work-op reload TB_A,TB_B\n");
+        assertThat(s.lines().filter(l -> !l.isBlank() && !l.startsWith("--"))).isEmpty();
+        assertThat(DbWorkRequestController.workScript("SYNC", List.of(), "x", "admin")).contains("\n-- @work-op sync\n");
+        assertThat(DbWorkRequestController.oneLine("a\n-- @work-op sync|b")).isEqualTo("a -- @work-op sync b");
+    }
+
+    @Test
+    void snapshotRequestHasNoSqlAndNoDirective() {
+        String s = DbWorkRequestController.workScript("SNAPSHOT", List.of(), "분기 갱신", "admin");
+        assertThat(s.lines().filter(l -> !l.isBlank() && !l.startsWith("--"))).isEmpty();
+        assertThat(s).doesNotContain("@work-op");
+        assertThat(DbWorkRequestController.workPrBody("SNAPSHOT", List.of(), "분기 갱신", "db/admin/A1__prod_snapshot.sql")).contains("masking.txt");
+    }
+}
