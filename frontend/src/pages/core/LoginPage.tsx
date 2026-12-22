@@ -1,6 +1,6 @@
 import { Alert, Button, Card, Form, Input } from 'antd';
-import { useState } from 'react';
-import { ApiError, post } from '../../api/client';
+import { useEffect, useState } from 'react';
+import { ApiError, api, post } from '../../api/client';
 import { CurrentUser, useSession } from '../../store/session';
 
 /** SCM-001 로그인. 사내 AD 계정(개발 PC 는 가짜 계정). */
@@ -8,6 +8,14 @@ export default function LoginPage() {
   const setUser = useSession((s) => s.setUser);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [form] = Form.useForm();
+
+  // 개발 PC(가짜 계정 모드)면 서버가 주는 기본 아이디·비밀번호를 채운다. 운영은 빈 값.
+  useEffect(() => {
+    api<{ username?: string; password?: string }>('/auth/defaults')
+      .then((d) => { if (d.username) form.setFieldsValue(d); })
+      .catch(() => undefined);
+  }, [form]);
 
   const submit = async (v: { username: string; password: string }) => {
     setBusy(true);
@@ -25,7 +33,7 @@ export default function LoginPage() {
     <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 120 }}>
       <Card title="asset-cms 로그인" style={{ width: 360 }}>
         {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} />}
-        <Form layout="vertical" onFinish={submit}>
+        <Form form={form} layout="vertical" onFinish={submit}>
           <Form.Item name="username" label="아이디" rules={[{ required: true }]}>
             <Input autoComplete="username" autoFocus />
           </Form.Item>

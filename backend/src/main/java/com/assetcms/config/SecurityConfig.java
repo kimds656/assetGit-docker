@@ -57,7 +57,7 @@ public class SecurityConfig {
                 // 오류 응답(/error)으로 넘어가는 요청을 막으면 400 이 빈 403 으로 바뀐다
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers("/api/auth/login", "/api/hooks/**").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/defaults", "/api/hooks/**").permitAll()
                 // 도구용(db 명령): 세션 대신 개인 Gitea 토큰으로 컨트롤러가 직접 확인한다. 조회만 연다.
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tool/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("PORTAL_ADMIN")
