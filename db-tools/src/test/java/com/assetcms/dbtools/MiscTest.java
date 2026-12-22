@@ -41,4 +41,18 @@ class MiscTest {
     void 비밀번호는_오류_문구에서_가린다() {
         assertEquals("login denied for x/****", Jdbc.safe("login denied for x/s3cret", "s3cret"));
     }
+
+    @Test
+    void 표_변경_선점_키() {
+        String v = """
+                -- ALTER TABLE ICAM.TB_IGNORED 주석은 무시
+                ALTER TABLE ICAM.TB_SETTLE ADD (REMARK VARCHAR2(200 CHAR));
+                COMMENT ON COLUMN ICAM.TB_SETTLE.REMARK IS 'ALTER TABLE TB_IN_STRING';
+                COMMENT ON COLUMN TB_CODE.CODE_NM IS '이름';
+                create table "TB_NEW" (ID NUMBER);
+                CREATE UNIQUE INDEX ICAM.IX_A ON ICAM.TB_LOG (ID);
+                UPDATE ICAM.TB_DATA SET X = 1;
+                """;
+        assertEquals(java.util.Set.of("ICAM/table/TB_SETTLE", "ICAM/table/TB_CODE", "ICAM/table/TB_NEW", "ICAM/table/TB_LOG"), Commands.tablesOf(v, "ICAM"));
+    }
 }

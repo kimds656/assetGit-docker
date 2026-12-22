@@ -621,8 +621,43 @@ public final class Commands {
         return report.errors() == 0 || o.force();
     }
 
+    private static final java.util.regex.Pattern TABLE_DDL = java.util.regex.Pattern.compile(
+            "(?i)\\b(?:(?:ALTER|CREATE(?:\\s+GLOBAL\\s+TEMPORARY)?|DROP|TRUNCATE)\\s+TABLE|COMMENT\\s+ON\\s+TABLE|INDEX\\s+[\\w$#\".]+\\s+ON)"
+                    + "\\s+(?:\"?([A-Za-z][\\w$#]*)\"?\\s*\\.\\s*)?\"?([A-Za-z][\\w$#]*)\"?");
+    private static final java.util.regex.Pattern COLUMN_COMMENT = java.util.regex.Pattern.compile(
+            "(?i)\\bCOMMENT\\s+ON\\s+COLUMN\\s+(?:\"?([A-Za-z][\\w$#]*)\"?\\s*\\.\\s*)?\"?([A-Za-z][\\w$#]*)\"?\\s*\\.\\s*\"?[A-Za-z][\\w$#]*\"?");
+
+    /**
+     * V 스크립트가 바꾸는 표의 선점 키(스키마/table/이름): ALTER·CREATE·DROP·TRUNCATE TABLE, CREATE INDEX … ON, COMMENT ON TABLE·COLUMN.
+     * 주석·문자열 안은 보지 않는다. 스키마를 적지 않았으면 dflt.
+     */
+    static Set<String> tablesOf(String sql, String dflt) {
+        StringBuilder body = new StringBuilder();
+        for (String st : SqlScript.split(sql)) {
+            body.append(st.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("--[^\n]*", " ").replaceAll("'(?:[^']|'')*'", "''")).append('\n');
+        }
+        Set<String> out = new java.util.TreeSet<>();
+        for (java.util.regex.Pattern p : List.of(TABLE_DDL, COLUMN_COMMENT)) {
+            java.util.regex.Matcher m = p.matcher(body);
+            while (m.find()) out.add((m.group(1) == null ? dflt : m.group(1).toUpperCase()) + "/table/" + m.group(2).toUpperCase());
+        }
+        return out;
+    }
+
+    private String defaultSchema() {
+        try { return cfg.schemaMap("DB_WORK").primarySource(); } catch (IllegalArgumentException e) { return "ICAM"; }
+    }
+
     private void checkLocks(List<Item> items, LockClient.Locks locks) {
         String branch = git.branch();
+        // 표 변경(V)은 선점 필수(③ 규칙): 스크립트가 바꾸는 표마다 선점이 있어야 한다
+        for (Item it : changesV(items)) {
+            for (String key : tablesOf(it.text(), defaultSchema())) {
+                LockClient.Lock l = locks.byKey().get(key);
+                if (l == null) report.error(it.f().path(), "표 변경은 선점이 필요합니다. asset-cms → DB 형상 → 작업 선점에서 " + key + " 를 선점하세요.");
+                else if (!l.holder().equals(locks.me())) report.error(it.f().path(), key + " 는 " + l.holder() + " 님이 선점 중입니다(" + l.branch() + ").");
+            }
+        }
         for (Item it : objects(items)) {
             LockClient.Lock l = locks.byKey().get(it.f().key());
             if (l == null) report.error(it.f().path(), "선점하지 않았습니다. asset-cms → DB 형상 → 작업 선점에서 " + it.f().key() + " 를 선점하세요.");

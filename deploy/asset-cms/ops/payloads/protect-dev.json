@@ -14,7 +14,7 @@
   "status_check_contexts": [
     "db-pr / verify (pull_request)"
   ],
-  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**",
+  "protected_file_patterns": ".gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**;db/config/**",
   "block_admin_merge_override": false,
   "require_signed_commits": false
 }

@@ -280,7 +280,7 @@ B 의 로컬 웹: CURRENT_SCHEMA = ICAM_WORK
 | 관리 → DB 환경 | "개인 스키마 요청"(용도 ME, `ICAM_<아이디>`), 비밀값 `ME_SCHEMA_PW`(첫 비밀번호, 받은 사람이 바로 변경). 같은 용도 요청 PR 이 열려 있으면 거절 | 구현 |
 | `db-deploy-dev` | 기준 스키마 다음에 공용 작업 스키마에도 병합분 반영(V 는 이력 보고 건너뜀) | 구현 |
 | `db verify --compare DB_WORK` | 코드 오브젝트는 개인 스키마에서 시험하므로 공용 대조에서 뺌(트리거·동의어만 대조) | 구현 |
-| 작업 선점 | 코드 오브젝트: 선점 없거나 남이 선점해도 경고만. 트리거·동의어·표: 필수 | 구현 |
+| 작업 선점 | 코드 오브젝트: 선점 없거나 남이 선점해도 경고만. 트리거·동의어: 필수. 표: V 스크립트가 바꾸는 표(ALTER·CREATE·DROP·TRUNCATE TABLE, CREATE INDEX … ON, COMMENT ON)마다 `ICAM/table/<표>` 선점 필수 | 구현 |
 | 로컬 웹 `CURRENT_SCHEMA` | ICAM 소스에서 접속 직후 `ALTER SESSION SET CURRENT_SCHEMA = ${DB_ME_USER}` (ICAM 쪽 작업) | ICAM 소스 |
 
 개발자 PC 설정(`~/.asset-cms/db.properties`, 값은 예시 이름만):
