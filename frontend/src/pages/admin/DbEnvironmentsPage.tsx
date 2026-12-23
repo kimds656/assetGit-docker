@@ -273,7 +273,14 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
   );
 }
 
-type WorkOp = 'SYNC' | 'RELOAD' | 'SNAPSHOT';
+type WorkOp = 'SYNC' | 'RELOAD' | 'SNAPSHOT' | 'REBUILD' | 'REBUILD_CI';
+const WORK_TITLE: Record<WorkOp, string> = {
+  SYNC: '공용 작업 스키마 원본 동기화 요청',
+  RELOAD: '공용 작업 스키마 데이터 재적재 요청',
+  SNAPSHOT: '운용 데이터 재적재 요청 (운용 → 기준 → 공용)',
+  REBUILD: '공용 작업 스키마 다시 채우기 요청 (동기화 + 전체 재적재)',
+  REBUILD_CI: 'CI 스키마 다시 채우기 요청 (구조·코드)',
+};
 interface WorkReq { repo: string; op: WorkOp; tables: string[]; reason: string; baseBranch: string }
 interface WorkCreated { repo: string; pullNumber: number; branch: string }
 
@@ -313,10 +320,12 @@ function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
           <Button disabled={!repo} onClick={() => { setOpen('SYNC'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>원본 동기화 요청</Button>
           <Button danger disabled={!repo} onClick={() => { setOpen('RELOAD'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>데이터 재적재 요청</Button>
           <Button danger type="dashed" disabled={!repo} onClick={() => { setOpen('SNAPSHOT'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>운용 데이터 재적재 요청</Button>
+          <Button danger disabled={!repo} onClick={() => { setOpen('REBUILD'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>공용 다시 채우기 요청</Button>
+          <Button disabled={!repo} onClick={() => { setOpen('REBUILD_CI'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>CI 다시 채우기 요청</Button>
         </Space>
       </Space>
       <Modal open={!!open} onCancel={close} destroyOnClose width={620}
-        title={open === 'SYNC' ? '공용 작업 스키마 원본 동기화 요청' : open === 'SNAPSHOT' ? '운용 데이터 재적재 요청 (운용 → 기준 → 공용)' : '공용 작업 스키마 데이터 재적재 요청'}
+        title={open ? WORK_TITLE[open] : ''}
         footer={req.data ? [<Button key="c" onClick={close}>닫기</Button>] : [<Button key="c" onClick={close}>취소</Button>, <GreenButton key="o" loading={req.isPending} onClick={() => form.submit()}>PR 만들기</GreenButton>]}>
         {req.data ? (
           <Result status="success" title={`PR #${req.data.pullNumber} 을 만들었습니다`} subTitle="dba 승인 → admins 병합 → db-admin 워크플로가 실행합니다."
@@ -328,6 +337,11 @@ function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
               <Alert type="error" showIcon style={{ marginBottom: 12 }} message="기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 모두 운용 데이터로 바뀝니다."
                 description={<>운영 전용 실행기가 운용 DB 에서 <b>데이터만</b> 반출하고(구조는 옮기지 않음), 가림 규칙 <Typography.Text code>db/config/masking.txt</Typography.Text> 를 운영 서버 안에서 적용합니다.
                   제외 표는 <Typography.Text code>db/config/reload-exclude.txt</Typography.Text>. 시퀀스는 운용 값 이상으로 올립니다. 요청·병합·완료 때 형상관리 공지와 assetTalk 로 알립니다. 업무 외 시간에 병합하세요.</>} />
+            ) : open === 'REBUILD' || open === 'REBUILD_CI' ? (
+              <Alert type={open === 'REBUILD' ? 'warning' : 'info'} showIcon style={{ marginBottom: 12 }}
+                message={open === 'REBUILD' ? '공용 작업 스키마를 원본에 맞추고 시험 데이터를 모두 원본 데이터로 다시 채웁니다.' : 'PR 검증용 CI 스키마의 구조·코드를 원본에 맞춥니다(데이터는 넣지 않음).'}
+                description={<>원본 동기화(표·열 추가, 코드 원문 맞춤){open === 'REBUILD' ? <> → 전체 재적재(<Typography.Text code>db/config/reload-exclude.txt</Typography.Text> 제외) → 시퀀스 올림</> : ''} 순으로 db-admin 이 실행합니다.
+                  {open === 'REBUILD_CI' && <> CI 스키마 대응 변수 <Typography.Text code>DB_CI_SCHEMA_MAP</Typography.Text> 이 필요합니다.</>} 대상에만 있는 표·오브젝트는 지우지 않습니다. 요청·병합·완료 때 형상관리 공지와 assetTalk 로 알립니다.</>} />
             ) : open === 'SYNC' ? (
               <Alert type="info" showIcon style={{ marginBottom: 12 }} message="원본에만 있는 표·열을 공용에 더하고, 원문이 다른 코드 오브젝트를 원본 것으로 맞춥니다."
                 description="공용에만 있는 표·열·오브젝트(병합 전 변경)는 지우지 않습니다. 열 정의가 다른 것은 보고만 합니다. 먼저 '원본과 비교'로 차이를 보세요." />

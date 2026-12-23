@@ -157,12 +157,7 @@ public final class Overlay {
      * [확인 필요: Tibero 의 USER_TAB_PRIVS_MADE·ALL_SYNONYMS 가 Oracle 과 같은지]
      */
     static int grantMissing(Connection c, String common, java.util.function.Consumer<String> warn) throws SQLException {
-        Set<String> grantees = new TreeSet<>();
-        try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT OWNER FROM ALL_SYNONYMS WHERE TABLE_OWNER = ? AND OWNER <> 'PUBLIC' AND OWNER <> ?")) {
-            ps.setString(1, common);
-            ps.setString(2, common);
-            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) grantees.add(rs.getString(1)); }
-        }
+        Set<String> grantees = personalSchemas(c, common);
         if (grantees.isEmpty()) return 0;
         Set<String> made = new java.util.HashSet<>();
         try (PreparedStatement ps = c.prepareStatement("SELECT GRANTEE, TABLE_NAME, PRIVILEGE FROM USER_TAB_PRIVS_MADE")) {
@@ -221,6 +216,23 @@ public final class Overlay {
             }
         }
         return out;
+    }
+
+    /** 개인 스키마들: 공용 스키마를 가리키는 개인 동의어를 가진 스키마(PUBLIC·공용 자신 제외). */
+    static Set<String> personalSchemas(Connection c, String common) throws SQLException {
+        Set<String> out = new TreeSet<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT OWNER FROM ALL_SYNONYMS WHERE TABLE_OWNER = ? AND OWNER <> 'PUBLIC' AND OWNER <> ?")) {
+            ps.setString(1, common);
+            ps.setString(2, common);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(rs.getString(1)); }
+        }
+        return out;
+    }
+
+    /** 주간 덧씌움 현황 판정: 공용과 같으면 CLEAN(정리 대상), days 일보다 오래 다르면 STALE, 아니면 OK(시험 중). */
+    static String verdict(boolean sameAsShared, long ageDays, int days) {
+        if (sameAsShared) return "CLEAN";
+        return ageDays > days ? "STALE" : "OK";
     }
 
     /** 따옴표로 만든 소문자·특수 이름은 동의어로 옮기지 않는다(도구가 다루는 이름 규칙 밖). */

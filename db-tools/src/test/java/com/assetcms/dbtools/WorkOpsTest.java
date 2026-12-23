@@ -15,6 +15,9 @@ class WorkOpsTest {
         assertEquals(new WorkOps.Directive("sync", List.of()), WorkOps.directive("-- @work-op sync\r\n"));
         assertNull(WorkOps.directive("-- @work-op drop ALL"));
         assertNull(WorkOps.directive("CREATE USER X IDENTIFIED BY ${P};"));
+        assertEquals(new WorkOps.Directive("rebuild", List.of("WORK")), WorkOps.directive("-- @work-op rebuild"));
+        assertEquals(new WorkOps.Directive("rebuild", List.of("CI")), WorkOps.directive("-- @work-op rebuild CI\n"));
+        assertNull(WorkOps.directive("-- @work-op rebuild PROD"));
     }
 
     @Test

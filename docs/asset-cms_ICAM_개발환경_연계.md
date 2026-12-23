@@ -18,7 +18,7 @@
 | 화면 | 저장소·코드·커밋·브랜치·PR·리뷰·병합, 이슈·위키·릴리스·프로젝트 보드, 조직·팀·협업자, 사용자(이메일)·알림 메일, Gitea 사이트 관리, DB 접속 정보·DB 환경·스키마 만들기 요청, 작업 선점 | 배포 승인·환경 화면, git 토큰 발급 화면 |
 | Gitea 설정 | `ops/00~04`(관리 토큰, 조직·팀, 사용자, 저장소, 브랜치 보호), 템플릿 저장소(CODEOWNERS·워크플로) | 실제 Gitea에 적용, 시험 T1~T10 |
 | DB 도구 | `db` 명령(apply·diff·restore·verify·deploy·admin), 스키마 이름 바꿔 넣기(`CURRENT_SCHEMA`) | 실제 Tibero에서 시험 |
-| 워크플로 | `db-pr`, `db-deploy-dev`, `db-admin`, `hello` | `build`, `deploy-dev`, `deploy-prod`, `db-work-rebuild`, `db-drift` |
+| 워크플로 | `db-pr`, `db-deploy-dev`, `db-admin`(+ 다시 채우기 `@work-op rebuild`), `db-work-compare`, `db-prod-snapshot`, `db-drift`, `db-overlay-report`, `db-deploy-prod`, `hello` | 웹 `build`, `deploy-dev`, `deploy-prod` |
 | DB | – | `ICAM_WORK`·`ICAM_CI` 생성, 기준선 커밋 |
 
 ### 1.2 연계 구성
@@ -123,7 +123,7 @@ cp users.txt.example users.txt   # 실제 명단 작성 (저장소에 올리지 
 | 3 | 관리 → DB 환경 → 스키마 만들기 요청 | `ICAM_WORK`, `ICAM_CI` 요청 → `db/admin/A…__create_*.sql` PR 자동 생성 |
 | 4 | PR 화면 | `dba` 승인 → `admins` 병합(보호 파일) → `db-admin` 워크플로가 실행 |
 | 5 | 관리 → DB 환경 | `WORK`·`CI` 카드 연결 시험 OK, 비밀값 동기화 |
-| 6 | **[미구현]** `db-work-rebuild` | 작업 스키마에 구조·원문·기본정보 채우기 |
+| 6 | 관리 → DB 환경 → **공용 다시 채우기 요청**(·CI 다시 채우기) | 작업 스키마에 구조·원문·데이터 채우기(`-- @work-op rebuild WORK`, `db-admin` 이 실행). 기본정보 `db/seed` 는 아직 V/U |
 | 7 | 기준선 커밋 | 원문 약 2,932개를 `db/objects`에 한 번에 커밋(흐름 시작 전) |
 
 [확인 필요] Tibero에서 `CREATE USER … IDENTIFIED BY`(따옴표 없는 비밀번호), `ALTER SESSION SET CURRENT_SCHEMA`.
@@ -169,7 +169,7 @@ cp users.txt.example users.txt   # 실제 명단 작성 (저장소에 올리지 
 |---|---|---|
 | 1 | ~~2부의 스키마 방식 결정~~ → ③ 확정(2026-12-22). 2.10 재적재 결정 R1~R5 | 운용 → 개발 재적재 |
 | 2 | 실제 Tibero 시험(스키마 생성, `db apply`·`verify`) | 4단계 |
-| 3 | `db-work-rebuild`, `db-drift` 워크플로 | 작업 스키마 운영 |
+| 3 | ~~`db-work-rebuild`, `db-drift` 워크플로~~ → 다시 채우기 요청·`db-drift`·`db-overlay-report` 구현(2026-12-23), 실제 시험 남음 | 작업 스키마 운영 |
 | 4 | `build`, `deploy-dev` 워크플로 | 개발서버 자동 배포 |
 | 5 | git 토큰 발급 화면, 배포 승인·환경 화면 | 개발자가 Gitea 화면 없이 작업 |
 | 6 | 자체 계정(협력사) 2단계 인증 | 운영에서 LOCAL 계정 사용 |
@@ -349,7 +349,7 @@ flowchart LR
 | ② 적재용 → 기준 | `ICAM_SNAP` → `ICAM` 같은 이름 열만, 시퀀스는 운용 값 이상 | 기준 스키마에만 있는 열(배포 전 변경)은 NULL/기본값 | 기준 스키마는 개발 서버 웹이 쓰는 곳 → 업무 외 시간, 공지 | **구현** |
 | ③ 기준 → 공용 | `ICAM` → `ICAM_WORK` 데이터 | 표 단위 트랜잭션, 같은 이름 열만, 외래키·트리거 잠시 끔, 끝나면 시퀀스를 원본 값 이상으로 | 공용 시험 데이터가 지워짐(공지). 큰 로그성 표는 빼는 것이 좋음 | **구현**(2.9) |
 | ④ 공용 → 개인 | 없음 | 개인 스키마에는 데이터가 없다(③ 방식의 핵심). 공용에 새 표가 생기면 동의어만 `db overlay sync`(또는 `db apply` 가 자동) | 개인 데이터 분리가 필요하면 ② 개인 전체 방식으로 돌아가는 것이라 하지 않음 | **구현** |
-| CI 스키마 | 구조만 | PR 검증은 컴파일·되돌리기 왕복만 보므로 데이터가 필요 없음 | 원본과 구조가 벌어지면 `db-work-rebuild` [미구현] | — |
+| CI 스키마 | 구조만 | PR 검증은 컴파일·되돌리기 왕복만 보므로 데이터가 필요 없음 | 원본과 구조가 벌어지면 **CI 다시 채우기 요청**(`@work-op rebuild CI`) | — |
 
 공지(R3, 구현): 요청(PR 열림) → 병합(곧 실행, 사용 멈춤) → 실행 끝(성공·실패) 세 번, asset-cms **알림 → 형상관리 공지** 탭(머리글 배지)과 **assetTalk** 로 함께 보낸다.
 assetTalk 는 연동 방식이 정해지기 전이라 웹훅 JSON(`{"title","text","link"}`) POST 로 만들어 두었다. 설정: `ASSETTALK_WEBHOOK_URL`, `ASSETTALK_TOKEN`(있으면 Bearer), 링크 앞부분 `ASSET_CMS_PUBLIC_URL`. 형식이 다르면 `AssetTalkSender.body()` 만 바꾼다. [확인 필요: assetTalk 연동 방식·망]

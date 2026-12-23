@@ -1,7 +1,7 @@
 # db-admin — db/admin/A… (계정·스키마·권한·테이블스페이스) 실행(DB 3단계 4A). dba 팀 승인으로 병합된 것만.
 #  관리 계정 비밀값은 이 워크플로만 쓴다. 이 파일은 보호 파일(.gitea/**, admins 승인)이다.
 #  스크립트의 ${이름} 자리는 아래 env 로 넘긴 비밀값으로 채운다. 새 자리표시자를 쓰면 여기에 한 줄 추가한다.
-#  "-- @work-op sync|reload" 지시가 있는 요청 파일(asset-cms 공용 스키마 동기화·데이터 재적재 요청)은 이어서
+#  "-- @work-op sync|reload|rebuild" 지시가 있는 요청 파일(asset-cms 공용 스키마 동기화·데이터 재적재 요청)은 이어서
 #  원본(기준 스키마) → 공용 작업 스키마 동기화·재적재를 한다. 관리 계정이 두 스키마를 다 볼 수 있어야 한다.
 # 필요한 값: 비밀값 DB_ADMIN_JDBC_URL·DB_ADMIN_USER·DB_ADMIN_PASSWORD
 #           변수 DB_ADMIN_SCHEMA_MAP(예: ICAM=ICAM), DB_WORK_SCHEMA_MAP(예: ICAM=ICAM_WORK), DB_DEV_SCHEMA_MAP(예: ICAM=ICAM), DB_TOOLS_VERSION
@@ -35,6 +35,7 @@ jobs:
           DB_ADMIN_SCHEMA_MAP: ${{ vars.DB_ADMIN_SCHEMA_MAP }}
           DB_WORK_SCHEMA_MAP: ${{ vars.DB_WORK_SCHEMA_MAP }}
           DB_DEV_SCHEMA_MAP: ${{ vars.DB_DEV_SCHEMA_MAP }}
+          DB_CI_SCHEMA_MAP: ${{ vars.DB_CI_SCHEMA_MAP }}   # "@work-op rebuild CI" 용(예: ICAM=ICAM_CI)
           # 자리표시자 값(예시)
           WORK_SCHEMA_PW: ${{ secrets.WORK_SCHEMA_PW }}
           CI_SCHEMA_PW: ${{ secrets.CI_SCHEMA_PW }}

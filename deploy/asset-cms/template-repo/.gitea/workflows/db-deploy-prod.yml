@@ -1,0 +1,55 @@
+# db-deploy-prod — 릴리스 태그(v*) → 운영 DB 반영(DB 3단계 5장, 4A.4 배포 계정(운영)).
+#  누가 승인하나: 태그를 밀 수 있는 것은 release 팀뿐이다(ops/04-branch-protection.sh 의 태그 보호 v*).
+#  main 병합 PR 에서 DB 변경은 코드 소유자(db-approvers·dba) 승인을 이미 받았다.
+#  배포 전 대조: 운영 원문이 직전 릴리스 태그 원문과 다르면(저장소 밖 변경) 멈춘다(db deploy 가 한다).
+#  운영 비밀값(DB_PROD_*)은 운영 전용 실행기(icam-prod)에서만 쓴다.
+#  결과는 asset-cms 형상관리 공지·assetTalk 로 알린다(성공·실패 모두).
+# 필요한 값: 비밀값 DB_PROD_JDBC_URL·DB_PROD_USER·DB_PROD_PASSWORD, 변수 DB_PROD_SCHEMA_MAP(예: ICAM=ICAM), DB_TOOLS_VERSION
+name: db-deploy-prod
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: db-deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: icam-prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 직전 릴리스 찾기
+        id: prev
+        run: |
+          TAG="${{ gitea.ref_name }}"
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          if [ -z "$PREV" ]; then
+            echo "직전 릴리스 태그가 없습니다. 첫 운영 반영은 기준선(DB 3단계 8장)으로 맞춘 뒤 기준 태그를 만들어 두세요." >&2; exit 2
+          fi
+          if [ -z "$(git diff --name-only "$PREV" "$TAG" -- db/objects db/changes)" ]; then
+            echo "$PREV → $TAG 사이에 DB 변경이 없습니다."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "from=$PREV" >> "$GITHUB_OUTPUT"
+          echo "$PREV → $TAG 의 DB 변경을 운영에 넣습니다."
+      - name: db 도구 받기
+        if: steps.prev.outputs.skip != 'true'
+        run: |
+          curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
+            "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
+      - name: 운영 DB 반영
+        if: steps.prev.outputs.skip != 'true'
+        env:
+          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_PROD_JDBC_URL: ${{ secrets.DB_PROD_JDBC_URL }}
+          DB_PROD_USER: ${{ secrets.DB_PROD_USER }}
+          DB_PROD_PASSWORD: ${{ secrets.DB_PROD_PASSWORD }}
+          DB_PROD_SCHEMA_MAP: ${{ vars.DB_PROD_SCHEMA_MAP }}
+        run: |
+          set +e
+          java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar deploy --from "${{ steps.prev.outputs.from }}" --to "${{ gitea.sha }}" --target DB_PROD --report /tmp/db-deploy-prod.md
+          rc=$?
+          cat /tmp/db-deploy-prod.md
+          exit $rc

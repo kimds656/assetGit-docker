@@ -26,8 +26,11 @@ import java.util.regex.Pattern;
  * 연결은 두 스키마를 다 볼 수 있는 관리 계정(DB_ADMIN)이다. sync·reload 는 db/admin 요청 파일이 병합됐을 때만 돈다.
  */
 public final class WorkOps {
-    /** 요청 파일 첫머리: "-- @work-op reload ALL" 또는 "-- @work-op reload TB_A,TB_B" 또는 "-- @work-op sync". */
-    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
+    /**
+     * 요청 파일 첫머리: "-- @work-op reload ALL" 또는 "-- @work-op reload TB_A,TB_B" 또는 "-- @work-op sync"
+     * 또는 "-- @work-op rebuild WORK|CI"(다시 채우기: sync 뒤 WORK 는 전체 재적재, CI 는 구조·코드만).
+     */
+    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
     static final Set<String> CODE_TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE BODY", "TYPE", "TYPE BODY", "TRIGGER");
     static final Set<String> SKIP_TABLES = Set.of("DB_CHANGE_HISTORY");
 
@@ -37,6 +40,11 @@ public final class WorkOps {
         Matcher m = DIRECTIVE.matcher(text);
         if (!m.find()) return null;
         List<String> tables = new ArrayList<>();
+        if (m.group(1).equals("rebuild")) {
+            String where = m.group(2) == null ? "WORK" : m.group(2);
+            if (!where.equals("WORK") && !where.equals("CI")) return null;
+            return new Directive("rebuild", List.of(where));
+        }
         if (m.group(2) != null && !m.group(2).equals("ALL")) {
             for (String t : m.group(2).split(",")) if (!t.isBlank()) tables.add(t.strip());
         }

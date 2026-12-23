@@ -61,7 +61,8 @@ public class DbWorkRequestController {
 
     /**
      * op: SYNC(원본에만 있는 표·열 추가, 코드 원문 맞춤) | RELOAD(데이터 재적재, tables 가 비면 제외 목록을 뺀 전체)
-     * | SNAPSHOT(운용 DB → 개발 DB → 공용 전체 재적재, 결정 R1~R5).
+     * | SNAPSHOT(운용 DB → 개발 DB → 공용 전체 재적재, 결정 R1~R5)
+     * | REBUILD(공용 다시 채우기: 동기화 + 전체 재적재) | REBUILD_CI(CI 스키마 다시 채우기: 구조·코드만).
      */
     public record WorkInput(String systemId, String repo, String baseBranch, String op, List<String> tables, String reason) {}
 
@@ -71,7 +72,7 @@ public class DbWorkRequestController {
         String actor = admin.require();
         SystemRow sys = system(in.systemId());
         String op = in.op() == null ? "" : in.op().toUpperCase(Locale.ROOT);
-        if (!op.equals("SYNC") && !op.equals("RELOAD") && !op.equals("SNAPSHOT")) throw bad("E_OP", "SYNC(동기화)·RELOAD(데이터 재적재)·SNAPSHOT(운용 데이터 재적재) 중 고르세요.");
+        if (!OPS.contains(op)) throw bad("E_OP", "SYNC(동기화)·RELOAD(데이터 재적재)·SNAPSHOT(운용 데이터 재적재)·REBUILD(공용 다시 채우기)·REBUILD_CI(CI 다시 채우기) 중 고르세요.");
         List<String> tables = tables(in.tables());
         if (!op.equals("RELOAD") && !tables.isEmpty()) throw bad("E_TABLES", "표를 고를 수 있는 것은 데이터 재적재뿐입니다(나머지는 제외 목록을 뺀 전체).");
         String reason = oneLine(in.reason());
@@ -80,15 +81,21 @@ public class DbWorkRequestController {
         RepoNames.check(sys.giteaOrg(), repo == null ? "" : repo);
         String base = RepoNames.ref(blank(in.baseBranch()) ? "dev" : in.baseBranch());
         String stamp = stamp();
-        String kind = switch (op) { case "SYNC" -> "work_sync"; case "RELOAD" -> "work_reload"; default -> "prod_snapshot"; };
+        String kind = switch (op) {
+            case "SYNC" -> "work_sync"; case "RELOAD" -> "work_reload";
+            case "REBUILD" -> "work_rebuild"; case "REBUILD_CI" -> "ci_rebuild";
+            default -> "prod_snapshot";
+        };
         String path = "db/admin/A" + stamp + "__" + kind + ".sql";
         String branch = "feature/db-admin-" + kind.replace('_', '-') + "-" + stamp;
         String body = workScript(op, tables, reason, actor);
         String title = "[DB 관리] " + switch (op) {
             case "SYNC" -> "공용 작업 스키마 원본 동기화";
             case "RELOAD" -> "공용 작업 스키마 데이터 재적재" + (tables.isEmpty() ? "(전체)" : "(" + tables.size() + "개 표)");
+            case "REBUILD" -> "공용 작업 스키마 다시 채우기: 동기화 + 전체 재적재";
+            case "REBUILD_CI" -> "CI 스키마 다시 채우기: 구조·코드";
             default -> "운용 데이터 재적재: 운용 → 기준 → 공용";
-        } + " (" + op + ")";
+        } + " (" + (op.startsWith("REBUILD") ? "REBUILD" : op) + ")";
         Map<String, Object> out = commitAndPr(sys, repo, base, branch, title, workPrBody(op, tables, reason, path),
                 List.of(file(path, body)), "DB 관리: 공용 작업 스키마 " + op);
         audit.record(actor, "DB_WORK_REQUEST", sys.systemId(), sys.giteaOrg() + "/" + repo + "#" + out.get("pullNumber"),
@@ -100,8 +107,12 @@ public class DbWorkRequestController {
         return out;
     }
 
+    static final java.util.Set<String> OPS = java.util.Set.of("SYNC", "RELOAD", "SNAPSHOT", "REBUILD", "REBUILD_CI");
+
     static String impact(String op) {
         return switch (op) {
+            case "REBUILD" -> "영향: 공용 작업 스키마에 원본의 표·열·코드를 맞춘 뒤 시험 데이터를 모두 지우고 기준 스키마 데이터로 다시 채웁니다.";
+            case "REBUILD_CI" -> "영향: PR 검증(db-pr)용 CI 스키마의 구조·코드를 원본에 맞춥니다. 실행 중에는 PR 검증이 실패할 수 있습니다.";
             case "SYNC" -> "영향: 공용 작업 스키마에 원본의 표·열이 더해지고, 원문이 다른 공용 코드가 원본 것으로 바뀝니다.";
             case "RELOAD" -> "영향: 공용 작업 스키마의 시험 데이터가 지워지고 기준 스키마 데이터로 바뀝니다.";
             default -> "영향: 기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 운용 데이터(가림 처리)로 바뀝니다. 업무 외 시간에 실행하세요.";
@@ -115,6 +126,16 @@ public class DbWorkRequestController {
                     + "-- 이 파일에는 실행할 SQL 이 없다. 이 파일이 dev 에 병합되면 db-prod-snapshot 워크플로가 돈다:\n"
                     + "--   운영 전용 실행기: 운용 DB 데이터 반출(db/config/masking.txt 가림, reload-exclude.txt 제외)\n"
                     + "--   개발 실행기: 적재용 스키마 → 기준 스키마(같은 이름 열만, 시퀀스는 운용 값 이상) → 공용 동기화 → 공용 재적재\n";
+        }
+        if (op.startsWith("REBUILD")) {
+            boolean ci = op.equals("REBUILD_CI");
+            return "-- " + (ci ? "CI 스키마" : "공용 작업 스키마") + " 다시 채우기 요청 (asset-cms, 요청자 " + actor + ")\n"
+                    + "-- 사유: " + reason + "\n"
+                    + "-- 이 파일에는 실행할 SQL 이 없다. 아래 지시를 db-admin 워크플로의 db 도구가 읽어 관리 계정으로 실행한다.\n"
+                    + "--   원본(기준 스키마)에만 있는 표·열을 더하고, 원문이 다른 코드 오브젝트를 원본 것으로 맞춘다(지우지 않음).\n"
+                    + (ci ? "--   CI 스키마에는 데이터를 넣지 않는다(DB_CI_SCHEMA_MAP).\n"
+                          : "--   이어서 제외 목록(db/config/reload-exclude.txt)을 뺀 전체 표 데이터를 원본에서 다시 넣는다.\n")
+                    + "-- @work-op rebuild " + (ci ? "CI" : "WORK") + "\n";
         }
         String target = tables.isEmpty() ? "ALL" : String.join(",", tables);
         return "-- 공용 작업 스키마 " + (op.equals("SYNC") ? "원본 동기화" : "데이터 재적재") + " 요청 (asset-cms, 요청자 " + actor + ")\n"
@@ -130,6 +151,16 @@ public class DbWorkRequestController {
 
     static String workPrBody(String op, List<String> tables, String reason, String path) {
         if (op.equals("SNAPSHOT")) return snapshotPrBody(reason, path);
+        if (op.startsWith("REBUILD")) {
+            boolean ci = op.equals("REBUILD_CI");
+            return "asset-cms 의 **" + (ci ? "CI 스키마" : "공용 작업 스키마") + " 다시 채우기 요청**입니다.\n\n"
+                    + "| 항목 | 값 |\n|---|---|\n| 사유 | " + reason + " |\n| 요청 파일 | `" + path + "` |\n\n"
+                    + "### 병합 뒤\n`db-admin` 워크플로가 관리 계정으로 실행합니다: 원본 동기화(표·열 추가, 코드 원문 맞춤)"
+                    + (ci ? ". CI 스키마에는 데이터를 넣지 않습니다.\n\n" : " → 전체 데이터 재적재(제외 목록 뺌) → 시퀀스 올림.\n\n")
+                    + "### 영향\n" + impact(op).replace("영향: ", "- ") + "\n"
+                    + "- 공용·CI 에만 있는 표·열·오브젝트(병합 전 변경)는 지우지 않습니다. 완전히 새로 만들려면 스키마 만들기 요청(db/admin)으로 지우고 다시 만든 뒤 이 요청을 합니다.\n\n"
+                    + "### 검토할 것 (DBA)\n- [ ] 실행 시각(업무 시간 피하기)\n- [ ] 관리 계정이 원본·대상 스키마를 모두 읽고 쓸 수 있는지\n";
+        }
         boolean sync = op.equals("SYNC");
         StringBuilder b = new StringBuilder("asset-cms 의 **공용 작업 스키마 " + (sync ? "원본 동기화" : "데이터 재적재") + " 요청**입니다.\n\n");
         b.append("| 항목 | 값 |\n|---|---|\n");

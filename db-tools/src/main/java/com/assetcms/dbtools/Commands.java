@@ -33,7 +33,8 @@ public final class Commands {
 
     /** 명령줄 값. */
     public record Options(Path repo, Path config, Path reportFile, String target, String compare, String base, String head,
-                          String from, String to, boolean force, boolean dryRun, boolean all, String objectKey, String dir) {}
+                          String from, String to, boolean force, boolean dryRun, boolean all, String objectKey, String dir,
+                          boolean absorb, String days) {}
 
     // =============================================================== apply
 
@@ -445,17 +446,124 @@ public final class Commands {
         }
     }
 
-    /** 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload). */
-    private boolean workOp(Connection c, WorkOps.Directive d) throws SQLException {
+    // =============================================================== 저장소 밖 변경 대조 (db-drift)
+
+    /**
+     * db drift --target DB_DEV|DB_PROD|DB_WORK [--to &lt;커밋&gt;] [--absorb]: 저장소 db/objects 원문 ↔ 스키마 원문(DB 3단계 4A.5).
+     * 기준 스키마·운영은 차이가 있으면 실패, 공용 작업 스키마는 병합 전 변경(트리거·동의어)이 있을 수 있어 경고만.
+     * --absorb: 다르거나 스키마에만 있는 오브젝트의 DB 원문을 작업 폴더 파일에 쓴다(워크플로가 흡수 PR 을 만든다).
+     * 저장소에만 있는 것은 파일을 지우지 않는다(밖에서 지운 것인지 반영이 안 된 것인지 사람이 정한다).
+     */
+    public void drift() throws SQLException {
+        boolean strict = !need(o.target(), "--target").equalsIgnoreCase("DB_WORK");
+        if (o.absorb() && !strict) throw new ToolException("공용 작업 스키마는 흡수하지 않습니다(병합 전 변경이 섞여 있음). 기준 스키마·운영만 --absorb.");
+        Config.Target t = cfg.target(o.target());
+        String ref = o.to() != null ? o.to() : "HEAD";
+        Map<String, String> repo = new java.util.TreeMap<>();
+        for (String p : git.run("ls-tree", "-r", "-z", "--name-only", ref, "--", "db/objects/").split("\0")) {
+            DbFile f = DbFile.of(p);
+            if (f == null || f.kind() != DbFile.Kind.OBJECT || !Catalog.SOURCE_TYPES.contains(f.objectType())) continue;
+            if (t.schemas().target(f.schema()) == null) continue;
+            byte[] raw = git.show(ref, p);
+            if (raw != null) repo.put(p, Source.normalize(str(raw)));
+        }
+        Map<String, String> db;
+        try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
+            db = Drift.dbSources(c, t.schemas());
+        }
+        Rep bad = strict ? report::error : report::warn;
+        int[] n = new int[Drift.State.values().length];
+        int absorbed = 0;
+        for (Drift.Entry e : Drift.compare(repo, db)) {
+            n[e.state().ordinal()]++;
+            switch (e.state()) {
+                case SAME -> { }
+                case DIFF -> bad.put(e.path(), t.prefix() + " 원문이 저장소(" + ref + ")와 다릅니다(저장소 밖 변경). " + firstDiff(repo.get(e.path()), e.dbText()));
+                case MISSING -> bad.put(e.path(), "저장소에는 있는데 " + t.prefix() + " 에 없습니다(밖에서 지웠거나 아직 반영 안 됨).");
+                case EXTRA -> bad.put(e.path(), t.prefix() + " 에만 있습니다(출처 없는 오브젝트).");
+            }
+            if (o.absorb() && (e.state() == Drift.State.DIFF || e.state() == Drift.State.EXTRA)) {
+                try {
+                    java.nio.file.Path file = o.repo().resolve(e.path());
+                    java.nio.file.Files.createDirectories(file.getParent());
+                    java.nio.file.Files.writeString(file, Drift.fileText(e.dbText()), java.nio.charset.StandardCharsets.UTF_8);
+                    absorbed++;
+                } catch (java.io.IOException x) {
+                    report.error(e.path(), "흡수 파일을 쓰지 못했습니다: " + x.getMessage());
+                }
+            }
+        }
+        report.info(null, String.format("%s ↔ 저장소(%s): 같음 %d, 다름 %d, 저장소에만 %d, 스키마에만 %d (뷰·동의어는 대조 안 함)",
+                t.prefix(), ref, n[0], n[1], n[2], n[3]) + (o.absorb() ? ", 흡수 파일 " + absorbed + "개" : ""));
+    }
+
+    /**
+     * db overlay-report [--target DB_ADMIN] [--days 14]: 개인 스키마마다 덧씌운 코드 오브젝트(주간 알림).
+     * 공용과 같아진 것 = 정리 대상(db overlay clean), days 일보다 오래 다른 것 = 잊힌 덧씌움 → 실패로 알린다.
+     */
+    public void overlayReport() throws SQLException {
+        int days;
+        try { days = o.days() == null ? 14 : Integer.parseInt(o.days()); } catch (NumberFormatException e) { throw new ToolException("--days 는 숫자입니다."); }
+        if (days < 1) throw new ToolException("--days 는 1 이상입니다.");
+        Config.Target t = cfg.target(o.target() != null ? o.target() : "DB_ADMIN");
         SchemaMap work = cfg.schemaMap("DB_WORK");
+        try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
+            Catalog cat = new Catalog(c);
+            int schemas = 0;
+            for (String src : work.sources()) {
+                String common = work.target(src);
+                for (String mine : Overlay.personalSchemas(c, common)) {
+                    schemas++;
+                    SchemaMap meMap = SchemaMap.parse(src + "=" + mine);
+                    Map<String, Set<String>> types = new java.util.TreeMap<>();
+                    Map<String, Long> age = new java.util.HashMap<>();
+                    try (java.sql.PreparedStatement ps = c.prepareStatement(
+                            "SELECT OBJECT_NAME, OBJECT_TYPE, TRUNC(SYSDATE - LAST_DDL_TIME) FROM ALL_OBJECTS WHERE OWNER = ? AND OBJECT_TYPE <> 'SYNONYM'")) {
+                        ps.setString(1, mine);
+                        try (java.sql.ResultSet rs = ps.executeQuery()) {
+                            while (rs.next()) {
+                                String name = rs.getString(1), type = rs.getString(2);
+                                if (!Overlay.validName(name) || !OVERLAY_DB_TYPES.contains(type)) continue;
+                                types.computeIfAbsent(name, k -> new java.util.TreeSet<>()).add(type);
+                                age.merge(name, rs.getLong(3), Math::min);
+                            }
+                        }
+                    }
+                    int clean = 0, stale = 0;
+                    for (Map.Entry<String, Set<String>> e : types.entrySet()) {
+                        boolean same = sameAsShared(cat, mine, common, e.getKey(), e.getValue(), meMap, work);
+                        long d = age.getOrDefault(e.getKey(), 0L);
+                        String what = mine + "." + e.getKey() + " " + e.getValue() + " " + d + "일 전";
+                        switch (Overlay.verdict(same, d, days)) {
+                            case "CLEAN" -> { clean++; report.info(null, what + ": 공용과 같음 → db overlay clean 으로 정리"); }
+                            case "STALE" -> { stale++; report.error(null, what + ": " + days + "일 넘게 덧씌운 채입니다. 병합하거나 db overlay clean --all 로 푸세요."); }
+                            default -> report.ok(null, what + ": 시험 중");
+                        }
+                    }
+                    report.info(null, mine + ": 덧씌움 " + types.size() + "개(정리 대상 " + clean + ", 오래됨 " + stale + ")");
+                }
+            }
+            if (schemas == 0) report.info(null, "개인 스키마가 없습니다(공용 스키마를 가리키는 개인 동의어가 없음).");
+        }
+    }
+
+    /** 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild). */
+    private boolean workOp(Connection c, WorkOps.Directive d) throws SQLException {
+        boolean ci = d.op().equals("rebuild") && d.tables().contains("CI");
+        SchemaMap work = cfg.schemaMap(ci ? "DB_CI" : "DB_WORK");
         SchemaMap base = baseMap(work);
         WorkOps w = new WorkOps(c, report);
         boolean ok = true;
         for (String src : work.sources()) {
             String from = base.target(src), to = work.target(src);
-            if (from == null || from.equals(to)) throw new ToolException("원본·공용 스키마 대응이 올바르지 않습니다(DB_DEV_SCHEMA_MAP·DB_WORK_SCHEMA_MAP).");
+            if (from == null || from.equals(to)) throw new ToolException("원본·" + (ci ? "CI" : "공용") + " 스키마 대응이 올바르지 않습니다(DB_DEV_SCHEMA_MAP·" + (ci ? "DB_CI" : "DB_WORK") + "_SCHEMA_MAP).");
             if (d.op().equals("reload")) ok &= w.reload(from, to, d.tables(), reloadExcludes());
-            else { w.diff(from, to, base, work, true); ok &= report.errors() == 0; }
+            else {
+                w.diff(from, to, base, work, true);
+                ok &= report.errors() == 0;
+                // 다시 채우기: 공용은 구조·코드를 맞춘 뒤 데이터까지(제외 목록 적용), CI 는 시험 데이터를 두지 않는다
+                if (ok && d.op().equals("rebuild") && !ci) ok &= w.reload(from, to, List.of(), reloadExcludes());
+            }
         }
         return ok;
     }

@@ -1,0 +1,130 @@
+# db-drift — 매일 대조(DB 3단계 4A.5): 저장소 db/objects 원문 ↔ 스키마 원문. 저장소 밖 변경을 찾는다.
+#  1) 기준 스키마(DB_DEV) ↔ dev: 차이가 있으면 "저장소 밖 변경 흡수" PR(drift/dev → dev)을 만들거나 갱신하고 실패로 끝낸다.
+#     실패는 asset-cms 형상관리 공지·assetTalk 로 알린다. 흡수할지(PR 병합) 되돌릴지(PR 닫고 db-deploy-dev 재실행)는 사람이 정한다.
+#  2) 공용 작업 스키마(DB_WORK) ↔ dev: 병합 전 변경(트리거·동의어·V)이 섞여 있어 경고만, 흡수하지 않는다.
+#  3) 운영(DB_PROD) ↔ main: 변수 DB_PROD_DRIFT=true 일 때만, 운영 전용 실행기에서. 보고만(운영 흡수는 hotfix 로).
+#  뷰·동의어는 원문을 대조하지 않는다(ALL_SOURCE 에 없음).
+#  이 워크플로가 만든 PR 은 워크플로 토큰으로 만들어 db-pr 이 자동으로 돌지 않는다: 검토자가 PR 에 커밋을 하나 더하거나 다시 실행한다.
+# 실행기 도구: java, curl, git, python3(흡수 PR 본문 만들기)
+# 필요한 값: 비밀값 DB_DEV_*·DB_WORK_*(·DB_PROD_*), 변수 DB_DEV_SCHEMA_MAP, DB_WORK_SCHEMA_MAP(, DB_PROD_SCHEMA_MAP, DB_PROD_DRIFT), DB_TOOLS_VERSION
+name: db-drift
+on:
+  schedule:
+    - cron: '0 21 * * *'   # 매일 06:00 (한국 시간)
+  workflow_dispatch:
+
+concurrency:
+  group: db-drift
+  cancel-in-progress: false
+
+jobs:
+  dev:
+    runs-on: icam-db
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: db 도구 받기
+        run: |
+          curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
+            "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
+      - name: 기준 스키마 ↔ dev 대조
+        id: drift
+        env:
+          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_DEV_JDBC_URL: ${{ secrets.DB_DEV_JDBC_URL }}
+          DB_DEV_USER: ${{ secrets.DB_DEV_USER }}
+          DB_DEV_PASSWORD: ${{ secrets.DB_DEV_PASSWORD }}
+          DB_DEV_SCHEMA_MAP: ${{ vars.DB_DEV_SCHEMA_MAP }}
+        run: |
+          set +e
+          java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar drift --target DB_DEV --absorb --report /tmp/db-drift-dev.md
+          rc=$?
+          set -e
+          cat /tmp/db-drift-dev.md
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          [ "$rc" -le 1 ] || exit "$rc"   # 2 = 설정 오류: 흡수 PR 을 만들지 않는다
+      - name: 흡수 PR 만들기·갱신
+        if: steps.drift.outputs.rc == '1'
+        env:
+          TOKEN: ${{ gitea.token }}
+          API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
+        run: |
+          if [ -z "$(git status --porcelain -- db/objects)" ]; then
+            echo "흡수할 파일이 없습니다(저장소에만 있는 오브젝트뿐). 보고서를 보고 사람이 정하세요."; exit 0
+          fi
+          git config user.name "asset-cms drift"
+          git config user.email "drift@asset-cms.local"
+          git switch -C drift/dev
+          git add -- db/objects
+          git commit -q -m "DB: 저장소 밖 변경 흡수 (기준 스키마 $(date +%Y-%m-%d) 대조)"
+          git push -f origin drift/dev
+          open=$(curl -fsS -H "Authorization: token $TOKEN" "$API/pulls?state=open&limit=50" | grep -c '"ref":"drift/dev"' || true)
+          if [ "$open" -gt 0 ]; then echo "열린 흡수 PR 이 있어 브랜치만 갱신했습니다."; exit 0; fi
+          python3 - "$API" "$TOKEN" /tmp/db-drift-dev.md <<'PY'
+          import json, sys, urllib.request
+          api, token, report = sys.argv[1], sys.argv[2], open(sys.argv[3], encoding='utf-8').read()
+          body = ("기준 스키마(개발 DB)에 **저장소 밖 변경**이 있습니다. DB 원문을 파일로 옮긴 PR 입니다.\n\n"
+                  "- 맞는 변경이면: 원작성자가 확인하고 승인·병합 → 저장소가 DB 를 따라갑니다.\n"
+                  "- 잘못된 변경이면: 이 PR 을 닫고 `db-deploy-dev` 를 다시 실행하거나 `db restore` 로 되돌립니다.\n"
+                  "- 저장소에만 있는 오브젝트(밖에서 지움)는 파일을 지우지 않았습니다. 보고서를 보고 정하세요.\n"
+                  "- 워크플로 토큰으로 만든 PR 이라 `db-pr` 이 자동으로 돌지 않습니다. 커밋을 하나 더하거나 다시 실행하세요.\n\n"
+                  "<details><summary>대조 보고서</summary>\n\n" + report + "\n</details>\n")
+          req = urllib.request.Request(api + "/pulls", method="POST",
+              data=json.dumps({"head": "drift/dev", "base": "dev", "title": "[DB 변경] 저장소 밖 변경 흡수 (db-drift)", "body": body}).encode(),
+              headers={"Authorization": "token " + token, "Content-Type": "application/json"})
+          print("흡수 PR:", json.load(urllib.request.urlopen(req)).get("html_url"))
+          PY
+      - name: 결과
+        if: steps.drift.outputs.rc != '0'
+        run: |
+          echo "기준 스키마에 저장소 밖 변경이 있습니다(위 보고서). 실패로 끝내 asset-cms 공지로 알립니다." >&2
+          exit 1
+
+  work:
+    runs-on: icam-db
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+      - name: db 도구 받기
+        run: |
+          curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
+            "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
+      - name: 공용 작업 스키마 ↔ dev 대조(경고만)
+        env:
+          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_WORK_JDBC_URL: ${{ secrets.DB_WORK_JDBC_URL }}
+          DB_WORK_USER: ${{ secrets.DB_WORK_USER }}
+          DB_WORK_PASSWORD: ${{ secrets.DB_WORK_PASSWORD }}
+          DB_WORK_SCHEMA_MAP: ${{ vars.DB_WORK_SCHEMA_MAP }}
+        run: |
+          if [ -z "$DB_WORK_JDBC_URL" ]; then echo "DB_WORK 비밀값이 없어 건너뜁니다."; exit 0; fi
+          java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar drift --target DB_WORK --report /tmp/db-drift-work.md
+          cat /tmp/db-drift-work.md
+
+  prod:
+    if: vars.DB_PROD_DRIFT == 'true'
+    runs-on: icam-prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: db 도구 받기
+        run: |
+          curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
+            "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
+      - name: 운영 ↔ main 대조(보고만)
+        env:
+          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_PROD_JDBC_URL: ${{ secrets.DB_PROD_JDBC_URL }}
+          DB_PROD_USER: ${{ secrets.DB_PROD_USER }}
+          DB_PROD_PASSWORD: ${{ secrets.DB_PROD_PASSWORD }}
+          DB_PROD_SCHEMA_MAP: ${{ vars.DB_PROD_SCHEMA_MAP }}
+        run: |
+          set +e
+          java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar drift --target DB_PROD --report /tmp/db-drift-prod.md
+          rc=$?
+          cat /tmp/db-drift-prod.md
+          exit $rc

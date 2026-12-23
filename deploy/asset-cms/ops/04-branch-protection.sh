@@ -14,6 +14,8 @@
 #   - main 은 필수 검사를 걸지 않는다: release/·hotfix/ PR 의 DB 변경은 dev 에서 이미 검증됐고,
 #     작업 스키마(ICAM_WORK)가 앞서 있어 main 기준 대조는 틀리게 실패할 수 있다
 #   - main 의 승인 허용 팀(release, dba)은 ops/01-org-teams.sh 로 먼저 만들어 둔다
+#   - 태그 보호 v*: release 팀만 릴리스 태그를 만들 수 있다. 태그가 운영 DB 반영(db-deploy-prod)을 시작하므로
+#     태그를 밀 수 있는 사람 = 운영 반영 승인자다 (Gitea 1.21 이상)
 . "$(dirname "$0")/lib.sh"
 need_token
 [ $# -gt 0 ] || set -- icam-web icam-template
@@ -33,4 +35,14 @@ for R in "$@"; do
       ok "생성"
     fi
   done
+  log "저장소 $ORG/$R · 태그 보호 v*"
+  api GET "/repos/$ORG/$R/tag_protections"
+  [ "$CODE" = 200 ] || fail "태그 보호 조회 ($CODE)"
+  if grep -q '"name_pattern":"v\*"' "$RESP"; then
+    skip "이미 있음"
+  else
+    api POST "/repos/$ORG/$R/tag_protections" '{"name_pattern":"v*","whitelist_teams":["release"]}'
+    [ "$CODE" = 201 ] || fail "태그 보호 생성 ($CODE)"
+    ok "생성(release 팀만)"
+  fi
 done

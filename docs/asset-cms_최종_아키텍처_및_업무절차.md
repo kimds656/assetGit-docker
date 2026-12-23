@@ -27,6 +27,7 @@
    - L. 운용 데이터 재적재 (운용 → 개발 → 공용)
    - M. 릴리스·운영 반영, 긴급 수정
    - N. 문제가 생겼을 때
+   - O. 매일·매주 점검 — 저장소 밖 변경, 남은 덧씌움
 4. 명령·화면 요약
 5. 남은 일
 
@@ -113,11 +114,11 @@ flowchart LR
 
 | 스키마 | 무엇이 있나 | 누가·무엇으로 바꾸나 | 직접 접속 |
 |---|---|---|---|
-| 운용 DB | 운영 데이터 | `deploy-prod` [미구현] | 운영 담당만 |
+| 운용 DB | 운영 데이터 | `db-deploy-prod`(릴리스 태그) | 운영 담당만 |
 | `ICAM` 기준 | `dev` 에 병합된 것 = 개발 서버 웹이 쓰는 것 | `db-deploy-dev`(병합 뒤), 운용 재적재 | 배포 계정(파이프라인) |
 | `ICAM_WORK` 공용 | 표·데이터·안정된 코드 1벌. 병합 전 **표 변경(V)·트리거** 는 여기 | 개발자 `db apply`(표 변경), `db-deploy-dev`(코드), 동기화·재적재 | 공용 작업 계정(개발자 PC 설정) |
 | `ICAM_<아이디>` 개인 | **내가 고친 코드 오브젝트만**(프로시저·함수·패키지·뷰·타입). 나머지 이름은 `ICAM_WORK` 를 가리키는 개인 동의어. 데이터 없음 | 개발자 `db apply` / `db overlay` | 본인 |
-| `ICAM_CI` | PR 검증용(적용 → 되돌리기 → 재적용 → 원상복구) | `db-pr` 만 | 없음 |
+| `ICAM_CI` | PR 검증용(적용 → 되돌리기 → 재적용 → 원상복구) | `db-pr`, CI 다시 채우기 요청 | 없음 |
 | `ICAM_SNAP` | 운용 반출 파일을 넣는 곳 | `db-prod-snapshot` 만 | 없음 |
 
 어디로 가나 (개발자가 `db apply` 할 때):
@@ -193,7 +194,11 @@ CODEOWNERS(승인 팀): `db/admin/**`·`db/config/**` → `dba`, `db/**` → `db
 | `db-admin` | `dev` 에 `db/admin` 병합 | icam-db | 관리 계정으로 A 스크립트 실행. `@work-op sync·reload` 지시가 있으면 공용 동기화·재적재 |
 | `db-work-compare` | 화면 "원본과 비교" | icam-db | 기준 ↔ 공용 표·열·코드 차이 보고(읽기만) |
 | `db-prod-snapshot` | `dev` 에 `…__prod_snapshot.sql` 병합 | icam-prod → icam-db | 운용 반출(가림) → 적재용 → 기준 → 공용 동기화 → 공용 재적재 |
-| `build`·`deploy-dev`·`deploy-prod`·`db-work-rebuild`·`db-drift` | — | — | [미구현] |
+| `db-drift` | 매일 06:00 (+ 수동) | icam-db (운영 대조는 icam-prod) | 기준 스키마 ↔ `dev` 원문 대조. 다르면 **흡수 PR**(`drift/dev` → `dev`)을 만들고 실패 → 공지. 공용 ↔ `dev` 는 경고만. 운영 ↔ `main` 은 변수 `DB_PROD_DRIFT=true` 일 때 보고만 |
+| `db-overlay-report` | 매주 월 09:00 (+ 수동) | icam-db | 개인 스키마 덧씌움 현황. 14일(`DB_OVERLAY_DAYS`) 넘게 공용과 다른 덧씌움이 있으면 실패 → 공지 |
+| `db-deploy-prod` | 릴리스 태그 `v*` 푸시 | icam-prod | 직전 `v*` 태그 → 이번 태그 사이 DB 변경을 운영에 넣음. 운영 원문이 직전 태그와 다르면 멈춤. 성공·실패 공지 |
+| (`db-work-rebuild`) | 화면 "공용/CI 다시 채우기 요청" | icam-db (`db-admin`) | 따로 두지 않고 요청 PR 의 `-- @work-op rebuild WORK` / `rebuild CI` 지시로 `db-admin` 이 실행(동기화 + 전체 재적재, CI 는 동기화만) |
+| `build`·`deploy-dev`·`deploy-prod` (웹 빌드·배포) | — | — | [미구현] ICAM 웹 빌드 방식 확정 뒤 |
 
 ---
 
@@ -215,11 +220,12 @@ CODEOWNERS(승인 팀): `db/admin/**`·`db/config/**` → `dba`, `db/**` → `db
 |---|---|---|---|
 | asset-cms 관리자 | 처음 | 서버 배치, Gitea 설정 스크립트, 웹훅 연결, 실행기 등록, DB 접속 정보 | 서버, 관리 메뉴 |
 | asset-cms 관리자 | 사람이 바뀔 때 | 사용자 등록·승인·비활성, 팀 지정, 프로젝트 관리자·알림 메일 | 관리 → 사용자, 저장소 설정 |
-| asset-cms 관리자 | 수시 | 스키마 만들기 요청(공용·CI·개인·적재용), 공용 비교·동기화·재적재 요청, 운용 재적재 요청 | 관리 → DB 환경 |
+| asset-cms 관리자 | 수시 | 스키마 만들기 요청(공용·CI·개인·적재용), 공용 비교·동기화·재적재·**다시 채우기** 요청, 운용 재적재 요청 | 관리 → DB 환경 |
+| asset-cms 관리자·`dba` | 공지 "저장소 밖 DB 변경 발견" | 흡수 PR(`drift/dev`) 검토: 맞으면 병합, 아니면 닫고 되돌림. 원인(누가 직접 바꿨나) 확인 | PR 화면, 시나리오 O |
 | `dba` | PR 올 때 | `db/admin`·`db/config` PR 검토·승인 (권한·용량·가림 규칙·실행 시각) | PR 화면 |
 | `db-approvers` | PR 올 때 | `db/` PR 검토·승인 (V/U 짝, 호환성, 성능) | PR 화면 |
 | `admins` | 보호 파일 PR | 승인 끝난 보호 파일 PR 병합 | PR 화면 |
-| `release` | 릴리스 | `dev → main`, 태그, 운영 반영 요청 | 저장소·릴리스 |
+| `release` | 릴리스 | `dev → main`, 태그 `v*`(= 운영 DB 반영 시작, 태그 보호로 release 팀만) | 저장소·릴리스 |
 
 ---
 
@@ -581,6 +587,8 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
    ```
 2. **원본 동기화 요청** → 사유 입력 → PR(`db/admin/A…__work_sync.sql`, 내용은 `-- @work-op sync` 지시뿐)
 3. **데이터 재적재 요청** → 대상 표(비우면 `db/config/reload-exclude.txt` 를 뺀 전체), 사유 → PR(`-- @work-op reload ALL`)
+4. **공용 다시 채우기 요청** → 동기화 + 전체 재적재를 한 번에(PR `…__work_rebuild.sql`, `-- @work-op rebuild WORK`). 공용 스키마를 새로 만든 직후(시나리오 J 다음)나 크게 어긋났을 때
+5. **CI 다시 채우기 요청** → `ICAM_CI` 구조·코드만 원본에 맞춤(`-- @work-op rebuild CI`, 변수 `DB_CI_SCHEMA_MAP` 필요). `db-pr` 이 "CI 스키마 정리 실패"로 계속 깨질 때
 
 **[자동 — 공지]** 요청하는 순간 **형상관리 공지**(알림 화면·머리글 배지) + **assetTalk**: "요청: 공용 작업 스키마 데이터 재적재 …".
 
@@ -645,7 +653,10 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 **[관리자 — release]**
 1. `dev → main` PR(또는 `release/1.4.0`) → `release`·`admins`·`db-approvers`·`dba` 중 승인 → 병합
 2. 저장소 → 릴리스 → 새 릴리스 `v1.4.0`(태그), 변경 요약
-3. 운영 DB 반영: 운영 전용 실행기의 `deploy-prod` [미구현] — `db deploy --target DB_PROD --from <직전 릴리스> --to v1.4.0`, `dba` 가 asset-cms 에서 승인
+3. **[자동]** 태그 `v1.4.0` 이 만들어지면 `db-deploy-prod`(운영 전용 실행기): 직전 태그(예: `v1.3.2`) → `v1.4.0` 사이 DB 변경을 `db deploy --target DB_PROD` 로 넣는다.
+   - 운영 원문이 `v1.3.2` 원문과 다르면(저장소 밖 변경) 아무것도 넣지 않고 멈춤 → 공지 "운영 DB 반영 실패".
+   - 승인은 앞 단계에서 끝난다: DB 변경 PR 은 코드 소유자(`db-approvers`·`dba`) 승인, 태그는 `release` 팀만 만들 수 있다(태그 보호 `v*`).
+   - 끝나면 공지 "운영 DB 반영 끝". 첫 운영 반영 전에는 기준 태그(운영과 같은 상태)를 하나 만들어 둔다.
 
 **긴급 수정 (예: 운영 정산 오류)**
 
@@ -670,7 +681,38 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | `db-pr` 실패: `되돌리기 짝 U… 이 없습니다` | U 파일 빠짐 | U 추가 커밋 | — |
 | `db-pr` 실패: `이미 올라간 변경 스크립트는 고치지 않습니다` | 병합된 V 를 고침 | 되돌리고 새 V 로 | — |
 | `db-deploy-dev` 멈춤: `대상의 지금 원문이 직전 저장소 원문과 다릅니다(저장소 밖 변경)` | 누군가 기준 스키마를 직접 바꿈 | — | 흡수 PR(지금 DB 원문을 파일로) 만들어 맞춘 뒤 다시 실행, 원인 확인 |
+| 공지 "저장소 밖 DB 변경 발견" | 누군가 기준 스키마(또는 운영)를 직접 바꿈 | — | 시나리오 O |
+| 공지 "오래된 개인 스키마 덧씌움" | 병합 안 한 채 남은 시험 | 실행 기록에서 내 스키마 이름 확인 → 병합하거나 `db overlay clean --all` | — |
 | 재적재 공지 "실행 실패" | 표 하나 실패(NOT NULL 열 등) | — | 실행 기록 확인, 실패한 표는 그대로 있음. 고친 뒤 표 지정 재적재 |
+
+### O. 매일·매주 점검 — 저장소 밖 변경, 남은 덧씌움
+
+**예시 1**: 누군가 DB 도구로 기준 스키마 `ICAM.SP_SETTLE_CALC` 를 직접 고쳤다.
+
+**[자동]** 다음 날 06:00 `db-drift`:
+```
+[ERROR] db/objects/ICAM/procedure/SP_SETTLE_CALC.sql  DB_DEV 원문이 저장소(HEAD)와 다릅니다(저장소 밖 변경). 37줄: …
+[ERROR] db/objects/ICAM/function/FN_TMP_X.sql         DB_DEV 에만 있습니다(출처 없는 오브젝트).
+[INFO]  DB_DEV ↔ 저장소(HEAD): 같음 812, 다름 1, 저장소에만 0, 스키마에만 1 (뷰·동의어는 대조 안 함), 흡수 파일 2개
+```
+→ DB 원문을 파일로 쓴 **흡수 PR** `[DB 변경] 저장소 밖 변경 흡수 (db-drift)`(`drift/dev` → `dev`)를 만들고, 실패로 끝나 **공지 + assetTalk** "저장소 밖 DB 변경 발견". 열린 흡수 PR 이 있으면 브랜치만 갱신한다.
+
+**[관리자 — dba·관리자]**
+- 맞는 변경(급해서 직접 고침)이면: 고친 사람에게 확인 → 흡수 PR 에 커밋 하나 더해 `db-pr` 을 돌리고(워크플로 토큰으로 만든 PR 은 자동으로 안 돎) → 승인·병합.
+- 잘못된 변경이면: 흡수 PR 을 닫고 `db-deploy-dev` 다시 실행(또는 `dev` 원문으로 되돌리는 PR) → 다음 날 대조로 확인.
+- 저장소에만 있는 것(밖에서 지움)은 파일을 지우지 않았다. 지울지 다시 넣을지 정해 PR.
+- 어느 쪽이든 직접 바꾼 계정의 권한을 확인한다(4A.5 권한 회수).
+
+공용 `ICAM_WORK` 대조는 병합 전 트리거·V 가 섞여 있어 **경고만** 남긴다(흡수 안 함). 운영 대조는 변수 `DB_PROD_DRIFT=true` 일 때 운영 전용 실행기에서 보고만(운영 흡수는 hotfix 로).
+
+**예시 2**: dev02 가 3주 전에 `SP_REPORT_X` 를 개인 스키마에서 시험하고 PR 을 안 올렸다.
+
+**[자동]** 월요일 09:00 `db-overlay-report`:
+```
+[ERROR] ICAM_DEV02.SP_REPORT_X [PROCEDURE] 21일 전: 14일 넘게 덧씌운 채입니다. 병합하거나 db overlay clean --all 로 푸세요.
+[INFO]  ICAM_DEV01.PK_SETTLE [PACKAGE, PACKAGE BODY] 2일 전: 공용과 같음 → db overlay clean 으로 정리
+```
+→ 공지 "오래된 개인 스키마 덧씌움". **[개발자 dev02]** PR 을 올리거나 `db overlay clean --all`. 지우는 것은 도구가 하지 않는다.
 
 ---
 
@@ -688,7 +730,7 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | `db overlay clean [--all]` | 공용과 같아진 것(또는 전부) 정리 |
 | `db overlay add ICAM/<종류>/<이름>` | 바꾸지 않은 오브젝트도 덧씌우기(호출 연쇄 시험) |
 
-파이프라인 전용: `verify`, `deploy`, `admin`, `schema-diff`, `snapshot-export`, `snapshot-import`.
+파이프라인 전용: `verify`, `deploy`, `admin`, `schema-diff`, `snapshot-export`, `snapshot-import`, `drift [--absorb]`, `overlay-report [--days 14]`.
 
 ### 4.2 asset-cms 화면
 
@@ -701,7 +743,7 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | DB 형상 → 작업 선점 | 개발자 | 선점, **열 추가·삭제 요청** |
 | 관리 → 사용자 / 조직 / Gitea 사이트 관리 / Gitea 서버 | 관리자 | 계정·팀·실행기·크론·시스템 웹훅 |
 | 관리 → DB 접속 | 관리자 | 용도별 접속 정보, 비밀값 반영 |
-| 관리 → DB 환경 | 관리자 | 스키마 만들기·**개인 스키마** 요청, **원본 비교·동기화·재적재·운용 재적재** 요청 |
+| 관리 → DB 환경 | 관리자 | 스키마 만들기·**개인 스키마** 요청, **원본 비교·동기화·재적재·다시 채우기(공용·CI)·운용 재적재** 요청 |
 
 ---
 
@@ -715,10 +757,10 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | 운영 전용 실행기 `icam-prod`·운용 DB 비밀값 위치 | [확인 필요] |
 | ICAM 로컬 웹 `CURRENT_SCHEMA`·매퍼 `ICAM.` 접두어 제거 | ICAM 쪽 작업 |
 | Gitea 개인 토큰 발급 화면 | [미구현] |
-| `build`·`deploy-dev`·`deploy-prod`·`db-work-rebuild`·`db-drift` 워크플로 | [미구현] |
+| `db-drift`·`db-overlay-report`·`db-deploy-prod` 워크플로, 공용·CI 다시 채우기 | 구현 — 실제 Tibero·실행기에서 [확인 필요] (Gitea 태그 보호 API·흡수 PR 푸시 권한 포함) |
+| 웹 `build`·`deploy-dev`·`deploy-prod` 워크플로 | [미구현] (ICAM 웹 빌드 방식 확정 뒤) |
 | `db/seed` 기본정보 적재 | [미구현] (지금은 V/U) |
 | 협력사 자체 계정 2단계 인증 | [미구현] |
-| 덧씌움 남은 것 매주 알림 | [미구현] |
 
 ## 근거 문서
 

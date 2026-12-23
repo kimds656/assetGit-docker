@@ -57,4 +57,15 @@ class DbWorkRequestTest {
         assertThat(s).doesNotContain("@work-op");
         assertThat(DbWorkRequestController.workPrBody("SNAPSHOT", List.of(), "분기 갱신", "db/admin/A1__prod_snapshot.sql")).contains("masking.txt");
     }
+
+    @Test
+    void rebuildRequestsCarryOneDirective() {
+        String w = DbWorkRequestController.workScript("REBUILD", List.of(), "스키마 새로 만듦", "admin");
+        assertThat(w).contains("\n-- @work-op rebuild WORK\n");
+        assertThat(w.lines().filter(l -> l.matches("^--\\s*@work-op.*"))).hasSize(1);
+        assertThat(w.lines().filter(l -> !l.isBlank() && !l.startsWith("--"))).isEmpty();
+        assertThat(DbWorkRequestController.workScript("REBUILD_CI", List.of(), "x", "admin")).contains("\n-- @work-op rebuild CI\n");
+        assertThat(DbWorkRequestController.workPrBody("REBUILD_CI", List.of(), "x", "db/admin/A1__ci_rebuild.sql")).contains("데이터를 넣지 않습니다");
+        assertThat(DbWorkRequestController.OPS).contains("REBUILD", "REBUILD_CI");
+    }
 }
