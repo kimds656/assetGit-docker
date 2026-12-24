@@ -71,7 +71,11 @@ public final class Git {
 
     public String mergeBase(String a, String b) { return run("merge-base", a, b); }
     public String head() { return run("rev-parse", "HEAD"); }
-    public String branch() { return run("rev-parse", "--abbrev-ref", "HEAD"); }
+    /** 지금 브랜치. 서버 실행기는 분리된 HEAD 로 받으므로 DB_BRANCH(워크플로가 넣음)를 먼저 본다. */
+    public String branch() {
+        String b = System.getenv("DB_BRANCH");
+        return b != null && !b.isBlank() ? b.strip() : run("rev-parse", "--abbrev-ref", "HEAD");
+    }
     public String userName() {
         try { return run("config", "user.name"); } catch (ToolException e) { return System.getProperty("user.name"); }
     }

@@ -1,7 +1,7 @@
 # asset-cms 서버 배포 (/data/asset-cms) — Gitea 를 포함한 한 벌.
 #   asset-cms: proxy(HTTPS) · web(화면) · backend(서버) · cms-db(플랫폼 DB) · cms-db-backup
 #   Gitea    : gitea · gitea-db · gitea-backup
-#   실행기    : runner-build(빌드) · runner-db(ICAM DB 워크플로)  ← profile "runner", 별도 VM 권고
+#   실행기    : runner-build(빌드) · runner-db(DB 워크플로, 라벨 db-dev — 모든 대상 시스템 공용)  ← profile "runner", 별도 VM 권고
 # asset-cms 이미지는 CI 가 빌드해 Gitea 패키지 저장소에 올린 것을 받는다(한 번 빌드, 승격 배포).
 # 비밀값은 secrets/ 파일(폴더 700, 파일 600)에만 둔다.
 name: asset-cms
@@ -52,7 +52,7 @@ services:
       TZ: Asia/Seoul
     secrets: [cms_db_password, gitea_service_token, webhook_secret, master_key]
     volumes:
-      - /opt/tibero-jdbc:/opt/jdbc:ro                         # 상용 드라이버. 이미지에 넣지 않음
+      - /opt/jdbc:/opt/jdbc:ro                                # 대상 DB 종류별 JDBC 드라이버 폴더(상용은 이미지에 넣지 않음)
       - ./certs/truststore.p12:/opt/certs/truststore.p12:ro   # AD(LDAPS) 사내 CA
       - ./data/mirrors:/data/asset-cms/mirrors                # git 읽기 사본(2차)
       - ./data/intake:/data/asset-cms/intake                  # 소스 반입 폴더(2차)
@@ -120,7 +120,7 @@ services:
       GITEA__server__SSH_DOMAIN: ${GITEA_DOMAIN}
       GITEA__server__SSH_PORT: "2222"
       GITEA__security__INSTALL_LOCK: "true"
-      # 계정 정책(ICAM_Gitea_적용절차 1장): 가입 차단, 로그인해야 열람, 아이디 변경·SSH 키 관리 금지,
+      # 계정 정책: 가입 차단, 로그인해야 열람, 아이디 변경·SSH 키 관리 금지,
       # 개인 저장소·조직 생성 금지, 이메일 숨김, 세션 30분
       GITEA__service__DISABLE_REGISTRATION: "true"
       GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
@@ -220,7 +220,7 @@ services:
     restart: always
     logging: *logging
 
-  # ICAM DB 워크플로 전용(라벨 icam-db, Tibero JDBC 읽기 전용, 동시 1건). runner/config.yaml
+  # DB 워크플로 전용(라벨 db-dev, JDBC 드라이버 읽기 전용, 동시 1건). runner/config.yaml
   runner-db:
     profiles: ["runner"]
     image: ${REGISTRY}gitea/act_runner:${ACT_RUNNER_TAG:-0.6.1}
@@ -229,7 +229,7 @@ services:
     environment:
       GITEA_INSTANCE_URL: http://gitea:3000
       GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /run/secrets/runner_db_token
-      GITEA_RUNNER_NAME: icam-db-runner
+      GITEA_RUNNER_NAME: db-dev-runner
       CONFIG_FILE: /config/config.yaml
       TZ: Asia/Seoul
     secrets: [runner_db_token]

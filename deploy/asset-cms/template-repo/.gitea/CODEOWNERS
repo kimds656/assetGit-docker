@@ -1,14 +1,15 @@
 # Gitea CODEOWNERS — 경로는 정규식, 소유자는 @조직/팀
+# $REPO_OWNER 는 견본 저장소로 새 저장소를 만들 때 그 조직 이름으로 바뀐다(.gitea/template).
+# 견본 없이 만든 저장소에 넣을 때는 $REPO_OWNER 를 조직 이름으로 바꿔 넣는다(예: icam).
 # 브랜치 보호의 "코드 소유자 승인 필수"(block_on_codeowner_reviews)와 함께 동작한다.
-# db/admin·db/config·파괴적 변경(V…__risk_…) 은 dba 승인. AI 규칙(AGENTS.md·CLAUDE.md)·.gitattributes 는 admins.
+# db/admin·db/config·파괴적 변경(V…__risk_…) 은 dba 승인. AI 규칙(AGENTS.md·CLAUDE.md)·.gitattributes·.gitignore 는 admins.
 # Gitea 는 맞는 줄을 모두 합치므로 db-approvers 도 함께 요청된다(시험 항목 T5 로 확인)
-^db/admin/.*$    @icam/dba
-^db/changes/[VU][0-9]{14}__risk_.*$   @icam/dba
-^db/config/.*$   @icam/dba
-^db/.*$          @icam/db-approvers
-^\.gitea/.*$     @icam/admins
-^AGENTS\.md$      @icam/admins
-^CLAUDE\.md$      @icam/admins
-^\.gitattributes$ @icam/admins
-^(tools|setup)/.*$  @icam/admins
-^\.gitignore$     @icam/admins
+^db/admin/.*$    @$REPO_OWNER/dba
+^db/changes/[VU][0-9]{14}__risk_.*$   @$REPO_OWNER/dba
+^db/config/.*$   @$REPO_OWNER/dba
+^db/.*$          @$REPO_OWNER/db-approvers
+^\.gitea/.*$     @$REPO_OWNER/admins
+^AGENTS\.md$      @$REPO_OWNER/admins
+^CLAUDE\.md$      @$REPO_OWNER/admins
+^\.gitattributes$ @$REPO_OWNER/admins
+^\.gitignore$     @$REPO_OWNER/admins

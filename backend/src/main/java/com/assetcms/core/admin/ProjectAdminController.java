@@ -88,7 +88,7 @@ public class ProjectAdminController {
         SystemRow sys = in.systemId() == null ? null : systems.find(in.systemId());
         if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
         if (in.name() == null || !NAME.matcher(in.name()).matches() || in.name().contains("..")) {
-            throw bad("E_REPO_NAME", "저장소 이름은 영문 소문자·숫자·. _ - 만 씁니다(예: icam-batch).");
+            throw bad("E_REPO_NAME", "저장소 이름은 영문 소문자·숫자·. _ - 만 씁니다(예: my-app).");
         }
         String org = sys.giteaOrg();
         GiteaClient.Calls g = gitea.admin();

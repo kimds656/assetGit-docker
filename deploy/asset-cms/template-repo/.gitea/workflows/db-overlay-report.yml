@@ -11,7 +11,7 @@ on:
 
 jobs:
   report:
-    runs-on: icam-db
+    runs-on: db-dev
     steps:
       - name: db 도구 받기
         run: |
@@ -19,7 +19,7 @@ jobs:
             "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
       - name: 개인 스키마 덧씌움 현황
         env:
-          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_DRIVER_DIR: /opt/jdbc
           DB_ADMIN_JDBC_URL: ${{ secrets.DB_ADMIN_JDBC_URL }}
           DB_ADMIN_USER: ${{ secrets.DB_ADMIN_USER }}
           DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}

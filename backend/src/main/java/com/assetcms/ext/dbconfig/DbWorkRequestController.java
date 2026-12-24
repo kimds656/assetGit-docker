@@ -285,7 +285,7 @@ public class DbWorkRequestController {
         b.append("| 파일 | `").append(v).append("`, `").append(u).append("` |\n\n");
         b.append("### 흐름\n");
         b.append("1. `db-pr` 가 CI 스키마에서 적용 → 되돌리기(U) → 재적용을 시험합니다.\n");
-        b.append("2. 병합 전에 공용 작업 스키마에서 시험하려면 이 브랜치를 받아 `db apply` (V 는 공용 작업 스키마로 갑니다).\n");
+        b.append("2. 병합 전에 공용 작업 스키마에서 시험하려면 파이프라인 → `db-me` → 이 브랜치로 실행(action=apply, V 는 공용 작업 스키마로 갑니다).\n");
         b.append("3. 병합되면 `db-deploy-dev` 가 기준 스키마와 공용 작업 스키마에 넣습니다(이미 넣은 V 는 건너뜀).\n\n");
         if (c.breaking()) {
             b.append("### 호환 안 됨 — 병합 전에\n");

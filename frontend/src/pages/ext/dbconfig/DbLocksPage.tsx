@@ -43,7 +43,7 @@ export default function DbLocksPage() {
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
           고칠 오브젝트(새로 만들 이름 포함)를 먼저 선점합니다. 다른 사람이 선점 중이면 그 사람과 브랜치가 보입니다. PR 이 병합되면 그 브랜치의 선점은 자동으로 풀립니다.
         </Typography.Paragraph>
-        <Form form={form} layout="inline" initialValues={{ schema: 'ICAM', type: 'procedure' }} onFinish={(v) => acquire.mutate(v)}>
+        <Form form={form} layout="inline" initialValues={{ type: 'procedure' }} onFinish={(v) => acquire.mutate(v)}>
           <Form.Item name="schema" rules={[{ required: true }]}><Input style={{ width: 110 }} placeholder="스키마" /></Form.Item>
           <Form.Item name="type" rules={[{ required: true }]}><Select style={{ width: 150 }} options={TYPES.map((t) => ({ value: t, label: t }))} /></Form.Item>
           <Form.Item name="name" rules={[{ required: true, message: '이름' }]}><Input style={{ width: 220 }} placeholder="오브젝트 이름(예: SR_XXX)" /></Form.Item>

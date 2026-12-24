@@ -1,0 +1,179 @@
+package com.assetcms.core.admin;
+
+import com.assetcms.common.ApiException;
+import com.assetcms.core.audit.AuditService;
+import com.assetcms.core.gitea.GiteaClient;
+import com.assetcms.core.system.SystemAdminRow;
+import com.assetcms.core.system.SystemMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * 관리 → 대상 시스템: asset-cms 가 관리할 시스템(프로젝트) 등록. 시스템 1개 = Gitea 조직 1개.
+ * 등록하면 조직(없으면)과 기본 팀 5개(developers·db-approvers·admins·dba·release)를 만들고,
+ * DB 종류를 고르면 DB 형상 확장을 켠다. 저장소·DB 접속·스키마는 다음 단계 화면에서 한다.
+ * ops/01-org-teams.sh 와 같은 팀 구성이다(둘을 고칠 때는 함께 고친다).
+ */
+@RestController
+@RequestMapping("/api/admin/systems")
+public class SystemAdminController {
+    static final Pattern ID = Pattern.compile("^[a-z][a-z0-9_-]{1,29}$");
+    static final Pattern ORG = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$");
+    static final Set<String> DB_KINDS = Set.of("tibero", "oracle", "postgresql");
+
+    /** 팀 이름 → Gitea 권한. */
+    static final Map<String, String> TEAMS = new LinkedHashMap<>();
+    static {
+        TEAMS.put("developers", "write");
+        TEAMS.put("db-approvers", "write");
+        TEAMS.put("admins", "admin");
+        TEAMS.put("dba", "write");
+        TEAMS.put("release", "write");
+    }
+    private static final Map<String, String> TEAM_DESC = Map.of(
+            "developers", "개발", "db-approvers", "DB 변경 PR 승인(2명 이상)", "admins", "보호 파일 변경 병합",
+            "dba", "db/admin·db/config·risk 변경 승인", "release", "릴리스 태그(운영 반영)");
+    private static final List<String> UNITS = List.of("repo.code", "repo.issues", "repo.pulls", "repo.releases",
+            "repo.wiki", "repo.projects", "repo.actions");
+
+    private final SystemMapper systems;
+    private final GiteaClient gitea;
+    private final AuditService audit;
+    private final AdminActor admin;
+
+    public SystemAdminController(SystemMapper systems, GiteaClient gitea, AuditService audit, AdminActor admin) {
+        this.systems = systems;
+        this.gitea = gitea;
+        this.audit = audit;
+        this.admin = admin;
+    }
+
+    public record Input(String systemId, String name, String giteaOrg, String dbKind, String templateRepo, String status) {}
+
+    public record Created(SystemAdminRow system, boolean orgCreated, List<String> teamsCreated) {}
+
+    @GetMapping
+    public List<SystemAdminRow> list() {
+        admin.require();
+        return systems.findAllForAdmin();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public Created create(@RequestBody Input in) {
+        String actor = admin.require();
+        String id = trim(in.systemId());
+        String org = trim(in.giteaOrg());
+        String name = trim(in.name());
+        if (id == null || !ID.matcher(id).matches()) throw bad("E_SYSTEM_ID", "시스템 아이디는 영문 소문자로 시작하고 소문자·숫자·_ - 2~30자입니다(예: icam).");
+        if (org == null) org = id;
+        if (!ORG.matcher(org).matches()) throw bad("E_ORG", "Gitea 조직 이름은 영문·숫자·. _ - 입니다.");
+        if (name == null || name.length() > 100) throw bad("E_NAME", "시스템 이름을 넣으세요(100자 이하).");
+        String dbKind = dbKind(in.dbKind());
+        if (systems.find(id) != null) throw new ApiException(HttpStatus.CONFLICT, "E_SYSTEM_EXISTS", "시스템 " + id + " 이(가) 이미 있습니다.");
+        if (systems.findByOrg(org) != null) throw new ApiException(HttpStatus.CONFLICT, "E_ORG_USED", "조직 " + org + " 은(는) 다른 시스템에 이미 연결돼 있습니다.");
+        String tpl = trim(in.templateRepo()) != null ? trim(in.templateRepo()) : org + "-template";
+
+        GiteaClient.Calls g = gitea.admin();
+        boolean orgCreated = false;
+        if (!g.exists("/orgs/" + org)) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("username", org);
+            body.put("full_name", name);
+            body.put("visibility", "private");
+            body.put("repo_admin_change_team_access", false);
+            g.post("/orgs", body);
+            orgCreated = true;
+        }
+        List<String> teamsCreated = ensureTeams(g, org);
+
+        systems.insert(id, name, org, actor, tpl);
+        systems.upsertDbConfig(id, dbKind, actor);
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("org", org);
+        detail.put("orgCreated", orgCreated);
+        detail.put("teamsCreated", teamsCreated);
+        detail.put("dbKind", dbKind);
+        audit.record(actor, "SYSTEM_CREATE", id, org, detail);
+        return new Created(row(id), orgCreated, teamsCreated);
+    }
+
+    @PutMapping("/{id}")
+    @Transactional
+    public SystemAdminRow update(@PathVariable String id, @RequestBody Input in) {
+        String actor = admin.require();
+        if (systems.find(id) == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_SYSTEM", "시스템이 없습니다: " + id);
+        String name = trim(in.name());
+        if (name == null || name.length() > 100) throw bad("E_NAME", "시스템 이름을 넣으세요(100자 이하).");
+        String status = in.status() == null ? "ACTIVE" : in.status();
+        if (!status.equals("ACTIVE") && !status.equals("INACTIVE")) throw bad("E_STATUS", "상태는 ACTIVE·INACTIVE 입니다.");
+        String dbKind = dbKind(in.dbKind());
+        systems.update(id, name, trim(in.templateRepo()), status);
+        systems.upsertDbConfig(id, dbKind, actor);
+        audit.record(actor, "SYSTEM_UPDATE", id, id, Map.of("status", status, "dbKind", dbKind == null ? "-" : dbKind));
+        return row(id);
+    }
+
+    /** 없는 기본 팀만 만든다(있으면 그대로). 만든 팀 이름. */
+    private List<String> ensureTeams(GiteaClient.Calls g, String org) {
+        Set<String> have = new HashSet<>();
+        for (JsonNode t : g.page("/orgs/" + org + "/teams", Map.of("limit", 50)).items()) have.add(t.path("name").asText());
+        List<String> made = new ArrayList<>();
+        for (Map.Entry<String, String> e : TEAMS.entrySet()) {
+            if (have.contains(e.getKey())) continue;
+            Map<String, Object> units = new LinkedHashMap<>();
+            for (String u : UNITS) units.put(u, e.getValue());
+            units.put("repo.ext_issues", "read");
+            units.put("repo.ext_wiki", "read");
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("name", e.getKey());
+            body.put("description", TEAM_DESC.get(e.getKey()));
+            body.put("permission", e.getValue());
+            body.put("includes_all_repositories", true);
+            body.put("can_create_org_repo", false);
+            body.put("units_map", units);
+            g.post("/orgs/" + org + "/teams", body);
+            made.add(e.getKey());
+        }
+        return made;
+    }
+
+    private SystemAdminRow row(String id) {
+        return systems.findAllForAdmin().stream().filter(r -> r.systemId().equals(id)).findFirst().orElseThrow();
+    }
+
+    /** 빈 값 = DB 형상을 쓰지 않음. */
+    static String dbKind(String v) {
+        String k = trim(v);
+        if (k == null) return null;
+        k = k.toLowerCase(java.util.Locale.ROOT);
+        if (!DB_KINDS.contains(k)) throw bad("E_DB_KIND", "DB 종류는 tibero·oracle·postgresql 중 하나입니다.");
+        return k;
+    }
+
+    private static String trim(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    private static ApiException bad(String code, String msg) {
+        return new ApiException(HttpStatus.BAD_REQUEST, code, msg);
+    }
+}

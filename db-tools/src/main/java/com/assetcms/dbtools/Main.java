@@ -46,7 +46,7 @@ public final class Main {
               snapshot-export --target DB_PROD --dir <폴더>
                       운용 DB 데이터 반출(db/config/masking.txt 가림 규칙 필수, reload-exclude.txt 제외). 구조는 옮기지 않는다.
               snapshot-import [--target DB_ADMIN] --dir <폴더>
-                      반출 파일 → 적재용(DB_SNAP_SCHEMA, 기본 ICAM_SNAP) → 기준 → 공용 동기화 → 공용 재적재.
+                      반출 파일 → 적재용(DB_SNAP_SCHEMA, 기본 <기준>_SNAP) → 기준 → 공용 동기화 → 공용 재적재.
               drift   --target DB_DEV|DB_PROD|DB_WORK [--to <커밋>] [--absorb]
                       저장소 원문 ↔ 스키마 원문(저장소 밖 변경). 기준·운영은 차이가 있으면 실패, 공용은 경고만.
                       --absorb: 다르거나 스키마에만 있는 것의 DB 원문을 파일로 쓴다(흡수 PR 용).
@@ -55,7 +55,7 @@ public final class Main {
 
             공통: --repo <폴더>(기본 .), --config <설정 파일>, --report <결과 마크다운 파일>
             설정: <접두어>_JDBC_URL·_USER·_PASSWORD·_SCHEMA_MAP(예: ICAM=ICAM_WORK), DB_DRIVER_DIR,
-                  개인 덧씌움: DB_ME_*(예: DB_ME_SCHEMA_MAP=ICAM=ICAM_DEV01) + DB_WORK_SCHEMA_MAP,
+                  개인 덧씌움: DB_ME_*(예: DB_ME_SCHEMA_MAP=ICAM=ICAM_{ID}, DB_ME_ID=push 한 사람) + DB_WORK_SCHEMA_MAP,
                   ASSET_CMS_URL·ASSET_CMS_TOKEN·ASSET_CMS_SYSTEM(선점 확인)
             """;
 

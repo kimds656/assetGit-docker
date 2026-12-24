@@ -147,6 +147,12 @@ public final class Commands {
                 if (!ok) { report.error(null, "공용 작업 스키마 적용이 실패해 개인 스키마 적용을 하지 않았습니다."); return; }
                 grantOverlays(cw, work.schemas());
             }
+            for (String mine : me.schemas().targets()) {
+                if (!Overlay.userExists(cm, mine)) {
+                    report.warn(null, "개인 스키마 " + mine + " 가 없어 코드 오브젝트는 넣지 않았습니다(표 변경은 공용에 넣음). 관리자에게 개인 스키마 요청을 부탁하세요(asset-cms 관리 → DB 환경).");
+                    return;
+                }
+            }
 
             Overlay ov = new Overlay(cm, me.schemas(), workMap);
             Applier apM = new Applier(cm, me.schemas());
@@ -837,7 +843,8 @@ public final class Commands {
     }
 
     private String defaultSchema() {
-        try { return cfg.schemaMap("DB_WORK").primarySource(); } catch (IllegalArgumentException e) { return "ICAM"; }
+        try { return cfg.schemaMap("DB_WORK").primarySource(); }
+        catch (IllegalArgumentException e) { throw new ToolException("DB_WORK_SCHEMA_MAP 이 필요합니다(예: ICAM=ICAM_WORK)."); }
     }
 
     private void checkLocks(List<Item> items, LockClient.Locks locks) {
@@ -1039,6 +1046,9 @@ public final class Commands {
             return null;
         }
         LockClient.Locks l = LockClient.fetch(url, system, token);
+        // 서버 실행기: 토큰은 서비스 계정이고 실제 작업자는 push 한 사람(DB_ME_ID)이다
+        String actor = cfg.get("DB_ME_ID");
+        if (actor != null) l = new LockClient.Locks(actor, l.byKey());
         meFromPortal = l.me();
         return l;
     }
@@ -1046,7 +1056,9 @@ public final class Commands {
     private String meFromPortal;
 
     private String whoAmI() {
-        return meFromPortal != null ? meFromPortal : git.userName();
+        if (meFromPortal != null) return meFromPortal;
+        String actor = cfg.get("DB_ME_ID");
+        return actor != null ? actor : git.userName();
     }
 
     private static String holderOf(LockClient.Locks locks, DbFile f) {

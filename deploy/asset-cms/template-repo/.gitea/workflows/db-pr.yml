@@ -17,7 +17,7 @@ on:
 
 jobs:
   verify:
-    runs-on: icam-db
+    runs-on: db-dev
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +42,7 @@ jobs:
       - name: 검증
         if: steps.changed.outputs.db == 'true'
         env:
-          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_DRIVER_DIR: /opt/jdbc
           DB_CI_JDBC_URL: ${{ secrets.DB_CI_JDBC_URL }}
           DB_CI_USER: ${{ secrets.DB_CI_USER }}
           DB_CI_PASSWORD: ${{ secrets.DB_CI_PASSWORD }}

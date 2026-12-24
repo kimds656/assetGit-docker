@@ -26,7 +26,7 @@ export default function ColumnChangeCard({ org }: { org: string }) {
     <Card size="small" title="열 추가·삭제 요청">
       {req.data ? (
         <Result status="success" title={`PR #${req.data.pullNumber} 을 만들었습니다`}
-          subTitle={<>db-pr 검증 → 승인 → 병합되면 기준 스키마와 공용 작업 스키마에 들어갑니다. 병합 전에 시험하려면 <Typography.Text code>{req.data.branch}</Typography.Text> 를 받아 <Typography.Text code>db apply</Typography.Text>.</>}
+          subTitle={<>db-pr 검증 → 승인 → 병합되면 기준 스키마와 공용 작업 스키마에 들어갑니다. 병합 전에 공용에서 시험하려면 파이프라인 → db-me → <Typography.Text code>{req.data.branch}</Typography.Text> 로 실행(action=apply).</>}
           extra={[<Link key="o" to={`/repos/${req.data.repo}/pulls/${req.data.pullNumber}`}>PR 열기</Link>, <Button key="n" onClick={() => req.reset()}>새 요청</Button>]} />
       ) : (
         <>

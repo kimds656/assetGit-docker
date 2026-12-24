@@ -44,7 +44,7 @@ export default function OrgsAdminPage() {
         ]} />
       <Modal open={open} title="새 조직" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
         <Form form={form} layout="vertical" onFinish={create.mutate}>
-          <Form.Item name="username" label="조직 아이디(주소에 쓰임)" rules={[{ required: true, pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$/ }]}><Input placeholder="icam" /></Form.Item>
+          <Form.Item name="username" label="조직 아이디(주소에 쓰임)" rules={[{ required: true, pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$/ }]}><Input placeholder="예: icam" /></Form.Item>
           <Form.Item name="full_name" label="표시 이름"><Input /></Form.Item>
           <Form.Item name="email" label="대표 이메일"><Input type="email" /></Form.Item>
           <Form.Item name="description" label="설명"><Input /></Form.Item>

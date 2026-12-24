@@ -49,7 +49,7 @@ public final class Overlay {
             String mine = me.target(src);
             String common = shared.target(src);
             if (common == null) throw new ToolException("공용(DB_WORK) 스키마 대응에 " + src + " 가 없습니다.");
-            if (mine.equals(common)) throw new ToolException("개인 스키마가 공용 스키마와 같습니다(" + mine + "). DB_ME_SCHEMA_MAP 을 ICAM=ICAM_<아이디> 로 두세요.");
+            if (mine.equals(common)) throw new ToolException("개인 스키마가 공용 스키마와 같습니다(" + mine + "). DB_ME_SCHEMA_MAP 을 <기준>=<기준>_{ID} 로 두세요(예: ICAM=ICAM_{ID}).");
             m.put(mine, common);
         }
         return m;
@@ -61,6 +61,14 @@ public final class Overlay {
      * 공용 스키마의 이름마다 개인 동의어를 만든다(개인 스키마에 실제 오브젝트가 있는 이름은 건너뜀).
      * 공용에서 사라진 이름을 가리키던 동의어는 지운다.
      */
+    /** 계정(=스키마)이 있는지. [확인 필요: Tibero ALL_USERS] */
+    static boolean userExists(Connection c, String user) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM ALL_USERS WHERE USERNAME = ?")) {
+            ps.setString(1, user);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() && rs.getInt(1) > 0; }
+        }
+    }
+
     public Sync sync() throws SQLException {
         int created = 0, dropped = 0;
         for (Map.Entry<String, String> p : pairs.entrySet()) {

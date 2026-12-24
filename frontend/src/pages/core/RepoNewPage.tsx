@@ -43,7 +43,7 @@ export default function RepoNewPage() {
           <div style={{ paddingTop: 34, fontSize: 18, color: gh.muted }}>/</div>
           <Form.Item name="name" label="저장소 이름"
             rules={[{ required: true, message: '이름을 넣으세요' }, { pattern: /^[a-z0-9][a-z0-9._-]{0,99}$/, message: '영문 소문자·숫자·. _ - 만 씁니다' }]}>
-            <Input style={{ width: 300 }} placeholder="icam-batch" />
+            <Input style={{ width: 300 }} placeholder="예: my-app" />
           </Form.Item>
         </Space>
         {sel && name && <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>만들 저장소: <b>{sel.giteaOrg}/{name}</b></Typography.Paragraph>}

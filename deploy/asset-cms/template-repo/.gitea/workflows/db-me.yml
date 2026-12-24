@@ -1,0 +1,81 @@
+# db-me — 작업 브랜치 push → push 한 사람의 개인 스키마에 반영(사용자 PC 에는 git 만 있으면 된다).
+#  누구 것인가: push 한 사람의 Gitea 아이디(gitea.actor) → 스키마 대응의 {ID} 자리(예: ICAM=ICAM_{ID}, dev01 → ICAM_DEV01).
+#              개인 스키마가 아직 없으면 경고만 하고 끝난다(관리자에게 "개인 스키마 요청").
+#  하는 일(db apply): 파일 규칙·위험 구문 검사 → 표 변경(V)·트리거·동의어·기준 데이터는 공용 작업 스키마(선점 필수)
+#                    → 개인 스키마 동의어 맞춤·공용과 같아진 덧씌움 정리 → 코드 오브젝트는 개인 스키마 → INVALID 확인
+#                    → 스모크 시험(db/tests, 개인 스키마에서 실행 후 되돌림).
+#  기준 브랜치: hotfix/… 는 main, 나머지는 dev.
+#  수동 실행(파이프라인 화면 → db-me → 브랜치 고르고 실행): action=apply(그 브랜치를 내 개인 스키마에 다시 반영)
+#           | sync(동의어만 맞춤) | status(현황) | clean(내 덧씌움 모두 풀기). 실행한 사람의 개인 스키마가 대상이다.
+#  개인 스키마에 넣는 계정은 관리 계정(DB_ADMIN)이다. 개인 스키마 비밀번호는 여기에 쓰지 않는다(SQL 도구·로컬 웹용).
+# 필요한 값(asset-cms 관리 → DB 접속 정보 → "Actions 비밀값 반영")
+#   비밀값: DB_ADMIN_JDBC_URL·DB_ADMIN_USER·DB_ADMIN_PASSWORD, DB_WORK_JDBC_URL·DB_WORK_USER·DB_WORK_PASSWORD, (선택) ASSET_CMS_TOKEN
+#   변수:   DB_ME_SCHEMA_MAP(예: ICAM=ICAM_{ID}), DB_WORK_SCHEMA_MAP(예: ICAM=ICAM_WORK), DB_TOOLS_VERSION,
+#           (선택) ASSET_CMS_URL·ASSET_CMS_SYSTEM — 선점 확인
+name: db-me
+on:
+  push:
+    branches-ignore: [dev, main]
+    paths: ['db/**']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'apply | sync | status | clean'
+        required: true
+        default: 'status'
+
+concurrency:
+  group: db-me-${{ gitea.actor }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: db-dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: db 도구 받기
+        run: |
+          curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
+            "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
+      - name: 개인 스키마 반영
+        env:
+          DB_DRIVER_DIR: /opt/jdbc
+          DB_ME_ID: ${{ gitea.actor }}
+          DB_BRANCH: ${{ gitea.ref_name }}
+          DB_ME_JDBC_URL: ${{ secrets.DB_ADMIN_JDBC_URL }}
+          DB_ME_USER: ${{ secrets.DB_ADMIN_USER }}
+          DB_ME_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
+          DB_ME_SCHEMA_MAP: ${{ vars.DB_ME_SCHEMA_MAP }}
+          DB_WORK_JDBC_URL: ${{ secrets.DB_WORK_JDBC_URL }}
+          DB_WORK_USER: ${{ secrets.DB_WORK_USER }}
+          DB_WORK_PASSWORD: ${{ secrets.DB_WORK_PASSWORD }}
+          DB_WORK_SCHEMA_MAP: ${{ vars.DB_WORK_SCHEMA_MAP }}
+          ASSET_CMS_URL: ${{ vars.ASSET_CMS_URL }}
+          ASSET_CMS_SYSTEM: ${{ vars.ASSET_CMS_SYSTEM }}
+          ASSET_CMS_TOKEN: ${{ secrets.ASSET_CMS_TOKEN }}
+          ACTION: ${{ gitea.event.inputs.action }}
+        run: |
+          set +e
+          case "$DB_BRANCH" in hotfix/*) BASE=main ;; *) BASE=dev ;; esac
+          git fetch -q origin "$BASE"
+          JAR="java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar"
+          if [ -n "$ACTION" ] && [ "$ACTION" != apply ]; then
+            case "$ACTION" in
+              sync|status) $JAR overlay "$ACTION" --report /tmp/db-me.md ;;
+              clean)       $JAR overlay clean --all --report /tmp/db-me.md ;;
+              *) echo "action 은 sync | status | clean 입니다: $ACTION"; exit 2 ;;
+            esac
+            rc=$?
+          else
+            $JAR apply --base "origin/$BASE" --target DB_ME --report /tmp/db-me.md
+            rc=$?
+            if [ "$rc" = 0 ]; then
+              $JAR test --base "origin/$BASE" --target DB_ME --report /tmp/db-me-test.md
+              rc=$?
+              cat /tmp/db-me-test.md 2>/dev/null >> /tmp/db-me.md
+            fi
+          fi
+          cat /tmp/db-me.md 2>/dev/null
+          exit $rc

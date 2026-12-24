@@ -8,7 +8,7 @@
 | `.env.example` | 이미지 태그, Gitea 주소, AD 값 (비밀값 없음) |
 | `nginx/proxy.conf` | asset-cms 화면 HTTPS |
 | `ops/` | Gitea API 스크립트: 관리자 토큰, 조직·팀, 사용자, 저장소, 브랜치 보호, Sudo 시험(T1~T4), 토큰 폐기 |
-| `runner/config.yaml` | DB 워크플로 실행기 설정(라벨 `icam-db`, Tibero JDBC 읽기 전용, 동시 1건) |
+| `runner/config.yaml` | DB 워크플로 실행기 설정(라벨 `db-dev`, JDBC 드라이버 `/opt/jdbc` 읽기 전용, 동시 1건) |
 | `template-repo/` | 템플릿 저장소에 올릴 파일: `CODEOWNERS`, 시험 워크플로 `hello.yml`, `db/` |
 
 서버 주소·토큰·비밀번호는 이 자료에 없습니다. 모두 서버의 `secrets/` 파일에만 둡니다.
@@ -54,14 +54,16 @@ chmod 600 secrets/gitea_service_token
 ```bash
 chmod +x ops/*.sh
 ops/00-admin-token.sh asset-cms               # 작업용 토큰 → secrets/admin_token
-ops/01-org-teams.sh                           # 조직 icam, 팀 developers·db-approvers·admins
+# 대상 시스템(조직)마다 ORG 를 준다. 아래는 예: 대상 시스템 ICAM, 저장소 icam-web
+export ORG=icam ORG_NAME="ICAM"
+ops/01-org-teams.sh                           # 조직 $ORG, 팀 developers·db-approvers·admins·dba·release
 cp ops/users.txt.example ops/users.txt && vi ops/users.txt
 ops/02-users.sh                               # 임시 비밀번호는 한 번만 표시 → 본인에게 직접 전달
-ops/03-repos.sh create                        # icam-docker(빈 저장소), icam-template
-# 개발 PC에서 이력 push: git remote add gitea http://<gitea-host>:3000/icam/icam-docker.git
-#                        git push gitea <통합 브랜치>:dev && git push gitea --all && git push gitea --tags
-ops/03-repos.sh after-push                    # 기본 브랜치 = dev
-ops/04-branch-protection.sh                   # dev·main 보호
+ops/03-repos.sh create icam-web "ICAM 웹"      # 대상 저장소(빈 저장소) + 견본 저장소 $ORG-template
+# 기존 이력 push: git remote add gitea http://<gitea-host>:3000/$ORG/icam-web.git
+#                 git push gitea <통합 브랜치>:dev && git push gitea --all && git push gitea --tags
+ops/03-repos.sh after-push icam-web           # 기본 브랜치 = dev
+ops/04-branch-protection.sh icam-web "$ORG-template"   # dev·main 보호
 ops/90-portal-api-test.sh <시험 사용자>        # Sudo 시험 T1~T4
 ops/99-revoke-admin-token.sh asset-cms        # 작업용 토큰 폐기
 ```
@@ -86,9 +88,9 @@ docker compose logs -f backend                # "Started AssetCmsApplication" �
 ## 5. 실행기 (선택, profile `runner`)
 
 ```bash
-# 등록 토큰: Gitea 조직 icam → 설정 → Actions → Runners → 새 실행기
+# 등록 토큰: Gitea 사이트 관리 → Actions → Runners → 새 실행기 (전역: 모든 대상 시스템이 함께 씀)
 vi secrets/runner_token        # 빌드용
-vi secrets/runner_db_token     # DB 워크플로용 (Tibero JDBC jar 는 /opt/tibero-jdbc)
+vi secrets/runner_db_token     # DB 워크플로용(라벨 db-dev). 대상 DB 종류별 JDBC jar 는 서버의 /opt/jdbc 에
 docker compose --profile runner up -d runner-build runner-db
 ```
 
@@ -109,10 +111,10 @@ docker compose --profile runner up -d runner-build runner-db
 | # | 항목 | 확인 방법 |
 |---|---|---|
 | T1~T4 | Sudo 행세, Sudo 토큰 발급, Sudo 커밋 작성자, 로그인 금지 사용자 Sudo | `ops/90-portal-api-test.sh` |
-| T5 | `db/`를 바꾼 PR이 `db-approvers` 승인 없이 막히는지 | `icam-template`에서 시험 PR |
+| T5 | `db/`를 바꾼 PR이 `db-approvers` 승인 없이 막히는지 | `<조직>-template`에서 시험 PR |
 | T6 | 보호 파일(`.gitea/workflows/**` 등) 변경 PR 병합 권한 | 시험 PR |
 | T7 | `dev` 직접 push 거부 | 시험 사용자로 push |
-| T8 | 템플릿으로 만든 저장소에 브랜치 보호가 복사되는지 | `POST /repos/icam/icam-template/generate` |
+| T8 | 견본으로 만든 저장소에 브랜치 보호가 복사되고 CODEOWNERS 의 `$REPO_OWNER` 가 조직 이름으로 바뀌는지 | `POST /repos/<조직>/<조직>-template/generate` |
 | — | `ACT_RUNNER_TAG`가 Gitea 28.x와 맞는지 | 실행기 등록 로그 |
 
 ## 8. 기존 Gitea 서버(`/data/gitea-docker`)가 있을 때

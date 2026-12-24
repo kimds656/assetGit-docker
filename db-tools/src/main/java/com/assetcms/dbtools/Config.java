@@ -45,15 +45,31 @@ public final class Config {
     public Target target(String prefix) {
         String url = require(prefix + "_JDBC_URL");
         if (!url.startsWith("jdbc:")) throw new ToolException(prefix + "_JDBC_URL 은 jdbc: 로 시작해야 합니다.");
-        String map = get(prefix + "_SCHEMA_MAP");
-        if (map == null) map = get("DB_SCHEMA_MAP");
-        return new Target(prefix, url, require(prefix + "_USER"), require(prefix + "_PASSWORD"), SchemaMap.parse(map));
+        return new Target(prefix, url, require(prefix + "_USER"), require(prefix + "_PASSWORD"), schemaMap(prefix));
+    }
+
+    private static final java.util.regex.Pattern ID = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,24}");
+
+    /**
+     * 개인 스키마 아이디(DB_ME_ID). 서버 실행기에서는 push 한 사람의 Gitea 아이디가 들어온다.
+     * 스키마 대응의 {ID} 자리에 대문자로 들어간다(예: DB_ME_SCHEMA_MAP=ICAM=ICAM_{ID}, DB_ME_ID=dev01 → ICAM_DEV01).
+     */
+    public String meId() {
+        String id = get("DB_ME_ID");
+        if (id == null) return null;
+        if (!ID.matcher(id).matches()) throw new ToolException("DB_ME_ID 는 영문·숫자·_ 24자 이하입니다: " + id);
+        return id.toUpperCase(java.util.Locale.ROOT);
     }
 
     /** 접속 없이 스키마 대응만(개인 덧씌움에서 공용 스키마 이름을 알 때). */
     public SchemaMap schemaMap(String prefix) {
         String map = get(prefix + "_SCHEMA_MAP");
         if (map == null) map = get("DB_SCHEMA_MAP");
+        if (map != null && map.contains("{ID}")) {
+            String id = meId();
+            if (id == null) throw new ToolException(prefix + "_SCHEMA_MAP 에 {ID} 가 있는데 DB_ME_ID 가 없습니다.");
+            map = map.replace("{ID}", id);
+        }
         return SchemaMap.parse(map);
     }
 

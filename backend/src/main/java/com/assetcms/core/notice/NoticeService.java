@@ -75,7 +75,7 @@ public class NoticeService {
                 return;
             }
             publish(systemId, "DB_WORK", ok ? "OK" : "ERROR", name + (ok ? " 실행 끝" : " 실행 실패(" + conclusion + ")") + " — " + repo,
-                    ok ? "공용 작업 스키마를 다시 써도 됩니다. 개인 스키마는 다음 db apply(또는 db overlay sync) 때 맞춰집니다."
+                    ok ? "공용 작업 스키마를 다시 써도 됩니다. 개인 스키마는 다음 push(db-me) 때 맞춰집니다."
                             : "실행 기록을 확인하세요. 실패한 표는 그대로 두었습니다.",
                     "/repos/" + repo + "?tab=runs", "gitea");
         }

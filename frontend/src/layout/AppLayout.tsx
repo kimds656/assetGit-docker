@@ -43,6 +43,7 @@ export default function AppLayout() {
       key: 'admin',
       label: '관리',
       children: [
+        { key: '/admin/systems', label: '대상 시스템' },
         { key: '/admin/users', label: '사용자' },
         { key: '/admin/orgs', label: '조직' },
         { key: '/admin/site', label: 'Gitea 사이트 관리' },

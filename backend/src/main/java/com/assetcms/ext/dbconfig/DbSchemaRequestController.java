@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 
 /**
  * 공용 작업 스키마·CI 스키마·개인 덧씌움 스키마 만들기 요청(SCM-500 의 asset-cms 판, DB 3단계 4A, 연계 문서 2.5).
- * 개인 덧씌움(ME): ICAM_&lt;아이디&gt;. 공용 작업 스키마 오브젝트 권한을 역할이 아니라 계정에 직접 준다(PL/SQL 컴파일에 필요).
+ * 개인 덧씌움(ME): &lt;기준&gt;_&lt;아이디&gt;(예: ICAM_DEV01). 공용 작업 스키마 오브젝트 권한을 역할이 아니라 계정에 직접 준다(PL/SQL 컴파일에 필요).
  * DB 에 바로 만들지 않는다. "모든 작업은 PR → 승인 → 파이프라인" 규칙대로:
  * <ol>
  *   <li>스키마 비밀번호를 저장소 Actions 비밀값(&lt;용도&gt;_SCHEMA_PW)으로 넣는다. 파일·PR 에는 자리표시자만.</li>
@@ -210,7 +210,7 @@ public class DbSchemaRequestController {
 
     /**
      * 개인 덧씌움 스키마: 코드 오브젝트를 만들 권한 + 공용 작업 스키마 오브젝트 권한(계정에 직접).
-     * 동의어는 개발자가 db overlay sync 로 만든다(공용에 새 오브젝트가 생길 때마다 db apply 가 맞춘다).
+     * 동의어는 개발자의 첫 push 때 db-me 워크플로가 만든다(공용에 새 오브젝트가 생길 때마다 db apply 가 맞춘다).
      * 공용에 나중에 생기는 표 권한은 db 도구가 DB_WORK 계정으로 준다(Overlay.grantMissing).
      */
     static String personalScript(String schema, String shared, String tablespace, String placeholder, String actor) {
@@ -265,7 +265,7 @@ public class DbSchemaRequestController {
                 + "| 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n\n"
                 + "### 쓰는 곳\n"
                 + "개발자가 SQL 도구에서 데이터·실행계획을 볼 때. 기준·공용 스키마를 바꿀 수 없으므로 직접 수정 사고를 막습니다. "
-                + "코드 수정은 지금처럼 개인 스키마(`db apply`)로 합니다.\n\n"
+                + "코드 수정은 지금처럼 브랜치 push(개인 스키마, `db-me`)로 합니다.\n\n"
                 + "### 병합\n"
                 + "`db/admin/**` 은 보호 파일이라 `dba` 승인 뒤 `admins` 만 병합할 수 있습니다.\n\n"
                 + "### 검토할 것 (DBA)\n"
@@ -284,9 +284,10 @@ public class DbSchemaRequestController {
                 + "### 병합\n"
                 + "`db/admin/**` 은 보호 파일이라 `dba` 승인(코드 소유자) 뒤 `admins`(저장소 관리자)만 병합할 수 있습니다.\n\n"
                 + "### 병합 뒤 (개발자)\n"
-                + "1. 첫 비밀번호를 받아 접속한 뒤 바로 바꿉니다: `ALTER USER " + schema + " IDENTIFIED BY <새 비밀번호>`\n"
-                + "2. `~/.asset-cms/db.properties` 에 `DB_ME_JDBC_URL`·`DB_ME_USER=" + schema + "`·`DB_ME_PASSWORD`·`DB_ME_SCHEMA_MAP=ICAM=" + schema + "` 를 넣습니다.\n"
-                + "3. `db overlay sync` → 공용 이름마다 개인 동의어가 생깁니다. 로컬 웹은 `CURRENT_SCHEMA=" + schema + "` 로 붙습니다.\n\n"
+                + "1. 첫 비밀번호(SQL 도구·로컬 웹 접속용)를 받아 접속한 뒤 바로 바꿉니다: `ALTER USER " + schema + " IDENTIFIED BY <새 비밀번호>`\n"
+                + "2. 작업 브랜치를 push 하면 `db-me` 가 개인 동의어를 만들고 고친 코드를 넣습니다(사용자 PC 에 db 도구·접속 파일 없음). "
+                + "처음 한 번 맞추려면 파이프라인 → `db-me` → 실행(action=sync).\n"
+                + "3. 로컬 웹은 `CURRENT_SCHEMA=" + schema + "` 로 붙습니다.\n\n"
                 + "### 검토할 것 (DBA)\n"
                 + "- [ ] 관리 계정에 다른 스키마 오브젝트 권한을 줄 권한(GRANT ANY OBJECT PRIVILEGE 또는 DBA)이 있는지\n"
                 + "- [ ] 공용 표 DML 권한(SELECT·INSERT·UPDATE·DELETE)이 개발 서버에서 허용되는 범위인지\n"

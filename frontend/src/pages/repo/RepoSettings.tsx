@@ -338,7 +338,7 @@ export function NotifySettings({ owner, repo }: { owner: string; repo: string })
         이 프로젝트의 대표 메일(팀 그룹 메일 등)로 보냅니다. 사람마다 받는 Gitea 알림(리뷰 요청·멘션)은 각자의 계정 이메일로 갑니다(관리 → 사용자).
       </Typography.Paragraph>
       <Form form={form} layout="vertical" initialValues={{ emails: n.data.emails.split(',').filter(Boolean).join('\n'), events: n.data.events, enabled: n.data.enabled }} key={n.dataUpdatedAt} onFinish={(v) => save.mutate({ ...v, emails: v.emails })}>
-        <Form.Item name="emails" label="받는 주소(한 줄에 하나, 최대 30개)"><Input.TextArea rows={4} placeholder={'icam-dev@company.co.kr\nlead@company.co.kr'} /></Form.Item>
+        <Form.Item name="emails" label="받는 주소(한 줄에 하나, 최대 30개)"><Input.TextArea rows={4} placeholder={'dev-team@company.co.kr\nlead@company.co.kr'} /></Form.Item>
         <Form.Item name="events" label="보낼 일"><Checkbox.Group options={n.data.allEvents.map((e) => ({ value: e, label: EVENT_LABEL[e] ?? e }))} style={{ display: 'grid', gap: 6 }} /></Form.Item>
         <Form.Item name="enabled" valuePropName="checked"><Checkbox>알림 켜기</Checkbox></Form.Item>
         <Space>

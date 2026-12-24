@@ -19,7 +19,7 @@ interface RequestResult { repo: string; pullNumber: number; branch: string; file
 
 /** 용도별 설명. DB_형상관리방안_3단계.md 4A.4 계정 분리와 같다. */
 const ENVS: { code: string; title: string; who: string; creatable?: boolean }[] = [
-  { code: 'WORK', title: '공용 작업 스키마', who: '개발자 db apply · db diff', creatable: true },
+  { code: 'WORK', title: '공용 작업 스키마', who: '브랜치 push 때 db-me(표 변경·트리거)', creatable: true },
   { code: 'CI', title: 'CI 스키마', who: 'db-pr 워크플로(db verify)', creatable: true },
   { code: 'DEV', title: '기준 스키마 (개발 배포)', who: 'db-deploy-dev 워크플로' },
   { code: 'PROD', title: '운영 배포', who: 'deploy-prod 워크플로(전용 저장소 비밀값만)' },
@@ -71,14 +71,15 @@ export default function DbEnvironmentsPage() {
 
       <Box title="작업 스키마 운영: ③ 공용 + 개인 덧씌움">
         <Typography.Paragraph style={{ margin: 0 }}>
-          표·데이터·안정된 코드는 공용 작업 스키마(<Typography.Text code>{byEnv('WORK')?.username ?? 'ICAM_WORK'}</Typography.Text>) 한 벌,
-          개발자마다 개인 스키마(<Typography.Text code>ICAM_아이디</Typography.Text>)에는 <b>고친 코드 오브젝트만</b> 둡니다.
-          나머지 이름은 공용을 가리키는 개인 동의어입니다. 로컬 웹은 <Typography.Text code>CURRENT_SCHEMA=ICAM_아이디</Typography.Text> 로 붙어
+          표·데이터·안정된 코드는 공용 작업 스키마(<Typography.Text code>{byEnv('WORK')?.username ?? '<기준>_WORK'}</Typography.Text>) 한 벌,
+          개발자마다 개인 스키마(<Typography.Text code>{'<기준>_아이디'}</Typography.Text>)에는 <b>고친 코드 오브젝트만</b> 둡니다.
+          나머지 이름은 공용을 가리키는 개인 동의어입니다. 로컬 웹은 <Typography.Text code>{'CURRENT_SCHEMA=<기준>_아이디'}</Typography.Text> 로 붙어
           내가 고친 프로시저를 시험하고, 다른 사람은 공용(기존) 것을 그대로 씁니다.
         </Typography.Paragraph>
         <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-          개발자 PC: <Typography.Text code>db apply</Typography.Text> 가 코드는 개인 스키마(DB_ME)로, 표 변경(V)·트리거는 공용(DB_WORK)으로 나눠 넣습니다.
-          dev 병합 뒤 db-deploy-dev 가 공용에도 반영하면, 같아진 개인 덧씌움은 다음 <Typography.Text code>db apply</Typography.Text>·<Typography.Text code>db overlay clean</Typography.Text> 때 풀립니다.
+          사용자 PC 에는 git 만 있습니다. 작업 브랜치를 push 하면 asset-cms 서버의 <Typography.Text code>db-me</Typography.Text> 가 코드는 push 한 사람의 개인 스키마로,
+          표 변경(V)·트리거는 공용으로 나눠 넣습니다(저장소 변수 <Typography.Text code>{'DB_ME_SCHEMA_MAP=<기준>=<기준>_{ID}'}</Typography.Text>).
+          dev 병합 뒤 db-deploy-dev 가 공용에도 반영하면, 같아진 개인 덧씌움은 다음 push 때 풀립니다(모두 풀기: db-me 실행 action=clean).
         </Typography.Paragraph>
       </Box>
 

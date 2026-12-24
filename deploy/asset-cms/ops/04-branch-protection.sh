@@ -1,6 +1,6 @@
 #!/bin/sh
 # A5. 브랜치 보호 (dev, main) — 있으면 고치고, 없으면 만든다
-#   사용: ops/04-branch-protection.sh [저장소 ...]     (기본: icam-web icam-template)
+#   사용: ORG=<조직> ops/04-branch-protection.sh [저장소 ...]     (기본: 견본 저장소 <조직>-template)
 #
 #   규칙 내용은 ops/payloads/protect-dev.json, protect-main.json
 #   - 직접 push 금지(PR 로만), 강제 push 금지
@@ -12,13 +12,13 @@
 #   - dev 는 필수 검사 "db-pr / verify (pull_request)" 통과해야 병합(db-pr 은 모든 PR 에서 돌고, DB 변경이 없으면 바로 통과)
 #     build.yml 이 생기면 status_check_contexts 에 그 검사 이름을 더한다
 #   - main 은 필수 검사를 걸지 않는다: release/·hotfix/ PR 의 DB 변경은 dev 에서 이미 검증됐고,
-#     작업 스키마(ICAM_WORK)가 앞서 있어 main 기준 대조는 틀리게 실패할 수 있다
+#     공용 작업 스키마(<기준>_WORK)가 앞서 있어 main 기준 대조는 틀리게 실패할 수 있다
 #   - main 의 승인 허용 팀(release, dba)은 ops/01-org-teams.sh 로 먼저 만들어 둔다
 #   - 태그 보호 v*: release 팀만 릴리스 태그를 만들 수 있다. 태그가 운영 DB 반영(db-deploy-prod)을 시작하므로
 #     태그를 밀 수 있는 사람 = 운영 반영 승인자다 (Gitea 1.21 이상)
 . "$(dirname "$0")/lib.sh"
 need_token
-[ $# -gt 0 ] || set -- icam-web icam-template
+[ $# -gt 0 ] || set -- "$TEMPLATE"
 
 for R in "$@"; do
   for B in dev main; do

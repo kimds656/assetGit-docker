@@ -1,7 +1,0 @@
-# CLAUDE.local.md — 나만 쓰는 AI 작업 메모 (저장소 루트에 복사, .gitignore 로 올라가지 않음)
-# 비밀번호·토큰·DB 주소는 적지 않는다. 그런 값은 %USERPROFILE%\.asset-cms\db.properties 에만.
-
-- 내 개인 스키마: ICAM_<아이디> (코드 오브젝트는 여기서 시험, `tools\db.cmd apply`)
-- 내 브랜치 이름 규칙: feature/<이슈번호>-<짧은 설명>
-- 지금 맡은 일: <이슈 번호와 한 줄 설명>
-- DB 명령은 `tools\db.cmd` 로 실행한다(apply·test·diff·overlay status).

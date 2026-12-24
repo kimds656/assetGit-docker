@@ -1,6 +1,6 @@
 #!/bin/sh
-# A3-1. 조직 icam 과 팀 5개 만들기 (이미 있으면 건너뜀)
-#   사용: ops/01-org-teams.sh
+# A3-1. 대상 시스템 조직과 팀 5개 만들기 (이미 있으면 건너뜀)
+#   사용: ORG=<조직> ORG_NAME="<표시 이름>" ops/01-org-teams.sh     (예: ORG=icam ORG_NAME="ICAM")
 #
 #   팀            권한     모든 저장소   용도
 #   developers    write    예            개발
@@ -16,7 +16,7 @@ api GET "/orgs/$ORG"
 if [ "$CODE" = 200 ]; then
   skip "이미 있음"
 else
-  api POST "/orgs" "{\"username\":\"$ORG\",\"full_name\":\"ICAM\",\"visibility\":\"private\",\"repo_admin_change_team_access\":false}"
+  api POST "/orgs" "{\"username\":\"$ORG\",\"full_name\":\"$ORG_NAME\",\"visibility\":\"private\",\"repo_admin_change_team_access\":false}"
   [ "$CODE" = 201 ] || fail "조직 생성 ($CODE)"
   ok "생성"
 fi

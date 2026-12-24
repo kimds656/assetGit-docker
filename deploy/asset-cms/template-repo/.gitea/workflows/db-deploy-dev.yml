@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: icam-db
+    runs-on: db-dev
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +29,7 @@ jobs:
             "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
       - name: 개발 DB 적용
         env:
-          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_DRIVER_DIR: /opt/jdbc
           DB_DEV_JDBC_URL: ${{ secrets.DB_DEV_JDBC_URL }}
           DB_DEV_USER: ${{ secrets.DB_DEV_USER }}
           DB_DEV_PASSWORD: ${{ secrets.DB_DEV_PASSWORD }}
@@ -42,7 +42,7 @@ jobs:
           java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar deploy --from "$FROM" --to "${{ gitea.sha }}" --target DB_DEV --report /tmp/db-deploy.md
       - name: 공용 작업 스키마 반영
         env:
-          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_DRIVER_DIR: /opt/jdbc
           DB_WORK_JDBC_URL: ${{ secrets.DB_WORK_JDBC_URL }}
           DB_WORK_USER: ${{ secrets.DB_WORK_USER }}
           DB_WORK_PASSWORD: ${{ secrets.DB_WORK_PASSWORD }}

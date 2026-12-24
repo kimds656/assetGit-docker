@@ -2,7 +2,7 @@
 #  누가 승인하나: 태그를 밀 수 있는 것은 release 팀뿐이다(ops/04-branch-protection.sh 의 태그 보호 v*).
 #  main 병합 PR 에서 DB 변경은 코드 소유자(db-approvers·dba) 승인을 이미 받았다.
 #  배포 전 대조: 운영 원문이 직전 릴리스 태그 원문과 다르면(저장소 밖 변경) 멈춘다(db deploy 가 한다).
-#  운영 비밀값(DB_PROD_*)은 운영 전용 실행기(icam-prod)에서만 쓴다.
+#  운영 비밀값(DB_PROD_*)은 운영 전용 실행기(db-prod)에서만 쓴다.
 #  결과는 asset-cms 형상관리 공지·assetTalk 로 알린다(성공·실패 모두).
 # 필요한 값: 비밀값 DB_PROD_JDBC_URL·DB_PROD_USER·DB_PROD_PASSWORD, 변수 DB_PROD_SCHEMA_MAP(예: ICAM=ICAM), DB_TOOLS_VERSION
 name: db-deploy-prod
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: icam-prod
+    runs-on: db-prod
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +42,7 @@ jobs:
       - name: 운영 DB 반영
         if: steps.prev.outputs.skip != 'true'
         env:
-          DB_DRIVER_DIR: /opt/tibero-jdbc
+          DB_DRIVER_DIR: /opt/jdbc
           DB_PROD_JDBC_URL: ${{ secrets.DB_PROD_JDBC_URL }}
           DB_PROD_USER: ${{ secrets.DB_PROD_USER }}
           DB_PROD_PASSWORD: ${{ secrets.DB_PROD_PASSWORD }}

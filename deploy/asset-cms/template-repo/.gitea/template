@@ -1,0 +1,2 @@
+# Gitea 견본 저장소: 새 저장소를 만들 때 아래 파일 안의 $REPO_OWNER·$REPO_NAME 등을 그 저장소 값으로 바꾼다.
+.gitea/CODEOWNERS

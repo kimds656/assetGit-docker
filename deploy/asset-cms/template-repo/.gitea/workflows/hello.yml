@@ -4,9 +4,9 @@ name: hello
 on: workflow_dispatch
 jobs:
   hello:
-    runs-on: icam-db
+    runs-on: db-dev
     steps:
       - run: |
           java -version
           echo "actor=${{ gitea.actor }}"
-          ls -l /opt/tibero-jdbc/
+          ls -l /opt/jdbc/

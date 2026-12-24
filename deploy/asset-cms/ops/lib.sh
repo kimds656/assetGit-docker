@@ -1,5 +1,6 @@
 #!/bin/sh
-# ICAM Gitea 운영 스크립트 공통 함수
+# asset-cms Gitea 운영 스크립트 공통 함수 — 대상 시스템(조직)마다 ORG 를 주고 실행한다
+#   예: ORG=icam ORG_NAME="ICAM" ops/01-org-teams.sh
 # - 서버(/data/asset-cms)에서 root 로 실행한다고 가정
 # - 필요 도구: sh, curl, sed, grep, base64 (jq 불필요)
 # - 관리자 토큰은 secrets/admin_token 파일에서만 읽는다. 화면·명령행에 남기지 않는다.
@@ -11,7 +12,9 @@ BASE_DIR=$(cd "$OPS_DIR/.." && pwd)
 
 GITEA_URL=${GITEA_URL:-http://localhost:3000}
 API="$GITEA_URL/api/v1"
-ORG=${ORG:-icam}
+ORG=${ORG:?대상 시스템의 Gitea 조직 이름을 ORG 로 주세요(예: ORG=icam)}
+ORG_NAME=${ORG_NAME:-$ORG}                 # 조직 표시 이름
+TEMPLATE=${TEMPLATE_REPO:-$ORG-template}   # 새 저장소용 견본 저장소(asset-cms 시스템 설정의 template_repo 와 같게)
 TOKEN_FILE=${TOKEN_FILE:-$BASE_DIR/secrets/admin_token}
 
 _TMP=$(mktemp -d)
