@@ -162,7 +162,7 @@ public final class Overlay {
      * 공용 스키마 계정(DB_WORK) 연결로: 공용 오브젝트 중 개인 스키마 계정에 아직 안 준 권한을 준다.
      * 개인 스키마 계정은 공용을 가리키는 동의어를 가진 계정으로 찾는다(처음 만들 때 권한은 스키마 만들기 요청 스크립트가 준다).
      * 표를 새로 만든 V 스크립트 뒤에 부른다. 준 권한 수.
-     * [확인 필요: Tibero 의 USER_TAB_PRIVS_MADE·ALL_SYNONYMS 가 Oracle 과 같은지]
+     * [확인 필요: Tibero 의 USER_TAB_PRIVS_MADE. ALL_SYNONYMS 의 대상 스키마 열은 Dict 가 고른다]
      */
     static int grantMissing(Connection c, String common, java.util.function.Consumer<String> warn) throws SQLException {
         Set<String> grantees = personalSchemas(c, common);
@@ -217,7 +217,8 @@ public final class Overlay {
     /** 개인 스키마의 동의어: 이름 → 가리키는 스키마. */
     private Map<String, String> synonyms(String owner) throws SQLException {
         Map<String, String> out = new TreeMap<>();
-        try (PreparedStatement ps = c.prepareStatement("SELECT SYNONYM_NAME, TABLE_OWNER FROM ALL_SYNONYMS WHERE OWNER = ?")) {
+        String to = Dict.column(c, "ALL_SYNONYMS", Dict.SYNONYM_TARGET_OWNER);
+        try (PreparedStatement ps = c.prepareStatement("SELECT SYNONYM_NAME, " + to + " FROM ALL_SYNONYMS WHERE OWNER = ?")) {
             ps.setString(1, owner);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) out.put(rs.getString(1), rs.getString(2));
@@ -229,7 +230,8 @@ public final class Overlay {
     /** 개인 스키마들: 공용 스키마를 가리키는 개인 동의어를 가진 스키마(PUBLIC·공용 자신 제외). */
     static Set<String> personalSchemas(Connection c, String common) throws SQLException {
         Set<String> out = new TreeSet<>();
-        try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT OWNER FROM ALL_SYNONYMS WHERE TABLE_OWNER = ? AND OWNER <> 'PUBLIC' AND OWNER <> ?")) {
+        String to = Dict.column(c, "ALL_SYNONYMS", Dict.SYNONYM_TARGET_OWNER);
+        try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT OWNER FROM ALL_SYNONYMS WHERE " + to + " = ? AND OWNER <> 'PUBLIC' AND OWNER <> ?")) {
             ps.setString(1, common);
             ps.setString(2, common);
             try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(rs.getString(1)); }

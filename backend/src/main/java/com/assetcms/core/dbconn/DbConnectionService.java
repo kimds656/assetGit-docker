@@ -104,6 +104,14 @@ public class DbConnectionService {
         return res;
     }
 
+    /** 딕셔너리 점검(읽기 전용). 결과에는 접속 정보·행 내용이 없다(열 이름·개수·DDL 첫 줄). */
+    public Object inspect(long id, String owner, String actor) {
+        DbConnectionRow r = require(id);
+        Object res = probe.inspect(r.jdbcUrl(), r.username(), cipher.decrypt(r.passwordEnc()), owner == null || owner.isBlank() ? null : owner.strip());
+        audit.record(actor, "DB_CONN_INSPECT", r.systemId(), "db-connection:" + id, Map.of("owner", owner == null ? "-" : owner));
+        return res;
+    }
+
     /** 저장 전 값으로 시험. 수정 화면에서 비밀번호를 비워 두면 저장된 비밀번호를 쓴다. */
     public JdbcProbe.Result testUnsaved(Long id, Input in, String actor) {
         String pw = in.password();

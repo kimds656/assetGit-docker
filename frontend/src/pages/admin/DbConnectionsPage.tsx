@@ -26,6 +26,12 @@ type Input = Omit<DbConn, 'connId' | 'passwordSet' | 'lastTestResult' | 'lastTes
   password?: string;
 };
 interface ProbeResult { ok: boolean; message: string; product?: string; version?: string; user?: string }
+interface DictView { view: string; ok: boolean; missing: string[]; columns: string[]; error: string | null }
+interface DictReport {
+  ok?: boolean; message?: string;
+  product?: string; version?: string; user?: string; oracleFamily?: boolean;
+  views?: DictView[]; objects?: Record<string, number>; ddl?: { type: string; ok: boolean; head: string }[]; note?: string | null;
+}
 
 /** 용도: DB_형상관리방안_3단계.md 의 계정 분리(4A.4)와 같다. */
 const ENV_LABEL: Record<string, string> = {
@@ -44,6 +50,8 @@ export default function DbConnectionsPage() {
   const qc = useQueryClient();
   const systemId = useSession((s) => s.systemId);
   const [editing, setEditing] = useState<DbConn | 'new' | null>(null);
+  const [inspecting, setInspecting] = useState<DbConn | null>(null);
+  const [owner, setOwner] = useState('');
   const [form] = Form.useForm<Input>();
   const syncTarget = Form.useWatch('syncTarget', form);
 
@@ -75,6 +83,11 @@ export default function DbConnectionsPage() {
   const sync = useMutation({
     mutationFn: (id: number) => post<{ target: string; names: string[] }>(`/admin/db-connections/${id}/sync`),
     onSuccess: (r) => { message.success(`Actions 비밀값 반영(${r.target}): ${r.names.join(', ')}`); refresh(); },
+    onError: onErr,
+  });
+  const inspect = useMutation({
+    mutationFn: ({ id, owner }: { id: number; owner: string }) =>
+      post<DictReport>(`/admin/db-connections/${id}/inspect${owner ? `?owner=${encodeURIComponent(owner)}` : ''}`),
     onError: onErr,
   });
   const remove = useMutation({ mutationFn: (id: number) => del(`/admin/db-connections/${id}`), onSuccess: refresh, onError: onErr });
@@ -118,11 +131,12 @@ export default function DbConnectionsPage() {
             render: (_, r) => (r.syncTarget === 'NONE' ? '반영 안 함' : `${r.syncTarget}${r.lastSyncAt ? ' ✓' : ''}`),
           },
           {
-            title: '', key: 'act', width: 260,
+            title: '', key: 'act', width: 360,
             render: (_, r) => (
               <Space size="small">
                 <Button size="small" onClick={() => open(r)}>수정</Button>
                 <Button size="small" loading={testSaved.isPending && testSaved.variables === r.connId} onClick={() => testSaved.mutate(r.connId)}>시험</Button>
+                <Button size="small" onClick={() => { setInspecting(r); setOwner(''); inspect.reset(); }}>딕셔너리 점검</Button>
                 <Popconfirm
                   title={`Gitea ${r.syncTarget} 비밀값 ${r.secretPrefix}_JDBC_URL·_USER·_PASSWORD 를 덮어씁니다.`}
                   disabled={r.syncTarget === 'NONE'}
@@ -138,6 +152,56 @@ export default function DbConnectionsPage() {
           },
         ]}
       />
+
+      <Modal
+        title={inspecting ? `딕셔너리 점검 — ${inspecting.systemId} / ${ENV_LABEL[inspecting.envCode] ?? inspecting.envCode}` : ''}
+        open={inspecting !== null}
+        onCancel={() => setInspecting(null)}
+        footer={null}
+        width={900}
+      >
+        <Typography.Paragraph type="secondary">
+          읽기 전용 연결로 고정된 조회만 합니다. db 도구가 쓰는 딕셔너리 뷰·열이 이 DB 에 있는지, DDL 추출(DBMS_METADATA)이 되는지,
+          스키마의 오브젝트 수를 봅니다. 행 내용은 가져오지 않습니다.
+        </Typography.Paragraph>
+        <Space style={{ marginBottom: 12 }}>
+          <Input placeholder="기준 스키마(예: ICAM) — 비우면 뷰·열만" value={owner} onChange={(e) => setOwner(e.target.value)} style={{ width: 300 }} />
+          <Button type="primary" loading={inspect.isPending}
+            onClick={() => inspecting && inspect.mutate({ id: inspecting.connId, owner: owner.trim() })}>점검</Button>
+        </Space>
+        {inspect.data && (inspect.data.ok === false ? (
+          <Typography.Text type="danger">{inspect.data.message}</Typography.Text>
+        ) : (
+          <>
+            <Typography.Paragraph>
+              {inspect.data.product} {inspect.data.version} / {inspect.data.user}
+              {inspect.data.note && <><br /><Typography.Text type="secondary">{inspect.data.note}</Typography.Text></>}
+            </Typography.Paragraph>
+            {!!inspect.data.views?.length && (
+              <Table<DictView> size="small" rowKey="view" pagination={false} dataSource={inspect.data.views}
+                columns={[
+                  { title: '뷰', dataIndex: 'view', width: 190 },
+                  { title: '결과', dataIndex: 'ok', width: 70, render: (v: boolean) => (v ? <Tag color="green">OK</Tag> : <Tag color="red">부족</Tag>) },
+                  { title: '없는 열(A|B 는 둘 중 하나)', key: 'missing', render: (_, v) => v.error ?? (v.missing.join(', ') || '-') },
+                  { title: '있는 열', key: 'cols', ellipsis: true, render: (_, v) => v.columns.join(', ') },
+                ]} />
+            )}
+            {!!inspect.data.ddl?.length && (
+              <Table size="small" rowKey="type" pagination={false} style={{ marginTop: 12 }} dataSource={inspect.data.ddl}
+                columns={[
+                  { title: 'DDL 추출', dataIndex: 'type', width: 120 },
+                  { title: '결과', dataIndex: 'ok', width: 70, render: (v: boolean) => (v ? <Tag color="green">OK</Tag> : <Tag color="red">실패</Tag>) },
+                  { title: '첫 줄 / 오류', dataIndex: 'head', ellipsis: true },
+                ]} />
+            )}
+            {inspect.data.objects && Object.keys(inspect.data.objects).length > 0 && (
+              <Typography.Paragraph style={{ marginTop: 12 }}>
+                오브젝트 수: {Object.entries(inspect.data.objects).map(([k, n]) => `${k} ${n}`).join(' · ')}
+              </Typography.Paragraph>
+            )}
+          </>
+        ))}
+      </Modal>
 
       <Modal
         title={editing === 'new' ? 'DB 접속 정보 추가' : 'DB 접속 정보 수정'}

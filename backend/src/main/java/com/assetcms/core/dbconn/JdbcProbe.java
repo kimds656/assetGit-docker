@@ -13,6 +13,7 @@ import java.sql.DatabaseMetaData;
 import java.sql.Driver;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.ServiceLoader;
 import java.util.concurrent.CompletableFuture;
@@ -43,6 +44,31 @@ public class JdbcProbe {
         } catch (Exception e) {
             Throwable c = e.getCause() != null ? e.getCause() : e;
             return fail(c.getClass().getSimpleName() + ": " + safe(c.getMessage(), password));
+        }
+    }
+
+    /** 딕셔너리 점검(읽기 전용, DictInspector). owner 는 오브젝트 수·DDL 추출을 볼 스키마(없으면 뷰·열만). */
+    public Object inspect(String url, String user, String password, String owner) {
+        if (owner != null && !DictInspector.OWNER.matcher(owner).matches()) return Map.of("ok", false, "message", "스키마 이름 형식이 아닙니다.");
+        String own = owner == null ? null : owner.toUpperCase(java.util.Locale.ROOT);
+        try {
+            return CompletableFuture.supplyAsync(() -> {
+                Driver driver = findDriver(url);
+                if (driver == null) return Map.of("ok", false, "message", "이 주소를 받는 JDBC 드라이버가 없습니다. 드라이버 jar 를 " + driverDir + " 에 두세요.");
+                Properties p = new Properties();
+                p.setProperty("user", user);
+                p.setProperty("password", password == null ? "" : password);
+                try (Connection c = driver.connect(url, p)) {
+                    return (Object) DictInspector.inspect(c, own);
+                } catch (Exception e) {
+                    return Map.of("ok", false, "message", safe(e.getMessage(), password));
+                }
+            }).get(60, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            return Map.of("ok", false, "message", "60초 안에 끝나지 않았습니다.");
+        } catch (Exception e) {
+            Throwable c = e.getCause() != null ? e.getCause() : e;
+            return Map.of("ok", false, "message", c.getClass().getSimpleName() + ": " + safe(c.getMessage(), password));
         }
     }
 

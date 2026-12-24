@@ -64,6 +64,12 @@ public class DbConnectionAdminController {
         return service.test(id, admin.require());
     }
 
+    /** 딕셔너리 점검(읽기 전용): db 도구가 쓰는 뷰·열, DDL 추출, 스키마 오브젝트 수. */
+    @PostMapping("/{id}/inspect")
+    public Object inspect(@PathVariable long id, @RequestParam(required = false) String owner) {
+        return service.inspect(id, owner, admin.require());
+    }
+
     /** 저장 전 값으로 시험. 수정 중이면 id 를 같이 보내 저장된 비밀번호를 쓸 수 있다. */
     @PostMapping("/test")
     public JdbcProbe.Result testUnsaved(@RequestParam(required = false) Long id, @RequestBody DbConnectionService.Input in) {
