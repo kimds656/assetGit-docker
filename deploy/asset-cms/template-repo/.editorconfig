@@ -1,0 +1,19 @@
+# 편집기 공통 설정(VS Code·IntelliJ·SQL 도구). .gitattributes 와 같은 규칙.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+# PL/SQL 원문은 줄 끝 공백도 원문 그대로 둔다(DB 원문 대조)
+[*.sql]
+trim_trailing_whitespace = false
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+[*.{srw,srd,srf,sru,srm,srs,srj}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset

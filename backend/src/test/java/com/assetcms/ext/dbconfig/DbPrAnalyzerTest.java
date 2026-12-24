@@ -82,4 +82,28 @@ class DbPrAnalyzerTest {
         assertThat(r.items()).isEmpty();
         assertThat(r.dbApproval()).isFalse();
     }
+
+    @Test
+    void 파괴적_변경은_dba_승인_스모크_시험은_안내() {
+        var r = DbPrAnalyzer.analyze(List.of(
+                f("db/changes/V20261224100000__risk_drop_tb_a_x.sql", "added"),
+                f("db/changes/U20261224100000__risk_drop_tb_a_x.sql", "added"),
+                f("db/tests/ICAM/SP_A.sql", "added"),
+                f("db/tests/sp_a.sql", "added")), "dev01", "feature/1-a", Map.of(), Set.of());
+        assertThat(r.dbaApproval()).isTrue();
+        assertThat(messages(r, "db/changes/V20261224100000__risk_drop_tb_a_x.sql")).anyMatch(m -> m.startsWith("WARN:파괴적 변경"));
+        assertThat(messages(r, "db/changes/U20261224100000__risk_drop_tb_a_x.sql")).noneMatch(m -> m.contains("파괴적"));
+        assertThat(messages(r, "db/tests/ICAM/SP_A.sql")).containsExactly("INFO:스모크 시험: db-pr 이 CI 스키마에서 실행하고 되돌립니다.");
+        assertThat(messages(r, "db/tests/sp_a.sql")).allMatch(m -> m.startsWith("ERROR:"));
+        var plain = DbPrAnalyzer.analyze(List.of(f("db/changes/V20261224100000__add_x.sql", "added"), f("db/changes/U20261224100000__add_x.sql", "added")),
+                "dev01", "feature/1-a", Map.of(), Set.of());
+        assertThat(plain.dbaApproval()).isFalse();
+    }
+
+    @Test
+    void 기준_데이터_이름_규칙() {
+        var r = DbPrAnalyzer.analyze(List.of(f("db/seed/R__menu.sql", "modified"), f("db/seed/menu.sql", "added")), "dev01", "feature/1-a", Map.of(), Set.of());
+        assertThat(messages(r, "db/seed/R__menu.sql")).allMatch(m -> m.startsWith("INFO:기준 데이터"));
+        assertThat(messages(r, "db/seed/menu.sql")).allMatch(m -> m.startsWith("ERROR:"));
+    }
 }

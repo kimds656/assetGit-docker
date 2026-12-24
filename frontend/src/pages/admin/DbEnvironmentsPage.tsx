@@ -203,7 +203,7 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
             <Row gutter={12}>
               <Col span={8}>
                 <Form.Item name="envCode" label="용도">
-                  <Select options={[{ value: 'WORK', label: 'WORK 공용 작업' }, { value: 'CI', label: 'CI 스키마' }, { value: 'ME', label: 'ME 개인 덧씌움' }, { value: 'SNAP', label: 'SNAP 운용 적재용' }]}
+                  <Select options={[{ value: 'WORK', label: 'WORK 공용 작업' }, { value: 'CI', label: 'CI 스키마' }, { value: 'ME', label: 'ME 개인 덧씌움' }, { value: 'SNAP', label: 'SNAP 운용 적재용' }, { value: 'RO', label: 'RO 개발자 조회 전용' }]}
                     onChange={(v) => form.setFieldValue('schemaName', defaultName(v))} />
                 </Form.Item>
               </Col>
@@ -260,7 +260,7 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
               <Checkbox>asset-cms 에 {env} 접속 정보도 등록 (계정 = 스키마 이름)</Checkbox>
             </Form.Item>
             )}
-            {register && env !== 'ME' && env !== 'SNAP' && (
+            {register && env !== 'ME' && env !== 'SNAP' && env !== 'RO' && (
               <Form.Item name="jdbcUrl" rules={[{ required: true, message: 'JDBC 주소' }, { pattern: /^jdbc:/, message: 'jdbc: 로 시작' }]}
                 extra={props.devConn ? '개발 DB 는 1대라 기준 스키마(DEV)와 같은 주소를 채워 두었습니다.' : undefined}>
                 <Input style={{ fontFamily: gh.mono }} placeholder="jdbc:tibero:thin:@<host>:<port>:<db>" />

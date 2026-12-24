@@ -49,6 +49,7 @@ public final class Commands {
         String mb = git.mergeBase(base, "HEAD");
         List<Item> items = itemsWorking(mb);
         if (!rules(items, false)) return;
+        if (!lint(items, mb)) return;
         if (items.isEmpty()) { report.info(null, "기준(" + base + ") 대비 db/ 변경이 없습니다."); return; }
 
         String prefix = o.target() != null ? o.target() : (cfg.has(ME) ? ME : "DB_WORK");
@@ -112,7 +113,7 @@ public final class Commands {
     private void applyOverlay(List<Item> items, String mb) throws SQLException {
         List<Item> code = items.stream().filter(i -> Overlay.isCode(i.f())).toList();
         List<Item> shared = items.stream().filter(i -> !Overlay.isCode(i.f())).toList();
-        boolean needShared = shared.stream().anyMatch(i -> i.f().kind() == DbFile.Kind.OBJECT || i.f().kind() == DbFile.Kind.CHANGE_V);
+        boolean needShared = shared.stream().anyMatch(i -> i.f().kind() == DbFile.Kind.OBJECT || i.f().kind() == DbFile.Kind.CHANGE_V || i.f().kind() == DbFile.Kind.SEED);
 
         String who = whoAmI();
         LockClient.Locks locks = locks();
@@ -134,7 +135,7 @@ public final class Commands {
             if (needShared) precheck(apW, hW, shared, mb, who, locks);
             if (report.errors() > 0) return;
             if (o.dryRun()) {
-                for (Item it : shared) if (it.f().kind() == DbFile.Kind.OBJECT || it.f().kind() == DbFile.Kind.CHANGE_V) report.info(it.f().path(), "공용 DB_WORK 에 넣을 예정");
+                for (Item it : shared) if (it.f().kind() == DbFile.Kind.OBJECT || it.f().kind() == DbFile.Kind.CHANGE_V || it.f().kind() == DbFile.Kind.SEED) report.info(it.f().path(), "공용 DB_WORK 에 넣을 예정");
                 for (Item it : code) report.info(it.f().path(), "개인 " + me.prefix() + " 에 넣을 예정" + (it.deleted() ? "(덧씌움 해제)" : ""));
                 report.info(null, "--dry-run: 확인만 하고 적용하지 않았습니다.");
                 return;
@@ -323,6 +324,7 @@ public final class Commands {
         String head = o.head() != null ? o.head() : "HEAD";
         List<Item> items = itemsRange(base, head);
         if (!rules(items, true)) return;
+        if (!lint(items, base)) return;
         if (items.isEmpty()) { report.info(null, "db/ 변경이 없습니다."); return; }
 
         if (o.compare() != null && cfg.has(o.compare())) {
@@ -343,6 +345,8 @@ public final class Commands {
                 // 1) 적용
                 boolean ok = forward(ap, h, items, who, null, commit, "verify");
                 if (ok) ok = invalidCheck(ap, t, before, null);
+                if (ok) ok = forwardSeeds(ap, h, items, who, null, commit, "verify-seed2", true); // 기준 데이터는 두 번 돌아도 같아야 한다
+                if (ok) ok = smoke(ap, items, head); // 스모크 시험(되돌림 전제): 바뀐 오브젝트의 db/tests
                 // 2) 되돌리기 → 다시 적용(U 스크립트가 실제로 되돌리는지)
                 List<Item> vs = changesV(items);
                 if (ok && !vs.isEmpty()) {
@@ -709,6 +713,85 @@ public final class Commands {
         return out;
     }
 
+    /**
+     * 위험 구문·계약 변경 검사(SqlLint). 기준 원문(baseRef)과 비교해 새로 늘어난 것만 본다. 통과하면 true(--force 면 경고로).
+     */
+    private boolean lint(List<Item> items, String baseRef) {
+        long before = report.errors();
+        for (Item it : items) {
+            if (it.deleted() || it.raw() == null) continue;
+            DbFile f = it.f();
+            List<SqlLint.Finding> fs = new ArrayList<>();
+            switch (f.kind()) {
+                case CHANGE_V -> fs.addAll(SqlLint.change(f.path(), it.text()));
+                case CHANGE_U -> fs.addAll(SqlLint.undo(it.text()));
+                case TEST -> fs.addAll(SqlLint.test(it.text()));
+                case SEED -> fs.addAll(SqlLint.seed(it.text()));
+                case OBJECT -> {
+                    byte[] prev = it.added() ? null : git.show(baseRef, f.path());
+                    String was = prev == null ? null : str(prev);
+                    fs.addAll(SqlLint.object(f.type(), it.text(), was));
+                    SqlLint.Finding c = SqlLint.contract(f.type(), it.text(), was);
+                    if (c != null) fs.add(c);
+                }
+                default -> { }
+            }
+            for (SqlLint.Finding x : fs) {
+                if (x.level() == SqlLint.Level.ERROR && !o.force()) report.error(f.path(), "[" + x.rule() + "] " + x.message());
+                else report.warn(f.path(), "[" + x.rule() + "] " + x.message());
+            }
+        }
+        return report.errors() == before;
+    }
+
+    /**
+     * 스모크 시험: 이번에 바뀐 시험 파일 + 바뀐 오브젝트의 시험 파일(db/tests/스키마/이름.sql)을 실행한다.
+     * ref 가 null 이면 작업 폴더 파일, 아니면 그 커밋의 파일. 실패가 없으면 true.
+     */
+    private boolean smoke(Applier ap, List<Item> items, String ref) {
+        Map<String, String> tests = new java.util.TreeMap<>();
+        int objects = 0;
+        for (Item it : items) {
+            if (it.deleted()) continue;
+            if (it.f().kind() == DbFile.Kind.TEST) tests.put(it.f().path(), it.text());
+            else if (it.f().kind() == DbFile.Kind.OBJECT) {
+                objects++;
+                String p = it.f().testPath();
+                if (tests.containsKey(p)) continue;
+                byte[] b = ref == null
+                        ? (java.nio.file.Files.exists(o.repo().resolve(p)) ? Files.readAllBytesUnchecked(o.repo().resolve(p)) : null)
+                        : git.show(ref, p);
+                if (b != null) tests.put(p, str(b));
+            }
+        }
+        if (tests.isEmpty()) {
+            if (objects > 0) report.info(null, "바뀐 오브젝트에 스모크 시험(db/tests/<스키마>/<이름>.sql)이 없습니다.");
+            return true;
+        }
+        boolean ok = true;
+        for (Map.Entry<String, String> e : tests.entrySet()) {
+            Applier.Outcome r = ap.runTest(e.getValue());
+            if (r.ok()) report.ok(e.getKey(), "스모크 시험 통과(" + r.message() + ", 되돌림)");
+            else { report.error(e.getKey(), "스모크 시험 실패: " + r.message()); ok = false; }
+        }
+        return ok;
+    }
+
+    /**
+     * db test [--base origin/dev] [--target DB_ME|DB_WORK]: 내 변경의 스모크 시험을 개인(없으면 공용) 스키마에서 실행하고 되돌린다.
+     * 먼저 db apply 로 넣어 둔 상태에서 쓴다. 시험하는 SP 가 안에서 COMMIT 하면 되돌릴 수 없다(그래서 lint 가 막는다).
+     */
+    public void test() throws SQLException {
+        String base = o.base() != null ? o.base() : "origin/dev";
+        List<Item> items = itemsWorking(git.mergeBase(base, "HEAD"));
+        if (!lint(items.stream().filter(i -> i.f().kind() == DbFile.Kind.TEST).toList(), base)) return;
+        String prefix = o.target() != null ? o.target() : (cfg.has(ME) ? ME : "DB_WORK");
+        Config.Target t = cfg.target(prefix);
+        try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
+            if (smoke(new Applier(c, t.schemas()), items, null) && report.errors() == 0) report.info(null, prefix + " 에서 시험하고 모두 되돌렸습니다.");
+        }
+    }
+
     /** 파일 규칙(서버 DbPrAnalyzer 와 같은 기준). 통과하면 true. */
     private boolean rules(List<Item> items, boolean pipeline) {
         Set<String> addedU = new HashSet<>();
@@ -716,13 +799,14 @@ public final class Commands {
         for (Item it : items) {
             DbFile f = it.f();
             switch (f.kind()) {
-                case OTHER -> report.error(f.path(), "정해진 형식이 아닙니다(objects/<스키마>/<종류>/<이름>.sql, changes/V|U<14자리>__설명.sql, admin/A<14자리>__설명.sql).");
+                case OTHER -> report.error(f.path(), "정해진 형식이 아닙니다(objects/<스키마>/<종류>/<이름>.sql, changes/V|U<14자리>__설명.sql, admin/A<14자리>__설명.sql, seed/R__설명.sql, tests/<스키마>/<이름>.sql).");
                 case CHANGE_V, CHANGE_U -> {
                     if (!it.added()) report.error(f.path(), "이미 올라간 변경 스크립트는 고치거나 지우지 않습니다. 새 V 스크립트로 올리세요.");
                     else if (f.kind() == DbFile.Kind.CHANGE_V && !addedU.contains(f.version())) report.error(f.path(), "되돌리기 짝 U" + f.version() + "__….sql 이 없습니다.");
                 }
                 case ADMIN -> { if (!pipeline) report.info(f.path(), "관리 작업은 병합 뒤 db-admin 워크플로가 실행합니다(여기서는 건너뜀)."); }
-                case SEED -> report.info(f.path(), "기본정보 적재는 아직 도구가 하지 않습니다.");
+                case SEED -> { if (it.deleted()) report.warn(f.path(), "기준 데이터 파일을 지워도 DB 의 행은 남습니다. 지울 행은 V/U 로 지우세요."); }
+                case TEST -> { }
                 case OBJECT -> { if (it.deleted()) report.warn(f.path(), "오브젝트 파일을 지웠습니다. DB 에서 없애는 V 스크립트가 따로 있어야 합니다."); }
             }
         }
@@ -786,7 +870,35 @@ public final class Commands {
             if (r.ok()) report.ok(it.f().path(), "적용 (" + r.elapsedMs() + "ms)");
             else { report.error(it.f().path(), r.message()); ok = false; }
         }
+        // 기준 데이터: 표 변경·오브젝트 다음(새 열을 채우는 경우가 많다)
+        if (ok) ok = forwardSeeds(ap, h, items, who, branch, commit, cmd, false);
         return ok;
+    }
+
+    /**
+     * 기준 데이터(db/seed/R__*.sql, 경로 순). 마지막 성공 실행과 내용이 같으면 건너뛴다. again 이면 무조건 한 번 더(멱등 확인용).
+     */
+    private boolean forwardSeeds(Applier ap, History h, List<Item> items, String who, String branch, String commit, String cmd, boolean again) {
+        String target = ap.primaryTarget();
+        List<Item> seeds = items.stream().filter(i -> i.f().kind() == DbFile.Kind.SEED && !i.deleted())
+                .sorted(Comparator.comparing(i -> i.f().path())).toList();
+        for (Item it : seeds) {
+            try {
+                History.Row last = again ? null : h.lastSeed(it.f().path(), target);
+                if (last != null && last.checksum().equals(it.sum())) { report.info(it.f().path(), "이미 실행함(내용 같음)"); continue; }
+            } catch (SQLException e) {
+                report.error(it.f().path(), e.getMessage());
+                return false;
+            }
+            Applier.Outcome r = ap.applyScript(it.text(), null);
+            rec(h, null, 'S', it, target, who, branch, commit, cmd, r);
+            if (!r.ok()) {
+                report.error(it.f().path(), (again ? "두 번째 실행 실패(멱등하지 않음 — MERGE 로 쓰세요): " : "") + r.message());
+                return false;
+            }
+            report.ok(it.f().path(), (again ? "두 번째 실행도 통과(멱등) " : "기준 데이터 실행 ") + r.message());
+        }
+        return true;
     }
 
     private boolean forwardChanges(Applier ap, History h, List<Item> vs, String who, String branch, String commit, String cmd) {

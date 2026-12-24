@@ -4,6 +4,7 @@
 - 대상: ICAM 개발자, 형상관리 관리자(asset-cms 관리자·DBA·DB 승인자·릴리스 담당)
 - 표기: **[개발자]** 개발자가 할 일 · **[관리자]** 관리자가 할 일 · **[자동]** 시스템(asset-cms·Gitea·파이프라인)이 하는 일 · **[미구현]** 아직 없는 것 · **[확인 필요]** 실제 Tibero·서버에서 시험할 것
 - 서버 주소·계정·비밀번호는 적지 않는다. 예시의 이름(`dev01`, `TB_SETTLE` 등)은 설명용이다.
+- 처음 도입할 때(시스템 준비 → 사용자 설정 → 개발자 PC → 첫 배포)는 [asset-cms_최초_시작_절차.md](asset-cms_최초_시작_절차.md) 를 순서대로 본다.
 - 원칙 한 줄: **모든 변경은 asset-cms 로 — 파일 → PR → 승인 → 파이프라인.** DB 에 직접 들어가 고치는 길은 없다(관리 작업 포함).
 
 ---
@@ -138,14 +139,19 @@ db/
   objects/ICAM/package_body/PK_SETTLE.sql
   changes/V20261222090000__add_tb_settle_remark.sql   ← 표 변경(14자리 시각)
   changes/U20261222090000__add_tb_settle_remark.sql   ← 되돌리기 짝(필수)
+  changes/V20261222093000__risk_drop_tb_settle_old.sql ← 파괴적 변경(DROP·TRUNCATE)은 risk 이름만 — dba 승인
   admin/A20261222100000__create_ICAM_DEV01.sql        ← 관리 작업(계정·스키마·권한) — dba 승인
   config/masking.txt                                  ← 가림 규칙 — dba 승인
   config/reload-exclude.txt                           ← 재적재 제외 표 — dba 승인
-  seed/                                               ← 기본정보 [도구 미지원: V 스크립트로]
+  seed/R__menu_codes.sql                              ← 기준 데이터(MERGE, 바뀔 때마다 다시 실행)
+  tests/ICAM/SP_SETTLE_SAVE.sql                       ← 스모크 시험(그 오브젝트가 바뀌면 db-pr 이 실행·되돌림)
   meta/                                               ← 자동 생성(손대지 않음)
+AGENTS.md · CLAUDE.md                                 ← AI 코딩 도구·사람 공통 규칙 — admins 승인
+.gitattributes · .editorconfig                        ← UTF-8·LF 고정(원문 해시 대조가 틀어지지 않게)
 .gitea/
   CODEOWNERS                                          ← 경로별 승인 팀
   workflows/db-pr.yml · db-deploy-dev.yml · db-admin.yml · db-work-compare.yml · db-prod-snapshot.yml
+            db-drift.yml · db-overlay-report.yml · db-deploy-prod.yml
 ```
 
 ### 1.5 브랜치와 보호 규칙
@@ -391,6 +397,9 @@ db apply
 
 # 5) 로컬 웹에서 정산 저장 시험 → ICAM_DEV01.SP_SETTLE_SAVE(내 버전)가 불린다
 #    같은 시간 dev02 의 로컬 웹은 ICAM_WORK.SP_SETTLE_SAVE(옛 버전) — 영향 없음
+#    스모크 시험 파일 db/tests/ICAM/SP_SETTLE_SAVE.sql 이 있으면(없으면 만들기 권장, AGENTS.md 3장)
+db test
+#  [OK]   db/tests/ICAM/SP_SETTLE_SAVE.sql  스모크 시험 통과(2문장, 되돌림)
 
 # 6) 커밋·푸시
 git add db/objects/ICAM/procedure/SP_SETTLE_SAVE.sql
@@ -400,7 +409,10 @@ git push -u origin feature/123-settle-round
 # 7) PR: asset-cms → 저장소 → PR → 새 PR (feature/123-settle-round → dev)
 ```
 
-**[자동]** `db-pr`: CI 스키마에 적용 → INVALID 검사 → 원상복구. 서버가 PR 에 DB 변경 분석(선점자·종류)을 붙인다.
+**[자동]** `db-pr`: 위험 구문·계약 검사 → CI 스키마에 적용 → INVALID 검사 → 스모크 시험(되돌림) → 원상복구. 서버가 PR 에 DB 변경 분석(선점자·종류)을 붙인다.
+
+> `db apply`·`db-pr` 이 막는 것(AGENTS.md 2장): SP 에 **새로 늘어난** `COMMIT`·`ROLLBACK`·`PRAGMA AUTONOMOUS_TRANSACTION`·동적 `DROP/TRUNCATE`(원래 있던 것은 통과, 꼭 필요하면 `-- @lint-allow commit: 사유`).
+> 파라미터·반환형·패키지 명세가 바뀌면 **경고**("호출 계약 변경") — 화면·배치 호출부를 같은 PR 에서 고쳤는지 검토자가 본다.
 
 **[관리자 — db-approvers]** PR 검토 → 승인. **[개발자]** 병합.
 
@@ -471,8 +483,8 @@ git commit -am "#124 정산 비고 저장" && git push
 | 단계 | PR | 내용 | 공용에 미치는 영향 |
 |---|---|---|---|
 | 1 | 열 추가 | `FEE_AMT_NEW NUMBER(18,4)` 추가(E 와 같음) | 없음 |
-| 2 | 코드 전환 | 프로시저·매퍼가 새 열을 읽고 쓰게 + 데이터 옮기는 V(`UPDATE … SET FEE_AMT_NEW = FEE_AMT`) | 없음(코드는 개인에서 시험) |
-| 3 | 옛 열 삭제 | 화면 요청 "열 삭제" `FEE_AMT` (되돌리기용 형식 `NUMBER(15,2)` 입력) → **"호환 안 됨" PR** | **있음** — 공지 |
+| 2 | 코드 전환 | 프로시저·매퍼가 새 열을 읽고 쓰게 + 데이터 옮기는 V(`UPDATE … SET FEE_AMT_NEW = FEE_AMT`, 모든 행이므로 파일에 `-- @lint-allow no-where: 새 열로 옮기기`) | 없음(코드는 개인에서 시험) |
+| 3 | 옛 열 삭제 | 화면 요청 "열 삭제" `FEE_AMT` (되돌리기용 형식 `NUMBER(15,2)` 입력) → `V…__risk_drop_tb_settle_fee_amt.sql` **"호환 안 됨" PR**, dba 승인 | **있음** — 공지 |
 
 **[개발자]** 3단계 전에:
 - 작업 선점 `ICAM/table/TB_SETTLE`(필수)
@@ -514,7 +526,7 @@ db apply
 
 **[자동]** 다른 개발자는 다음 `db apply`(또는 `db overlay sync`) 때 동의어가 생긴다. 병합 뒤 `db-deploy-dev` 가 기준에 만들고, 공용 반영 뒤 권한을 다시 맞춘다.
 
-> 기본정보(코드·메뉴 행) 추가도 지금은 V/U 로 한다(`INSERT …` / `DELETE … WHERE …`). `db/seed` 적재는 도구가 아직 하지 않는다 [미구현].
+> 기본정보(코드·메뉴 행)는 `db/seed/R__설명.sql` 에 `MERGE` 로 둔다. 파일이 바뀔 때마다 `db apply`(공용)·`db-deploy-dev`(기준·공용)·`db-deploy-prod` 가 다시 실행하고, `db-pr` 은 **두 번 실행**해 멱등한지 본다. 행을 지울 때는 seed 에서 빼는 것으로 안 지워지므로 V/U(`DELETE … WHERE …`)로.
 
 ---
 
@@ -680,6 +692,12 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | 공용 코드를 실수로 바꿨다 | — | `db restore ICAM/procedure/SP_X --target DB_WORK`(기준 원문으로) | — |
 | `db-pr` 실패: `되돌리기 짝 U… 이 없습니다` | U 파일 빠짐 | U 추가 커밋 | — |
 | `db-pr` 실패: `이미 올라간 변경 스크립트는 고치지 않습니다` | 병합된 V 를 고침 | 되돌리고 새 V 로 | — |
+| `[commit] COMMIT 문이 1곳 늘었습니다` | SP 안에 커밋을 넣음 | 빼고 부르는 쪽에서 커밋. 배치처럼 꼭 필요하면 `-- @lint-allow commit: 사유` | 사유 검토 |
+| `[destructive] DROP COLUMN 문은 V…__risk_설명.sql …` | 데이터가 사라지는 변경 | 파일 이름을 `V…__risk_…`(U 도 같은 이름)로 | `dba` 승인 |
+| `[no-where] WHERE 없는 UPDATE` | 모든 행 변경 | WHERE 추가, 모든 행이 맞으면 `-- @lint-allow no-where: 사유` | 사유 검토 |
+| `[contract] 파라미터·반환형이 바뀌었습니다` (경고) | 호출 계약 변경 | 화면·배치 호출부를 같은 PR 에서 고침 | 호환성 검토 |
+| `스모크 시험 실패: 문장 2: ORA-20001 …` | 시험 기대값과 다름 | SP 또는 시험 고치기 | — |
+| `두 번째 실행 실패(멱등하지 않음)` | seed 에 그냥 INSERT | `MERGE … WHEN NOT MATCHED THEN INSERT` 로 | — |
 | `db-deploy-dev` 멈춤: `대상의 지금 원문이 직전 저장소 원문과 다릅니다(저장소 밖 변경)` | 누군가 기준 스키마를 직접 바꿈 | — | 흡수 PR(지금 DB 원문을 파일로) 만들어 맞춘 뒤 다시 실행, 원인 확인 |
 | 공지 "저장소 밖 DB 변경 발견" | 누군가 기준 스키마(또는 운영)를 직접 바꿈 | — | 시나리오 O |
 | 공지 "오래된 개인 스키마 덧씌움" | 병합 안 한 채 남은 시험 | 실행 기록에서 내 스키마 이름 확인 → 병합하거나 `db overlay clean --all` | — |
@@ -723,6 +741,7 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | 명령 | 하는 일 |
 |---|---|
 | `db apply [--dry-run] [--force]` | 내 브랜치 변경 넣기(코드 → 개인, 표·트리거 → 공용), 같아진 덧씌움 자동 정리 |
+| `db test [--target DB_ME]` | 바뀐 오브젝트의 스모크 시험(`db/tests`) 실행, 끝나면 되돌림 |
 | `db diff [--all] [--target DB_ME]` | 파일 ↔ DB 원문 비교 |
 | `db restore ICAM/procedure/SP_X [--target …]` | 기준 브랜치 원문으로 되돌리기 |
 | `db overlay sync` | 개인 동의어 맞추기 |
@@ -752,6 +771,7 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | 항목 | 상태 |
 |---|---|
 | 실제 Tibero 시험: 개인 동의어 컴파일(T-A), 직접 권한(T-B), 이름 찾기 순서(T-C), 재적재·반출 시간(T-F~H) | [확인 필요] |
+| 위험 구문·계약 검사, 스모크 시험, `db/seed`, 조회 전용 계정(RO) | 구현(2026-12-24) — 기존 ICAM 원문 2,932개에 검사를 돌려 오탐 확인 [확인 필요] |
 | assetTalk 실제 연동 방식(지금은 웹훅 JSON) | [확인 필요] |
 | 가림 규칙 실제 열 목록(개인정보 담당) | [확인 필요] |
 | 운영 전용 실행기 `icam-prod`·운용 DB 비밀값 위치 | [확인 필요] |
@@ -759,7 +779,6 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | Gitea 개인 토큰 발급 화면 | [미구현] |
 | `db-drift`·`db-overlay-report`·`db-deploy-prod` 워크플로, 공용·CI 다시 채우기 | 구현 — 실제 Tibero·실행기에서 [확인 필요] (Gitea 태그 보호 API·흡수 PR 푸시 권한 포함) |
 | 웹 `build`·`deploy-dev`·`deploy-prod` 워크플로 | [미구현] (ICAM 웹 빌드 방식 확정 뒤) |
-| `db/seed` 기본정보 적재 | [미구현] (지금은 V/U) |
 | 협력사 자체 계정 2단계 인증 | [미구현] |
 
 ## 근거 문서

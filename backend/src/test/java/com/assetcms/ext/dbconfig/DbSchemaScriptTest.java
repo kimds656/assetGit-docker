@@ -26,6 +26,26 @@ class DbSchemaScriptTest {
     void placeholdersMatchDbAdminWorkflow() {
         // template-repo/.gitea/workflows/db-admin.yml 의 env 이름과 같아야 한다
         assertThat(DbSchemaRequestController.PLACEHOLDER).containsEntry("WORK", "WORK_SCHEMA_PW").containsEntry("CI", "CI_SCHEMA_PW").containsEntry("ME", "ME_SCHEMA_PW");
+        java.nio.file.Path wf = java.nio.file.Path.of("../deploy/asset-cms/template-repo/.gitea/workflows/db-admin.yml");
+        if (java.nio.file.Files.exists(wf)) {
+            String yml = assertDoesNotThrowRead(wf);
+            DbSchemaRequestController.PLACEHOLDER.values().forEach(v -> assertThat(yml).contains(v + ": ${{ secrets." + v + " }}"));
+        }
+    }
+
+    private static String assertDoesNotThrowRead(java.nio.file.Path p) {
+        try { return java.nio.file.Files.readString(p); } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
+    @Test
+    void readOnlyScriptGrantsSelectOnly() {
+        String sql = DbSchemaRequestController.readOnlyScript("ICAM_RO", java.util.List.of("ICAM", "ICAM_WORK"), "RO_SCHEMA_PW", "admin");
+        assertThat(sql).contains("CREATE USER ICAM_RO IDENTIFIED BY ${RO_SCHEMA_PW};")
+                .contains("GRANT CREATE SESSION TO ICAM_RO;")
+                .contains("WHERE OWNER IN ('ICAM', 'ICAM_WORK')")
+                .contains("'GRANT SELECT ON \"' || r.OWNER")
+                .doesNotContain("RESOURCE").doesNotContain("EXECUTE ON").doesNotContain("INSERT")
+                .endsWith("END;\n/\n");
     }
 
     @Test

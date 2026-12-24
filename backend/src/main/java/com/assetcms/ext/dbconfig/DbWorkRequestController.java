@@ -216,7 +216,8 @@ public class DbWorkRequestController {
         Col c = Col.of(in, owner);
         String base = RepoNames.ref(blank(in.baseBranch()) ? "dev" : in.baseBranch());
         String stamp = stamp();
-        String desc = (c.add ? "add_" : "drop_") + c.table.toLowerCase(Locale.ROOT) + "_" + c.column.toLowerCase(Locale.ROOT);
+        String desc = (c.add ? "add_" : "risk_drop_") + // 열 삭제는 파괴적 변경: risk 이름 → CODEOWNERS 로 dba 승인, db 도구가 허용
+                 c.table.toLowerCase(Locale.ROOT) + "_" + c.column.toLowerCase(Locale.ROOT);
         desc = desc.replaceAll("[^a-z0-9_]", "_");
         String v = "db/changes/V" + stamp + "__" + desc + ".sql";
         String u = "db/changes/U" + stamp + "__" + desc + ".sql";

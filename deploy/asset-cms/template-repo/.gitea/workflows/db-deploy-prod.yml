@@ -29,7 +29,7 @@ jobs:
           if [ -z "$PREV" ]; then
             echo "직전 릴리스 태그가 없습니다. 첫 운영 반영은 기준선(DB 3단계 8장)으로 맞춘 뒤 기준 태그를 만들어 두세요." >&2; exit 2
           fi
-          if [ -z "$(git diff --name-only "$PREV" "$TAG" -- db/objects db/changes)" ]; then
+          if [ -z "$(git diff --name-only "$PREV" "$TAG" -- db/objects db/changes db/seed)" ]; then
             echo "$PREV → $TAG 사이에 DB 변경이 없습니다."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "from=$PREV" >> "$GITHUB_OUTPUT"

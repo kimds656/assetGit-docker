@@ -1,0 +1,17 @@
+# 개인 값은 저장소에 넣지 않는다(접속 정보·토큰·개인 메모)
+.env
+*.env
+db.properties
+*.local.properties
+CLAUDE.local.md
+.claude/settings.local.json
+
+# 편집기·빌드 산출물
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+target/
+node_modules/
+dist/
+*.log

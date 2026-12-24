@@ -41,5 +41,6 @@ jobs:
           CI_SCHEMA_PW: ${{ secrets.CI_SCHEMA_PW }}
           ME_SCHEMA_PW: ${{ secrets.ME_SCHEMA_PW }}   # 개인 덧씌움 스키마 첫 비밀번호
           SNAP_SCHEMA_PW: ${{ secrets.SNAP_SCHEMA_PW }}   # 운용 데이터 적재용 스키마
+          RO_SCHEMA_PW: ${{ secrets.RO_SCHEMA_PW }}   # 개발자 조회 전용 계정
         run: |
           java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar admin --from "${{ gitea.event.before }}" --to "${{ gitea.sha }}" --target DB_ADMIN --report /tmp/db-admin.md

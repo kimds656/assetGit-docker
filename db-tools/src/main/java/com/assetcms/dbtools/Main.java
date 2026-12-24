@@ -18,12 +18,14 @@ public final class Main {
 
             개발자(개발 PC → 공용 작업 스키마 + 개인 덧씌움 스키마)
               apply   [--base origin/dev] [--target DB_ME|DB_WORK] [--dry-run] [--force]
-                      내 브랜치(작업 폴더 포함)의 db/ 변경을 넣는다. 선점·적용 전 비교·INVALID 확인·이력.
+                      내 브랜치(작업 폴더 포함)의 db/ 변경을 넣는다. 위험 구문·계약 변경 검사, 선점·적용 전 비교·INVALID 확인·이력.
                       DB_ME 설정이 있으면: 코드 오브젝트(프로시저·함수·패키지·뷰·타입) → 개인 스키마(DB_ME),
                       표 변경(V)·트리거·동의어 → 공용 작업 스키마(DB_WORK). 공용과 같아진 덧씌움은 이때 정리된다.
               overlay sync | status | clean [--all] | add <스키마/종류/이름>
                       개인 스키마 관리. sync 동의어 맞추기, status 덧씌운 것, clean 공용과 같아진 것 정리,
                       add 바꾸지 않은 오브젝트도 덧씌우기(공용에서 부르는 쪽까지 함께 시험할 때).
+              test    [--base origin/dev] [--target DB_ME|DB_WORK]
+                      내 변경의 스모크 시험(db/tests/<스키마>/<이름>.sql)을 실행하고 되돌린다(db apply 뒤에).
               diff    [--base origin/dev | --all] [--target DB_WORK]
                       파일과 스키마 원문을 비교한다.
               restore <스키마/종류/이름> [--base origin/dev] [--target DB_WORK]
@@ -106,6 +108,7 @@ public final class Main {
                     case "snapshot-export" -> c.snapshotExport();
                     case "snapshot-import" -> c.snapshotImport();
                     case "drift" -> c.drift();
+                    case "test" -> c.test();
                     case "overlay-report" -> c.overlayReport();
                     default -> throw new ToolException("알 수 없는 명령: " + cmd + "\n" + USAGE);
                 }

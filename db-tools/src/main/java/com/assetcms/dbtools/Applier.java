@@ -95,6 +95,31 @@ public final class Applier {
         }
     }
 
+    /**
+     * 스모크 시험 한 개: 기본 스키마에서 한 트랜잭션으로 실행하고 끝나면 무조건 되돌린다(ROLLBACK).
+     * 실패는 예외(RAISE_APPLICATION_ERROR 등)로 알린다. 시험 안에서 COMMIT·DDL 은 쓰지 않는다(SqlLint.test).
+     */
+    public Outcome runTest(String text) {
+        long t0 = System.currentTimeMillis();
+        try {
+            c.setAutoCommit(false);
+            setSchema(schemas.target(schemas.primarySource()));
+            List<String> stmts = SqlScript.split(schemas.forward(text));
+            if (stmts.isEmpty()) return new Outcome(false, "빈 시험 파일입니다.", 0);
+            int n = 0;
+            for (String s : stmts) {
+                n++;
+                try { exec(s); } catch (SQLException e) { return new Outcome(false, "문장 " + n + ": " + msg(e), ms(t0)); }
+            }
+            return new Outcome(true, stmts.size() + "문장", ms(t0));
+        } catch (SQLException e) {
+            return new Outcome(false, msg(e), ms(t0));
+        } finally {
+            try { c.rollback(); } catch (SQLException ignored) { }
+            try { c.setAutoCommit(true); } catch (SQLException ignored) { }
+        }
+    }
+
     /** 대상 스키마들의 INVALID 를 없어질 때까지 다시 컴파일(최대 rounds 바퀴). 남은 INVALID 를 돌려준다. */
     public Set<Catalog.ObjRef> recompile(Collection<String> owners, int rounds) throws SQLException {
         Set<Catalog.ObjRef> inv = catalog.invalid(owners);

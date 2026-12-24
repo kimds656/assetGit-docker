@@ -1,0 +1,34 @@
+# 줄바꿈·인코딩 고정. db 도구는 원문 해시로 "같은지"를 보므로 SQL 은 반드시 UTF-8·LF 로 둔다
+# (Windows 에서 CRLF 로 바뀌면 원문 대조가 달라 보이고, 셸 스크립트는 실행기에서 깨진다).
+* text=auto eol=lf
+*.sql   text eol=lf
+*.sh    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.java  text eol=lf
+*.xml   text eol=lf
+*.properties text eol=lf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# PowerBuilder 원본(현행)은 받은 그대로 둔다
+*.srw -text
+*.srd -text
+*.srf -text
+*.sru -text
+*.srm -text
+*.srs -text
+*.srj -text
+*.pbl binary
+*.pbd binary
+
+*.jar  binary
+*.png  binary
+*.jpg  binary
+*.gif  binary
+*.ico  binary
+*.xlsx binary
+*.pdf  binary

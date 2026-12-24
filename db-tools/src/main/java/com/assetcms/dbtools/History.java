@@ -9,7 +9,7 @@ import java.util.Locale;
 
 /**
  * DB_CHANGE_HISTORY(구성도 8.3): 접속 계정 스키마에 둔다. 없으면 처음 쓸 때 만든다.
- * KIND: V 변경, U 되돌리기, R 오브젝트(재적용), A 관리 작업, X 오브젝트 삭제(시험 정리·복원).
+ * KIND: V 변경, U 되돌리기, R 오브젝트(재적용), A 관리 작업, X 오브젝트 삭제(시험 정리·복원), S 기준 데이터(db/seed).
  */
 public final class History {
     public record Row(String kind, String checksum, String result) {}
@@ -75,6 +75,12 @@ public final class History {
     public Row lastChange(String version, String target) throws SQLException {
         return last("SELECT KIND, CHECKSUM, RESULT FROM " + table
                 + " WHERE VERSION = ? AND TARGET_SCHEMA = ? AND KIND IN ('V', 'U', 'A') AND RESULT = 'OK' ORDER BY APPLIED_AT DESC", version, target);
+    }
+
+    /** 기준 데이터 파일의 마지막 성공 실행(S). 내용(체크섬)이 같으면 다시 돌리지 않는다. */
+    public Row lastSeed(String file, String target) throws SQLException {
+        return last("SELECT KIND, CHECKSUM, RESULT FROM " + table
+                + " WHERE FILE_NAME = ? AND TARGET_SCHEMA = ? AND KIND = 'S' AND RESULT = 'OK' ORDER BY APPLIED_AT DESC", file, target);
     }
 
     /** 이 사람이 이 파일을 마지막으로 넣은 기록(R). 적용 전 비교에 쓴다. */

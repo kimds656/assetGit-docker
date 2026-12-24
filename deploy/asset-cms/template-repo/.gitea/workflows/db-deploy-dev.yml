@@ -10,7 +10,7 @@ name: db-deploy-dev
 on:
   push:
     branches: [dev]
-    paths: ['db/objects/**', 'db/changes/**']
+    paths: ['db/objects/**', 'db/changes/**', 'db/seed/**']
 
 concurrency:
   group: db-deploy-dev

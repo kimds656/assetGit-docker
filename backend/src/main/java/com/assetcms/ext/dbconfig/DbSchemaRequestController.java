@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
 @RequestMapping("/api/admin/db-schemas")
 public class DbSchemaRequestController {
     /** db-admin.yml 이 env 로 넘겨 주는 자리표시자만 쓴다. 새 용도를 더하면 워크플로에도 한 줄 더한다. */
-    static final Map<String, String> PLACEHOLDER = Map.of("WORK", "WORK_SCHEMA_PW", "CI", "CI_SCHEMA_PW", "ME", "ME_SCHEMA_PW", "SNAP", "SNAP_SCHEMA_PW");
+    static final Map<String, String> PLACEHOLDER = Map.of("WORK", "WORK_SCHEMA_PW", "CI", "CI_SCHEMA_PW", "ME", "ME_SCHEMA_PW", "SNAP", "SNAP_SCHEMA_PW", "RO", "RO_SCHEMA_PW");
     static final Pattern SCHEMA = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");
     static final Pattern TABLESPACE = Pattern.compile("^[A-Z][A-Z0-9_$#]{0,29}$");
     /** 따옴표 없이 쓸 수 있는 비밀번호(Tibero·Oracle 공통): 영문으로 시작, 영문·숫자·_ 10~30자. */
@@ -88,7 +88,7 @@ public class DbSchemaRequestController {
         SystemRow sys = in.systemId() == null ? null : systems.find(in.systemId());
         if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
         String placeholder = PLACEHOLDER.get(in.envCode());
-        if (placeholder == null) throw bad("E_ENV", "만들 수 있는 것은 WORK(공용 작업 스키마)·CI(CI 스키마)·ME(개인 덧씌움 스키마)·SNAP(운용 데이터 적재용)입니다.");
+        if (placeholder == null) throw bad("E_ENV", "만들 수 있는 것은 WORK(공용 작업 스키마)·CI(CI 스키마)·ME(개인 덧씌움 스키마)·SNAP(운용 데이터 적재용)·RO(개발자 조회 전용 계정)입니다.");
         boolean personal = "ME".equals(in.envCode());
         String schema = in.schemaName() == null ? "" : in.schemaName().strip().toUpperCase(Locale.ROOT);
         if (!SCHEMA.matcher(schema).matches() || RESERVED.contains(schema)) {
@@ -107,6 +107,16 @@ public class DbSchemaRequestController {
                     : work == null ? null : work.username().toUpperCase(Locale.ROOT);
             if (shared == null || !SCHEMA.matcher(shared).matches()) throw bad("E_SHARED", "공용 작업 스키마 이름을 정하세요(예: ICAM_WORK). WORK 접속 정보가 있으면 그 계정을 씁니다.");
             if (shared.equals(schema)) throw bad("E_SCHEMA_NAME", "개인 스키마는 공용 작업 스키마와 달라야 합니다.");
+            for (DbConnectionRow c : conns) {
+                if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " 은(는) " + c.envCode() + " 계정입니다.");
+            }
+        }
+        List<String> readOwners = null;
+        if ("RO".equals(in.envCode())) {
+            // 조회 전용: 기준 스키마(DEV 계정)·공용 작업 스키마(WORK 계정)의 표·뷰 SELECT 만
+            readOwners = conns.stream().filter(c -> Set.of("DEV", "WORK").contains(c.envCode()))
+                    .map(c -> c.username().toUpperCase(Locale.ROOT)).filter(u -> SCHEMA.matcher(u).matches()).distinct().sorted().toList();
+            if (readOwners.isEmpty()) throw bad("E_RO_OWNERS", "조회할 스키마를 알 수 없습니다. 먼저 DEV(기준)·WORK(공용) 접속 정보를 등록하세요.");
             for (DbConnectionRow c : conns) {
                 if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " 은(는) " + c.envCode() + " 계정입니다.");
             }
@@ -140,7 +150,9 @@ public class DbSchemaRequestController {
         // 2) 관리 스크립트 커밋 + PR (요청한 사람 이름으로)
         String stamp = ZonedDateTime.now(ZoneId.of("Asia/Seoul")).format(TS);
         String path = "db/admin/A" + stamp + "__create_" + schema + ".sql";
-        String sql = personal ? personalScript(schema, shared, ts, placeholder, actor) : script(in.envCode(), schema, ts, placeholder, actor);
+        String sql = personal ? personalScript(schema, shared, ts, placeholder, actor)
+                : readOwners != null ? readOnlyScript(schema, readOwners, placeholder, actor)
+                : script(in.envCode(), schema, ts, placeholder, actor);
         Map<String, Object> commit = new LinkedHashMap<>();
         commit.put("branch", baseBranch);
         commit.put("new_branch", branch);
@@ -153,8 +165,10 @@ public class DbSchemaRequestController {
         pr.put("base", baseBranch);
         pr.put("head", branch);
         pr.put("title", "[DB 관리] " + schema + " 스키마 만들기 (" + in.envCode() + ")");
-        boolean register = !personal && !"SNAP".equals(in.envCode()) && in.jdbcUrl() != null && !in.jdbcUrl().isBlank();
-        pr.put("body", personal ? personalPrBody(schema, shared, path, placeholder) : prBody(in.envCode(), schema, path, placeholder, register));
+        boolean register = !personal && !"SNAP".equals(in.envCode()) && !"RO".equals(in.envCode()) && in.jdbcUrl() != null && !in.jdbcUrl().isBlank();
+        pr.put("body", personal ? personalPrBody(schema, shared, path, placeholder)
+                : readOwners != null ? readOnlyPrBody(schema, readOwners, path, placeholder)
+                : prBody(in.envCode(), schema, path, placeholder, register));
         JsonNode created = me.post(repoBase + "/pulls", pr);
 
         // 3) (선택) 접속 정보 등록. 비밀값 반영은 스키마가 생긴 뒤 시험하고 한다.
@@ -218,6 +232,46 @@ public class DbSchemaRequestController {
                 + "  END LOOP;\n"
                 + "END;\n"
                 + "/\n";
+    }
+
+    /**
+     * 개발자 조회 전용 계정(가이드의 DEV_RO): 접속 + 기준·공용 스키마 표·뷰 SELECT 만. 실행계획·데이터 확인용.
+     * 바꾸는 권한이 없으므로 SQL 도구에서 실수로 기준·공용 스키마를 고칠 수 없다. 나중에 생긴 표는 같은 요청을 다시 하거나 dba 가 A 스크립트로 준다.
+     */
+    static String readOnlyScript(String schema, List<String> owners, String placeholder, String actor) {
+        String in = String.join(", ", owners.stream().map(o -> "'" + o + "'").toList());
+        return "-- 개발자 조회 전용 계정 " + schema + " 만들기 (asset-cms 요청자 " + actor + ")\n"
+                + "-- ${" + placeholder + "} 는 db-admin 워크플로가 저장소 비밀값으로 채운다. 값은 파일에 넣지 않는다.\n"
+                + "-- 권한: 접속 + " + String.join("·", owners) + " 의 표·뷰 SELECT. 만들기·고치기·실행 권한은 주지 않는다.\n"
+                + "CREATE USER " + schema + " IDENTIFIED BY ${" + placeholder + "};\n"
+                + "GRANT CREATE SESSION TO " + schema + ";\n"
+                + "BEGIN\n"
+                + "  FOR r IN (SELECT OWNER, OBJECT_NAME FROM ALL_OBJECTS\n"
+                + "            WHERE OWNER IN (" + in + ")\n"
+                + "              AND OBJECT_TYPE IN ('TABLE', 'VIEW')\n"
+                + "              AND OBJECT_NAME NOT LIKE 'BIN$%') LOOP\n"
+                + "    EXECUTE IMMEDIATE 'GRANT SELECT ON \"' || r.OWNER || '\".\"' || r.OBJECT_NAME || '\" TO " + schema + "';\n"
+                + "  END LOOP;\n"
+                + "END;\n"
+                + "/\n";
+    }
+
+    static String readOnlyPrBody(String schema, List<String> owners, String path, String placeholder) {
+        return "asset-cms 의 **개발자 조회 전용 계정 만들기 요청**입니다.\n\n"
+                + "| 항목 | 값 |\n|---|---|\n"
+                + "| 계정 | `" + schema + "` |\n"
+                + "| 볼 수 있는 것 | `" + String.join("`, `", owners) + "` 의 표·뷰 (SELECT 만) |\n"
+                + "| 관리 스크립트 | `" + path + "` |\n"
+                + "| 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n\n"
+                + "### 쓰는 곳\n"
+                + "개발자가 SQL 도구에서 데이터·실행계획을 볼 때. 기준·공용 스키마를 바꿀 수 없으므로 직접 수정 사고를 막습니다. "
+                + "코드 수정은 지금처럼 개인 스키마(`db apply`)로 합니다.\n\n"
+                + "### 병합\n"
+                + "`db/admin/**` 은 보호 파일이라 `dba` 승인 뒤 `admins` 만 병합할 수 있습니다.\n\n"
+                + "### 검토할 것 (DBA)\n"
+                + "- [ ] 운영 데이터를 가림 처리한 뒤의 개발 DB 인지(조회 계정은 여러 사람이 함께 씁니다)\n"
+                + "- [ ] 실행계획을 보려면 PLAN_TABLE·딕셔너리 조회 권한이 따로 필요한지(Tibero 확인)\n"
+                + "- [ ] 나중에 생기는 표는 권한이 없습니다. 필요하면 같은 요청을 다시 하거나 A 스크립트로 줍니다.\n";
     }
 
     static String personalPrBody(String schema, String shared, String path, String placeholder) {
