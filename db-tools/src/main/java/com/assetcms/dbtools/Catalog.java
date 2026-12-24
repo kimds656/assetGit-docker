@@ -11,8 +11,8 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * 데이터 사전 읽기(ALL_SOURCE·ALL_OBJECTS·ALL_ERRORS). Oracle 호환 뷰라 Tibero 에서도 같은 SQL 로 읽는다
- * [확인 필요: Tibero 6 의 ALL_ERRORS 열 이름].
+ * 데이터 사전 읽기. SQL 은 DB 종류별({@link Dialect}): Oracle 계열은 ALL_SOURCE·ALL_OBJECTS·ALL_ERRORS,
+ * PostgreSQL 은 pg_catalog(원문·컴파일 오류·INVALID 없음).
  */
 public final class Catalog {
     /** ALL_SOURCE 로 원문을 읽을 수 있는 종류. VIEW·SYNONYM 은 원문 대조를 하지 않는다. */
@@ -24,18 +24,27 @@ public final class Catalog {
     }
 
     private final Connection c;
+    private final Dialect d;
 
     public Catalog(Connection c) {
         this.c = c;
+        this.d = Dialect.of(c);
+    }
+
+    public Dialect dialect() { return d; }
+
+    private PreparedStatement byName(String sql, String owner, String name, String type) throws SQLException {
+        PreparedStatement ps = c.prepareStatement(sql);
+        ps.setString(1, d.fold(owner));
+        ps.setString(2, d.fold(name));
+        ps.setString(3, type);
+        return ps;
     }
 
     /** 원문(줄을 이어 붙인 것). 없으면 null. */
     public String source(String owner, String type, String name) throws SQLException {
-        if (!SOURCE_TYPES.contains(type)) return null;
-        try (PreparedStatement ps = c.prepareStatement("SELECT TEXT FROM ALL_SOURCE WHERE OWNER = ? AND NAME = ? AND TYPE = ? ORDER BY LINE")) {
-            ps.setString(1, owner);
-            ps.setString(2, name);
-            ps.setString(3, type);
+        if (!SOURCE_TYPES.contains(type) || d.source() == null) return null;
+        try (PreparedStatement ps = byName(d.source(), owner, name, type)) {
             StringBuilder sb = new StringBuilder();
             boolean any = false;
             try (ResultSet rs = ps.executeQuery()) {
@@ -50,10 +59,7 @@ public final class Catalog {
     }
 
     public boolean exists(String owner, String type, String name) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM ALL_OBJECTS WHERE OWNER = ? AND OBJECT_NAME = ? AND OBJECT_TYPE = ?")) {
-            ps.setString(1, owner);
-            ps.setString(2, name);
-            ps.setString(3, type);
+        try (PreparedStatement ps = byName(d.exists(), owner, name, type)) {
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return rs.getInt(1) > 0;
@@ -62,10 +68,7 @@ public final class Catalog {
     }
 
     public String status(String owner, String type, String name) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT STATUS FROM ALL_OBJECTS WHERE OWNER = ? AND OBJECT_NAME = ? AND OBJECT_TYPE = ?")) {
-            ps.setString(1, owner);
-            ps.setString(2, name);
-            ps.setString(3, type);
+        try (PreparedStatement ps = byName(d.status(), owner, name, type)) {
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getString(1) : null;
             }
@@ -75,11 +78,8 @@ public final class Catalog {
     /** 컴파일 오류 "줄:칸 내용". */
     public List<String> errors(String owner, String type, String name) throws SQLException {
         List<String> out = new ArrayList<>();
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT LINE, POSITION, TEXT FROM ALL_ERRORS WHERE OWNER = ? AND NAME = ? AND TYPE = ? ORDER BY SEQUENCE")) {
-            ps.setString(1, owner);
-            ps.setString(2, name);
-            ps.setString(3, type);
+        if (d.errors() == null) return out;
+        try (PreparedStatement ps = byName(d.errors(), owner, name, type)) {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) out.add(rs.getInt(1) + ":" + rs.getInt(2) + " " + String.valueOf(rs.getString(3)).strip());
             }
@@ -89,10 +89,10 @@ public final class Catalog {
 
     public Set<ObjRef> invalid(Collection<String> owners) throws SQLException {
         Set<ObjRef> out = new TreeSet<>();
+        if (d.invalid() == null) return out;
         for (String o : owners) {
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT OBJECT_TYPE, OBJECT_NAME FROM ALL_OBJECTS WHERE OWNER = ? AND STATUS = 'INVALID'")) {
-                ps.setString(1, o);
+            try (PreparedStatement ps = c.prepareStatement(d.invalid())) {
+                ps.setString(1, d.fold(o));
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) out.add(new ObjRef(o, rs.getString(1), rs.getString(2)));
                 }

@@ -387,6 +387,8 @@ public final class Commands {
         try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
             Applier ap = new Applier(c, t.schemas());
             History h = new History(c);
+            if (!ap.catalog().dialect().supports(Dialect.Feature.DRIFT))
+                report.warn(null, ap.catalog().dialect().label() + " 에서는 반영 전 원문 대조(저장소 밖 변경 확인)를 아직 하지 않습니다.");
             for (Item it : objects(items)) {
                 if (it.deleted()) continue;
                 String now = ap.dbSource(it.f());
@@ -975,6 +977,7 @@ public final class Commands {
     /** 파일 ↔ 대상 원문 대조. */
     private void compareWith(Config.Target t, List<Item> items) throws SQLException {
         try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
+            Dialect.of(c).require(Dialect.Feature.DRIFT);
             Applier ap = new Applier(c, t.schemas());
             for (Item it : objects(items)) {
                 if (it.deleted()) continue;

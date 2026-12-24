@@ -13,9 +13,9 @@ import java.util.Properties;
 import java.util.ServiceLoader;
 import java.util.stream.Stream;
 
-/** 드라이버 폴더(DB_DRIVER_DIR)의 jar 로 접속한다. Tibero·Oracle 드라이버는 도구에 넣지 않는다. */
+/** 드라이버 폴더(DB_DRIVER_DIR)의 jar 로 접속한다. DB 드라이버(Tibero·Oracle·PostgreSQL)는 도구에 넣지 않는다. */
 public final class Jdbc {
-    private static final List<String> KNOWN = List.of("com.tmax.tibero.jdbc.TbDriver", "oracle.jdbc.OracleDriver");
+    private static final List<String> KNOWN = List.of("com.tmax.tibero.jdbc.TbDriver", "oracle.jdbc.OracleDriver", "org.postgresql.Driver");
 
     private Jdbc() {}
 
@@ -55,7 +55,7 @@ public final class Jdbc {
                 if (d.acceptsURL(url)) return d;
             } catch (ReflectiveOperationException | SQLException | LinkageError ignored) { }
         }
-        throw new ToolException("JDBC 드라이버가 없습니다. DB_DRIVER_DIR 폴더에 Tibero(또는 Oracle) 드라이버 jar 를 두세요.");
+        throw new ToolException("JDBC 드라이버가 없습니다. DB_DRIVER_DIR 폴더에 대상 DB(Tibero·Oracle·PostgreSQL) 드라이버 jar 를 두세요.");
     }
 
     static String safe(String msg, String password) {

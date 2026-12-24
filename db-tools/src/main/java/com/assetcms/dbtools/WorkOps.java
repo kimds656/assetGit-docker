@@ -67,6 +67,7 @@ public final class WorkOps {
     private final Report report;
 
     public WorkOps(Connection c, Report report) {
+        Dialect.of(c).require(Dialect.Feature.WORK_OPS);
         this.c = c;
         this.report = report;
     }

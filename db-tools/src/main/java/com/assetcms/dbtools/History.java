@@ -15,38 +15,37 @@ public final class History {
     public record Row(String kind, String checksum, String result) {}
 
     private final Connection c;
+    private final Dialect d;
     private final String table;
 
     public History(Connection c) throws SQLException {
         this.c = c;
-        String owner = c.getMetaData().getUserName().toUpperCase(Locale.ROOT);
-        this.table = "\"" + owner.replace("\"", "") + "\".DB_CHANGE_HISTORY";
+        this.d = Dialect.of(c);
+        String owner = owner(c, d);
+        this.table = d.ident(owner) + "." + d.ident("DB_CHANGE_HISTORY");
         ensure(owner);
     }
 
+    /** 이력 표를 둘 스키마: Oracle 계열은 접속 계정, PostgreSQL 은 현재 스키마. */
+    private static String owner(Connection c, Dialect d) throws SQLException {
+        if (d.sessionSchema() == null) return c.getMetaData().getUserName().toUpperCase(Locale.ROOT);
+        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(d.sessionSchema())) {
+            if (!rs.next() || rs.getString(1) == null) throw new ToolException("현재 스키마를 알 수 없습니다(search_path).");
+            return rs.getString(1);
+        }
+    }
+
     private void ensure(String owner) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM ALL_TABLES WHERE OWNER = ? AND TABLE_NAME = 'DB_CHANGE_HISTORY'")) {
-            ps.setString(1, owner);
+        try (PreparedStatement ps = c.prepareStatement(d.tableExists())) {
+            ps.setString(1, d.fold(owner));
+            ps.setString(2, d.fold("DB_CHANGE_HISTORY"));
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 if (rs.getInt(1) > 0) return;
             }
         }
         try (Statement st = c.createStatement()) {
-            st.execute("CREATE TABLE " + table + " ("
-                    + " VERSION VARCHAR2(20),"
-                    + " KIND CHAR(1) NOT NULL,"
-                    + " FILE_NAME VARCHAR2(400) NOT NULL,"
-                    + " CHECKSUM VARCHAR2(64) NOT NULL,"
-                    + " TARGET_SCHEMA VARCHAR2(128) NOT NULL,"
-                    + " APPLIED_BY VARCHAR2(100) NOT NULL,"
-                    + " BRANCH VARCHAR2(200),"
-                    + " COMMIT_SHA VARCHAR2(64),"
-                    + " TOOL_CMD VARCHAR2(20) NOT NULL,"
-                    + " RESULT VARCHAR2(10) NOT NULL,"
-                    + " ELAPSED_MS NUMBER(10),"
-                    + " MESSAGE VARCHAR2(1000),"
-                    + " APPLIED_AT TIMESTAMP DEFAULT SYSTIMESTAMP NOT NULL)");
+            st.execute("CREATE TABLE " + table + " (" + d.historyColumns() + ")");
         }
     }
 
@@ -90,8 +89,7 @@ public final class History {
     }
 
     private Row last(String sql, String... args) throws SQLException {
-        // ROWNUM 으로 감싸 Oracle·Tibero 모두에서 첫 줄만
-        try (PreparedStatement ps = c.prepareStatement("SELECT * FROM (" + sql + ") WHERE ROWNUM = 1")) {
+        try (PreparedStatement ps = c.prepareStatement(d.firstRow(sql))) {
             for (int i = 0; i < args.length; i++) ps.setString(i + 1, args[i]);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? new Row(rs.getString(1), rs.getString(2), rs.getString(3)) : null;

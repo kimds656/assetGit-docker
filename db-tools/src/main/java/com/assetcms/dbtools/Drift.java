@@ -48,6 +48,7 @@ public final class Drift {
 
     /** 스키마의 원문 오브젝트를 파일 경로 → 정규화 원문으로(스키마 대응의 원문 이름으로 되돌려서). */
     static Map<String, String> dbSources(Connection c, SchemaMap map) throws SQLException {
+        Dialect.of(c).require(Dialect.Feature.DRIFT);
         Map<String, String> out = new TreeMap<>();
         Catalog cat = new Catalog(c);
         for (String src : map.sources()) {

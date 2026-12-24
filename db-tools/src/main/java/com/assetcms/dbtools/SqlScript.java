@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * 스크립트를 문장으로 나눈다(Oracle·Tibero 규칙).
+ * 스크립트를 문장으로 나눈다(Oracle·Tibero 규칙, PostgreSQL 달러 따옴표 안의 ';' 는 나누지 않음).
  * <ul>
  *   <li>PL/SQL(CREATE PROCEDURE·FUNCTION·PACKAGE·TRIGGER·TYPE, DECLARE, BEGIN)은 혼자 있는 "/" 줄에서 끝난다. 안의 ';' 는 그대로 둔다.</li>
  *   <li>그 밖의 문장은 문자열·주석 밖의 ';' 에서 끝나고 ';' 는 뺀다. 혼자 있는 "/" 줄도 끝으로 본다.</li>
@@ -78,10 +78,25 @@ public final class SqlScript {
             if (c == '-' && n == '-') { i = lineEnd(t, i); continue; }
             if (c == '/' && n == '*') { inBlock = true; i += 2; continue; }
             if (c == '\'') { inString = true; i++; continue; }
+            if (c == '$') { int close = dollarEnd(t, i); if (close > 0) { i = close; continue; } }
             if (c == ';') return new int[]{i, i + 1};
             i++;
         }
         return new int[]{t.length(), t.length()};
+    }
+
+    /**
+     * PostgreSQL 달러 따옴표($$ … $$, $tag$ … $tag$) 의 끝 다음 위치. 달러 따옴표가 아니면 -1.
+     * 이름 안의 $(Oracle V$SESSION 등)는 앞 글자가 이름 글자이므로 따옴표로 보지 않는다.
+     */
+    static int dollarEnd(String t, int i) {
+        if (i > 0 && (Character.isLetterOrDigit(t.charAt(i - 1)) || t.charAt(i - 1) == '_' || t.charAt(i - 1) == '$')) return -1;
+        int j = i + 1;
+        while (j < t.length() && (Character.isLetter(t.charAt(j)) || t.charAt(j) == '_' || (j > i + 1 && Character.isDigit(t.charAt(j))))) j++;
+        if (j >= t.length() || t.charAt(j) != '$') return -1;
+        String tag = t.substring(i, j + 1);
+        int close = t.indexOf(tag, j + 1);
+        return close < 0 ? -1 : close + tag.length();
     }
 
     /** start 다음 줄부터 혼자 있는 "/" 줄의 시작 위치. 없으면 -1. */

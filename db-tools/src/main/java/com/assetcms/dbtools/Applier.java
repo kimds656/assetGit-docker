@@ -11,8 +11,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 적용기(구현방안 5장 방법 A): JDBC 로 문장을 실행하고, 컴파일 오류는 ALL_ERRORS·STATUS 로 따로 판정한다.
- * 파일 하나 단위로 성공·실패를 정한다.
+ * 적용기(구현방안 5장 방법 A): JDBC 로 문장을 실행하고, 컴파일 오류는 사전(Oracle 계열 ALL_ERRORS·STATUS)으로 따로 판정한다.
+ * 파일 하나 단위로 성공·실패를 정한다. 스키마 전환·이름·다시 컴파일은 DB 종류별({@link Dialect}).
+ * {@link #q} 는 Oracle 계열 전용 기능(덧씌움·재적재)이 쓰는 대문자 이름이다.
  */
 public final class Applier {
     private static final Pattern IDENT = Pattern.compile("^[A-Z][A-Z0-9_$#]{0,127}$");
@@ -22,11 +23,13 @@ public final class Applier {
 
     private final Connection c;
     private final Catalog catalog;
+    private final Dialect d;
     private final SchemaMap schemas;
 
     public Applier(Connection c, SchemaMap schemas) {
         this.c = c;
         this.catalog = new Catalog(c);
+        this.d = catalog.dialect();
         this.schemas = schemas;
     }
 
@@ -59,7 +62,7 @@ public final class Applier {
         String type = f.objectType();
         try {
             if (!catalog.exists(owner, type, f.name())) return new Outcome(true, "이미 없음", 0);
-            exec("DROP " + type + " " + q(owner) + "." + q(f.name()));
+            exec("DROP " + type + " " + d.ident(owner) + "." + d.ident(f.name()));
             return new Outcome(true, "", ms(t0));
         } catch (SQLException e) {
             return new Outcome(false, msg(e), ms(t0));
@@ -125,13 +128,7 @@ public final class Applier {
         Set<Catalog.ObjRef> inv = catalog.invalid(owners);
         for (int r = 0; r < rounds && !inv.isEmpty(); r++) {
             for (Catalog.ObjRef o : inv) {
-                String sql = switch (o.type()) {
-                    case "PACKAGE BODY" -> "ALTER PACKAGE " + q(o.owner()) + "." + q(o.name()) + " COMPILE BODY";
-                    case "TYPE BODY" -> "ALTER TYPE " + q(o.owner()) + "." + q(o.name()) + " COMPILE BODY";
-                    case "PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "VIEW", "TYPE", "SYNONYM" ->
-                            "ALTER " + o.type() + " " + q(o.owner()) + "." + q(o.name()) + " COMPILE";
-                    default -> null;
-                };
+                String sql = d.recompile(o.type(), o.owner(), o.name());
                 if (sql == null) continue;
                 try { exec(sql); } catch (SQLException ignored) { /* 오류는 다음 INVALID 조회로 드러난다 */ }
             }
@@ -178,7 +175,7 @@ public final class Applier {
     }
 
     private void setSchema(String owner) throws SQLException {
-        exec("ALTER SESSION SET CURRENT_SCHEMA = " + q(owner));
+        exec(d.setSchema(owner));
     }
 
     private void exec(String sql) throws SQLException {

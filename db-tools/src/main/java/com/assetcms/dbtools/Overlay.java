@@ -39,6 +39,7 @@ public final class Overlay {
 
     /** me·shared 는 같은 원문 스키마(예: ICAM)를 각각 개인·공용으로 바꾸는 대응이다. */
     public Overlay(Connection c, SchemaMap me, SchemaMap shared) {
+        Dialect.of(c).require(Dialect.Feature.OVERLAY);
         this.c = c;
         this.pairs = pairsOf(me, shared);
     }
@@ -63,6 +64,7 @@ public final class Overlay {
      */
     /** 계정(=스키마)이 있는지. [확인 필요: Tibero ALL_USERS] */
     static boolean userExists(Connection c, String user) throws SQLException {
+        Dialect.of(c).require(Dialect.Feature.OVERLAY);
         try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM ALL_USERS WHERE USERNAME = ?")) {
             ps.setString(1, user);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() && rs.getInt(1) > 0; }
@@ -229,6 +231,7 @@ public final class Overlay {
 
     /** 개인 스키마들: 공용 스키마를 가리키는 개인 동의어를 가진 스키마(PUBLIC·공용 자신 제외). */
     static Set<String> personalSchemas(Connection c, String common) throws SQLException {
+        Dialect.of(c).require(Dialect.Feature.OVERLAY);
         Set<String> out = new TreeSet<>();
         String to = Dict.column(c, "ALL_SYNONYMS", Dict.SYNONYM_TARGET_OWNER);
         try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT OWNER FROM ALL_SYNONYMS WHERE " + to + " = ? AND OWNER <> 'PUBLIC' AND OWNER <> ?")) {

@@ -44,6 +44,7 @@ public final class Snapshot {
     // =============================================================== 반출 (운영 쪽 실행기)
 
     public void export(Connection c, String owner, Path dir, Masking masking, Set<String> exclude) throws SQLException, IOException {
+        Dialect.of(c).require(Dialect.Feature.SNAPSHOT);
         Files.createDirectories(dir);
         Map<String, List<Column>> tables = tableColumns(c, owner);
         for (String t : masking.tables()) {
@@ -146,6 +147,7 @@ public final class Snapshot {
 
     /** 반출 파일을 적재용 스키마에 넣는다. 표마다 지우고(DROP) 반출 때 형식으로 다시 만든 뒤 넣는다. 넣은 표 이름들. */
     public List<String> load(Connection c, String snapOwner, Path dir) throws SQLException, IOException {
+        Dialect.of(c).require(Dialect.Feature.SNAPSHOT);
         List<String> loaded = new ArrayList<>();
         List<Path> files;
         try (var s = Files.list(dir)) { files = s.filter(p -> p.getFileName().toString().endsWith(".snap.gz")).sorted().toList(); }
