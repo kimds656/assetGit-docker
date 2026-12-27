@@ -23,11 +23,16 @@ export function ago(v?: string | null): string {
   const d = new Date(v).getTime();
   if (Number.isNaN(d)) return v;
   const s = Math.max(0, (Date.now() - d) / 1000);
-  if (s < 60) return '방금';
-  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
-  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)}일 전`;
-  return fmtTime(v).slice(0, 10);
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (s < 60) return 'just now';
+  if (s < 3600) return plural(Math.floor(s / 60), 'minute');
+  if (s < 86400) return plural(Math.floor(s / 3600), 'hour');
+  if (s < 86400 * 2) return 'yesterday';
+  if (s < 86400 * 30) return plural(Math.floor(s / 86400), 'day');
+  const dt = new Date(d);
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (dt.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return `on ${dt.toLocaleDateString('en-US', opts)}`;
 }
 
 export const fmtBytes = (n: number) =>

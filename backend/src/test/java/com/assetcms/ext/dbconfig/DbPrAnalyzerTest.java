@@ -38,10 +38,10 @@ class DbPrAnalyzerTest {
                 "ICAM/procedure/OTHER", new DbPrAnalyzer.Lock("dev02", "feature/2-b"),
                 "ICAM/procedure/BRANCH", new DbPrAnalyzer.Lock("dev01", "feature/old"));
         var r = DbPrAnalyzer.analyze(files, "dev01", "feature/1-a", locks, Set.of());
-        assertThat(messages(r, "db/objects/ICAM/procedure/MINE.sql")).containsExactly("INFO:선점 확인");
-        assertThat(messages(r, "db/objects/ICAM/procedure/OTHER.sql").get(0)).startsWith("ERROR:dev02 님이 선점 중");
-        assertThat(messages(r, "db/objects/ICAM/procedure/NONE.sql").get(0)).startsWith("WARN:선점 없이");
-        assertThat(messages(r, "db/objects/ICAM/procedure/BRANCH.sql").get(0)).startsWith("WARN:선점한 브랜치");
+        assertThat(messages(r, "db/objects/ICAM/procedure/MINE.sql")).containsExactly("INFO:Object lock OK");
+        assertThat(messages(r, "db/objects/ICAM/procedure/OTHER.sql").get(0)).startsWith("ERROR:Locked by dev02");
+        assertThat(messages(r, "db/objects/ICAM/procedure/NONE.sql").get(0)).startsWith("WARN:Changed without an object lock");
+        assertThat(messages(r, "db/objects/ICAM/procedure/BRANCH.sql").get(0)).startsWith("WARN:The object lock is on a different branch");
         assertThat(r.errors()).isEqualTo(1);
         assertThat(r.dbApproval()).isTrue();
         assertThat(r.dbaApproval()).isFalse();
@@ -59,10 +59,10 @@ class DbPrAnalyzerTest {
                 f("db/changes/add_col.sql", "added"));
         var r = DbPrAnalyzer.analyze(files, "dev01", "feature/1-a", Map.of(), Set.of("20261219000000"));
         assertThat(messages(r, "db/changes/V20261220100000__add_col.sql")).isEmpty();
-        assertThat(messages(r, "db/changes/V20261220110000__no_undo.sql").get(0)).contains("되돌리기 짝");
-        assertThat(messages(r, "db/changes/V20261201000000__old.sql").get(0)).contains("고치지 않습니다");
-        assertThat(messages(r, "db/changes/V20261219000000__dup.sql").get(0)).contains("이미 있습니다");
-        assertThat(messages(r, "db/changes/add_col.sql").get(0)).contains("이름 형식");
+        assertThat(messages(r, "db/changes/V20261220110000__no_undo.sql").get(0)).contains("Missing undo script");
+        assertThat(messages(r, "db/changes/V20261201000000__old.sql").get(0)).contains("can't be modified");
+        assertThat(messages(r, "db/changes/V20261219000000__dup.sql").get(0)).contains("already exists");
+        assertThat(messages(r, "db/changes/add_col.sql").get(0)).contains("Invalid file name");
     }
 
     @Test
@@ -91,9 +91,9 @@ class DbPrAnalyzerTest {
                 f("db/tests/ICAM/SP_A.sql", "added"),
                 f("db/tests/sp_a.sql", "added")), "dev01", "feature/1-a", Map.of(), Set.of());
         assertThat(r.dbaApproval()).isTrue();
-        assertThat(messages(r, "db/changes/V20261224100000__risk_drop_tb_a_x.sql")).anyMatch(m -> m.startsWith("WARN:파괴적 변경"));
-        assertThat(messages(r, "db/changes/U20261224100000__risk_drop_tb_a_x.sql")).noneMatch(m -> m.contains("파괴적"));
-        assertThat(messages(r, "db/tests/ICAM/SP_A.sql")).containsExactly("INFO:스모크 시험: db-pr 이 CI 스키마에서 실행하고 되돌립니다.");
+        assertThat(messages(r, "db/changes/V20261224100000__risk_drop_tb_a_x.sql")).anyMatch(m -> m.startsWith("WARN:Destructive change"));
+        assertThat(messages(r, "db/changes/U20261224100000__risk_drop_tb_a_x.sql")).noneMatch(m -> m.contains("Destructive"));
+        assertThat(messages(r, "db/tests/ICAM/SP_A.sql")).containsExactly("INFO:Smoke test: db-pr runs it in the CI schema and rolls it back.");
         assertThat(messages(r, "db/tests/sp_a.sql")).allMatch(m -> m.startsWith("ERROR:"));
         var plain = DbPrAnalyzer.analyze(List.of(f("db/changes/V20261224100000__add_x.sql", "added"), f("db/changes/U20261224100000__add_x.sql", "added")),
                 "dev01", "feature/1-a", Map.of(), Set.of());
@@ -103,7 +103,7 @@ class DbPrAnalyzerTest {
     @Test
     void 기준_데이터_이름_규칙() {
         var r = DbPrAnalyzer.analyze(List.of(f("db/seed/R__menu.sql", "modified"), f("db/seed/menu.sql", "added")), "dev01", "feature/1-a", Map.of(), Set.of());
-        assertThat(messages(r, "db/seed/R__menu.sql")).allMatch(m -> m.startsWith("INFO:기준 데이터"));
+        assertThat(messages(r, "db/seed/R__menu.sql")).allMatch(m -> m.startsWith("INFO:Seed data"));
         assertThat(messages(r, "db/seed/menu.sql")).allMatch(m -> m.startsWith("ERROR:"));
     }
 }

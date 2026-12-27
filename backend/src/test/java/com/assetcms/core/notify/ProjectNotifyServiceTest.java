@@ -26,7 +26,7 @@ class ProjectNotifyServiceTest {
                  "pull_request":{"number":7,"title":"계좌 조회","merged":true,"base":{"ref":"dev"},"head":{"ref":"feature/a"},"html_url":"http://g/pr/7"}}
                 """);
         String[] m = ProjectNotifyService.message("pull_request", root, "icam/icam-web");
-        assertEquals("[icam/icam-web] PR #7 병합됨: 계좌 조회", m[0]);
+        assertEquals("[icam/icam-web] PR #7 merged: 계좌 조회", m[0]);
         assertTrue(m[1].contains("dev ← feature/a"));
     }
 
@@ -34,9 +34,9 @@ class ProjectNotifyServiceTest {
     void onlyFailedRunsAndFixedBranchPushes() throws Exception {
         assertNull(ProjectNotifyService.message("workflow_run",
                 json.readTree("{\"action\":\"completed\",\"workflow_run\":{\"conclusion\":\"success\"}}"), "o/r"));
-        assertEquals("[o/r] 파이프라인 failure: build", ProjectNotifyService.message("workflow_run",
+        assertEquals("[o/r] Pipeline failure: build", ProjectNotifyService.message("workflow_run",
                 json.readTree("{\"action\":\"completed\",\"workflow_run\":{\"conclusion\":\"failure\",\"display_title\":\"build\"}}"), "o/r")[0]);
         assertNull(ProjectNotifyService.message("push", json.readTree("{\"ref\":\"refs/heads/feature/x\",\"commits\":[]}"), "o/r"));
-        assertEquals("[o/r] main 에 커밋 0건", ProjectNotifyService.message("push", json.readTree("{\"ref\":\"refs/heads/main\",\"commits\":[]}"), "o/r")[0]);
+        assertEquals("[o/r] 0 commit(s) pushed to main", ProjectNotifyService.message("push", json.readTree("{\"ref\":\"refs/heads/main\",\"commits\":[]}"), "o/r")[0]);
     }
 }

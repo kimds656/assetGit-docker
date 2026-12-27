@@ -19,6 +19,10 @@ public class NoticeService {
     static final Set<String> CHECKS = Set.of("db-drift", "db-overlay-report");
     /** 공지 대상 요청 PR 제목 표시. */
     static final String[] PR_MARKS = {"(SYNC)", "(RELOAD)", "(SNAPSHOT)", "(REBUILD)"};
+    /** DB 관리 요청 PR 제목 접두어. 웹훅이 제목으로 알아본다. */
+    public static final String DB_OPS_PREFIX = "[DB admin]";
+    /** 이전 버전이 만든(아직 열려 있을 수 있는) PR 제목 접두어. 웹훅·중복 검사에서 함께 받는다. */
+    public static final String LEGACY_DB_OPS_PREFIX = "[DB 관리]";
 
     private final NoticeMapper mapper;
     private final AssetTalkSender talk;
@@ -52,8 +56,8 @@ public class NoticeService {
             JsonNode pr = root.path("pull_request");
             String title = pr.path("title").asText("");
             if (!"closed".equals(root.path("action").asText()) || !pr.path("merged").asBoolean() || !isDbOpsTitle(title)) return;
-            publish(systemId, "DB_WORK", "WARN", "병합됨, 곧 실행: " + title,
-                    "dba 승인·병합이 끝났습니다. 파이프라인이 곧 실행합니다. 실행이 끝날 때까지 공용 작업 스키마(필요하면 기준 스키마) 사용을 멈추세요.",
+            publish(systemId, "DB_WORK", "WARN", "Merged, running soon: " + title,
+                    "Approved by dba and merged. The pipeline will run shortly. Stop using the shared work schema (and the base schema, if affected) until it finishes.",
                     "/repos/" + repo + "/pulls/" + pr.path("number").asText(), root.path("sender").path("login").asText("gitea"));
         } else if ("workflow_run".equals(event)) {
             JsonNode run = root.path("workflow_run");
@@ -69,30 +73,30 @@ public class NoticeService {
             }
             if (!WORKFLOWS.contains(name)) return;
             if ("db-deploy-prod".equals(name)) {
-                publish(systemId, "DB_PROD", ok ? "OK" : "ERROR", "운영 DB 반영 " + (ok ? "끝" : "실패(" + conclusion + ")") + " — " + repo,
-                        ok ? "릴리스 태그의 DB 변경이 운영 DB 에 들어갔습니다." : "운영 DB 반영이 멈췄습니다. 실행 기록을 확인하세요(저장소 밖 변경이면 흡수 후 다시 태그).",
+                publish(systemId, "DB_PROD", ok ? "OK" : "ERROR", "Production DB release " + (ok ? "done" : "failed (" + conclusion + ")") + " — " + repo,
+                        ok ? "The DB changes in the release tag were applied to the production DB." : "The production DB release stopped. Check the run log (if a change was made outside the repository, absorb it and tag again).",
                         "/repos/" + repo + "?tab=runs", "gitea");
                 return;
             }
-            publish(systemId, "DB_WORK", ok ? "OK" : "ERROR", name + (ok ? " 실행 끝" : " 실행 실패(" + conclusion + ")") + " — " + repo,
-                    ok ? "공용 작업 스키마를 다시 써도 됩니다. 개인 스키마는 다음 push(db-me) 때 맞춰집니다."
-                            : "실행 기록을 확인하세요. 실패한 표는 그대로 두었습니다.",
+            publish(systemId, "DB_WORK", ok ? "OK" : "ERROR", name + (ok ? " run finished" : " run failed (" + conclusion + ")") + " — " + repo,
+                    ok ? "You can use the shared work schema again. Personal schemas are updated on the next push (db-me)."
+                            : "Check the run log. Failed tables were left unchanged.",
                     "/repos/" + repo + "?tab=runs", "gitea");
         }
     }
 
     static String checkTitle(String name) {
-        return "db-drift".equals(name) ? "저장소 밖 DB 변경 발견" : "오래된 개인 스키마 덧씌움";
+        return "db-drift".equals(name) ? "DB changes found outside the repository" : "Stale personal schema overlays";
     }
 
     static String checkBody(String name) {
         return "db-drift".equals(name)
-                ? "매일 대조에서 기준 스키마(또는 운영) 원문이 저장소와 다릅니다. 흡수 PR(drift/dev)을 검토해 병합하거나, 닫고 되돌리세요."
-                : "공용과 다른 채로 오래 남은 개인 스키마 덧씌움이 있습니다. 실행 기록에서 이름을 보고 병합하거나 db overlay clean --all 로 푸세요.";
+                ? "The daily comparison found that the base schema (or production) source differs from the repository. Review and merge the absorb PR (drift/dev), or close it and revert."
+                : "Some personal schema overlays have differed from the shared work schema for a long time. Find them in the run log and merge them, or remove them with db overlay clean --all.";
     }
 
     static boolean isDbOpsTitle(String title) {
-        if (!title.startsWith("[DB 관리]")) return false;
+        if (!title.startsWith(DB_OPS_PREFIX) && !title.startsWith(LEGACY_DB_OPS_PREFIX)) return false;
         for (String m : PR_MARKS) if (title.endsWith(m)) return true;
         return false;
     }
@@ -104,7 +108,7 @@ public class NoticeService {
     }
 
     static String levelText(String level) {
-        return switch (level) { case "WARN" -> "공지"; case "OK" -> "완료"; case "ERROR" -> "실패"; default -> "알림"; };
+        return switch (level) { case "WARN" -> "Notice"; case "OK" -> "Done"; case "ERROR" -> "Failed"; default -> "Info"; };
     }
 
     private static String cut(String s, int n) { return s == null ? null : s.length() > n ? s.substring(0, n) : s; }

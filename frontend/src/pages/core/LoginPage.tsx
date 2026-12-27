@@ -23,7 +23,7 @@ export default function LoginPage() {
     try {
       setUser(await post<CurrentUser>('/auth/login', v));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '로그인하지 못했습니다.');
+      setError(e instanceof ApiError ? e.message : 'Sign-in failed.');
     } finally {
       setBusy(false);
     }
@@ -31,16 +31,16 @@ export default function LoginPage() {
 
   return (
     <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 120 }}>
-      <Card title="asset-cms 로그인" style={{ width: 360 }}>
+      <Card title="Sign in to asset-cms" style={{ width: 360 }}>
         {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} />}
         <Form form={form} layout="vertical" onFinish={submit}>
-          <Form.Item name="username" label="아이디" rules={[{ required: true }]}>
+          <Form.Item name="username" label="Username" rules={[{ required: true }]}>
             <Input autoComplete="username" autoFocus />
           </Form.Item>
-          <Form.Item name="password" label="비밀번호" rules={[{ required: true }]}>
+          <Form.Item name="password" label="Password" rules={[{ required: true }]}>
             <Input.Password autoComplete="current-password" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={busy}>로그인</Button>
+          <Button type="primary" htmlType="submit" block loading={busy}>Sign in</Button>
         </Form>
       </Card>
     </div>

@@ -14,13 +14,13 @@ public final class RepoNames {
 
     public static void check(String owner, String repo) {
         if (!NAME.matcher(owner).matches() || !NAME.matcher(repo).matches() || owner.contains("..") || repo.contains("..")) {
-            throw bad("저장소 이름이 올바르지 않습니다.");
+            throw bad("Invalid repository name.");
         }
     }
 
     /** Gitea 조직·사용자 이름. */
     public static String org(String org) {
-        if (org == null || !NAME.matcher(org).matches() || org.contains("..")) throw bad("조직 이름이 올바르지 않습니다.");
+        if (org == null || !NAME.matcher(org).matches() || org.contains("..")) throw bad("Invalid organization name.");
         return org;
     }
 
@@ -30,7 +30,7 @@ public final class RepoNames {
     }
 
     public static String sha(String sha) {
-        if (sha == null || !SHA.matcher(sha).matches()) throw bad("커밋 ID가 올바르지 않습니다.");
+        if (sha == null || !SHA.matcher(sha).matches()) throw bad("Invalid commit SHA.");
         return sha;
     }
 
@@ -38,7 +38,7 @@ public final class RepoNames {
     public static String ref(String ref) {
         if (ref == null || ref.isBlank()) return null;
         if (ref.length() > 200 || ref.contains("..") || ref.startsWith("/") || unsafe(ref)) {
-            throw bad("브랜치 이름이 올바르지 않습니다.");
+            throw bad("Invalid branch name.");
         }
         return ref;
     }
@@ -48,9 +48,9 @@ public final class RepoNames {
         if (path == null || path.isBlank()) return "";
         String p = path.startsWith("/") ? path.substring(1) : path;
         for (String part : p.split("/")) {
-            if (part.isEmpty() || part.equals(".") || part.equals("..")) throw bad("파일 경로가 올바르지 않습니다.");
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) throw bad("Invalid file path.");
         }
-        if (p.length() > 500 || unsafe(p)) throw bad("파일 경로가 올바르지 않습니다.");
+        if (p.length() > 500 || unsafe(p)) throw bad("Invalid file path.");
         return p;
     }
 

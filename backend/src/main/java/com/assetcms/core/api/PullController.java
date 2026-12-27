@@ -64,7 +64,7 @@ public class PullController {
                                  @RequestParam(defaultValue = "open") String state,
                                  @RequestParam(defaultValue = "1") int page) {
         RepoNames.check(owner, repo);
-        if (!STATES.contains(state)) throw bad("state 는 open·closed·all 입니다.");
+        if (!STATES.contains(state)) throw bad("state must be open, closed or all.");
         return current.gitea().page(base(owner, repo) + "/pulls",
                 Map.of("state", state, "page", Math.max(page, 1), "limit", 20, "sort", "recentupdate"));
     }
@@ -139,10 +139,10 @@ public class PullController {
         RepoNames.check(owner, repo);
         String baseRef = RepoNames.ref(req.base());
         String headRef = RepoNames.ref(req.head());
-        if (baseRef == null || headRef == null) throw bad("기준 브랜치와 작업 브랜치를 고르세요.");
-        if (baseRef.equals(headRef)) throw bad("기준 브랜치와 작업 브랜치가 같습니다.");
+        if (baseRef == null || headRef == null) throw bad("Choose a base branch and a compare branch.");
+        if (baseRef.equals(headRef)) throw bad("The base and compare branches are the same.");
         String title = req.title() == null ? "" : req.title().strip();
-        if (title.isEmpty() || title.length() > 255) throw bad("제목을 넣으세요(255자 이내).");
+        if (title.isEmpty() || title.length() > 255) throw bad("Enter a title (up to 255 characters).");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("base", baseRef);
         body.put("head", headRef);
@@ -158,7 +158,7 @@ public class PullController {
                             @RequestBody CommentRequest req) {
         RepoNames.check(owner, repo);
         String b = req.body() == null ? "" : req.body().strip();
-        if (b.isEmpty()) throw bad("내용을 넣으세요.");
+        if (b.isEmpty()) throw bad("Comment can't be empty.");
         return current.gitea().post(base(owner, repo) + "/issues/" + num(n) + "/comments", Map.of("body", b));
     }
 
@@ -167,9 +167,9 @@ public class PullController {
     public JsonNode review(@PathVariable String owner, @PathVariable String repo, @PathVariable long n,
                            @RequestBody ReviewRequest req) {
         RepoNames.check(owner, repo);
-        if (req.event() == null || !REVIEW_EVENTS.contains(req.event())) throw bad("리뷰 종류가 올바르지 않습니다.");
+        if (req.event() == null || !REVIEW_EVENTS.contains(req.event())) throw bad("Invalid review type.");
         String b = req.body() == null ? "" : req.body();
-        if (!"APPROVED".equals(req.event()) && b.isBlank()) throw bad("변경 요청·의견에는 내용을 넣으세요.");
+        if (!"APPROVED".equals(req.event()) && b.isBlank()) throw bad("Add a comment when requesting changes or commenting.");
         JsonNode r = current.gitea().post(base(owner, repo) + "/pulls/" + num(n) + "/reviews", Map.of("event", req.event(), "body", b));
         record("PR_REVIEW", owner, repo, n, Map.of("event", req.event()));
         return r;
@@ -181,7 +181,7 @@ public class PullController {
                                      @RequestBody MergeRequest req) {
         RepoNames.check(owner, repo);
         String style = req.style() == null ? "squash" : req.style();
-        if (!MERGE_STYLES.contains(style)) throw bad("병합 방식이 올바르지 않습니다.");
+        if (!MERGE_STYLES.contains(style)) throw bad("Invalid merge style.");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("Do", style);
         body.put("delete_branch_after_merge", Boolean.TRUE.equals(req.deleteBranch()));
@@ -191,7 +191,7 @@ public class PullController {
         } catch (GiteaException e) {
             if (e.status() == 405) {
                 throw new ApiException(HttpStatus.CONFLICT, "E_NOT_MERGEABLE",
-                        "아직 병합할 수 없습니다(승인·검사·충돌 확인)" + (e.getMessage() != null ? ": " + e.getMessage() : "."));
+                        "This pull request can't be merged yet (check approvals, status checks and conflicts)" + (e.getMessage() != null ? ": " + e.getMessage() : "."));
             }
             throw e;
         }
@@ -241,7 +241,7 @@ public class PullController {
     }
 
     private static long num(long n) {
-        if (n <= 0) throw bad("PR 번호가 올바르지 않습니다.");
+        if (n <= 0) throw bad("Invalid pull request number.");
         return n;
     }
 

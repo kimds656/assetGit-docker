@@ -12,8 +12,8 @@ interface GiteaInfo { login: string; email: string; fullName: string; siteAdmin:
 interface View { user: Row; roles: string[]; gitea: GiteaInfo | null }
 interface ListRes { users: View[]; giteaOnly: GiteaInfo[]; giteaError: string | null }
 
-const STATUS: Record<string, [string, string]> = { PENDING: ['가입 대기', 'gold'], ACTIVE: ['사용', 'green'], INACTIVE: ['중지', 'default'] };
-const ROLE_LABEL: Record<string, string> = { PORTAL_ADMIN: '포털 관리자', AUDITOR: '감사' };
+const STATUS: Record<string, [string, string]> = { PENDING: ['Pending', 'gold'], ACTIVE: ['Active', 'green'], INACTIVE: ['Suspended', 'default'] };
+const ROLE_LABEL: Record<string, string> = { PORTAL_ADMIN: 'Portal admin', AUDITOR: 'Auditor' };
 
 /** SCM-900 관리 → 사용자: 승인·추가·이메일·역할·사용 중지 + 조직 팀 배정. */
 export default function UsersPage() {
@@ -27,35 +27,35 @@ export default function UsersPage() {
   const pending = (list.data?.users ?? []).filter((v) => v.user.status === 'PENDING').length;
   return (
     <Space direction="vertical" style={{ width: '100%' }} size="middle">
-      <Typography.Title level={4} style={{ margin: 0 }}>사용자</Typography.Title>
-      {list.data?.giteaError && <Alert type="warning" message={`Gitea 계정 정보를 읽지 못했습니다: ${list.data.giteaError}`} />}
+      <Typography.Title level={4} style={{ margin: 0 }}>Users</Typography.Title>
+      {list.data?.giteaError && <Alert type="warning" message={`Could not read Gitea accounts: ${list.data.giteaError}`} />}
       {list.isError && <Alert type="error" message={(list.error as Error).message} />}
       <Space wrap>
         <Radio.Group value={filter} onChange={(e) => setFilter(e.target.value)} optionType="button"
-          options={[{ value: 'all', label: '전체' }, { value: 'PENDING', label: `가입 대기 ${pending || ''}` }, { value: 'ACTIVE', label: '사용' }, { value: 'INACTIVE', label: '중지' }]} />
-        <Input.Search allowClear placeholder="아이디·이름·이메일" onSearch={setQ} style={{ width: 260 }} />
-        <GreenButton onClick={() => setEdit('new')}>사용자 추가</GreenButton>
+          options={[{ value: 'all', label: 'All' }, { value: 'PENDING', label: `Pending ${pending || ''}` }, { value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Suspended' }]} />
+        <Input.Search allowClear placeholder="Username, name or email" onSearch={setQ} style={{ width: 260 }} />
+        <GreenButton onClick={() => setEdit('new')}>Add user</GreenButton>
       </Space>
       <Table<View> rowKey={(v) => v.user.userId} size="small" loading={list.isLoading} dataSource={rows} pagination={{ pageSize: 30 }}
         columns={[
-          { title: '로그인 아이디', render: (_, v) => <><b>{v.user.loginName}</b> <Tag>{v.user.source}</Tag></> },
-          { title: '이름', render: (_, v) => v.user.displayName },
-          { title: '이메일', render: (_, v) => <>{v.user.email}{v.gitea && v.user.email && v.gitea.email !== v.user.email && <Tag color="orange" style={{ marginLeft: 4 }}>Gitea: {v.gitea.email}</Tag>}</> },
-          { title: 'Gitea 아이디', render: (_, v) => v.user.giteaUsername ? <>{v.user.giteaUsername}{!v.gitea && <Tag color="red" style={{ marginLeft: 4 }}>Gitea 계정 없음</Tag>}{v.gitea?.prohibitLogin && <Tag style={{ marginLeft: 4 }}>로그인 금지</Tag>}</> : <span style={{ color: gh.muted }}>승인 때 정함</span> },
-          { title: '역할', render: (_, v) => v.roles.map((r) => <Tag key={r} color="red">{ROLE_LABEL[r] ?? r}</Tag>) },
-          { title: '상태', width: 90, render: (_, v) => <Tag color={STATUS[v.user.status]?.[1]}>{STATUS[v.user.status]?.[0] ?? v.user.status}</Tag> },
-          { title: '마지막 Gitea 사용', width: 130, render: (_, v) => ago(v.gitea?.lastLogin && !v.gitea.lastLogin.startsWith('0001') ? v.gitea.lastLogin : null) },
+          { title: 'Login', render: (_, v) => <><b>{v.user.loginName}</b> <Tag>{v.user.source}</Tag></> },
+          { title: 'Name', render: (_, v) => v.user.displayName },
+          { title: 'Email', render: (_, v) => <>{v.user.email}{v.gitea && v.user.email && v.gitea.email !== v.user.email && <Tag color="orange" style={{ marginLeft: 4 }}>Gitea: {v.gitea.email}</Tag>}</> },
+          { title: 'Gitea username', render: (_, v) => v.user.giteaUsername ? <>{v.user.giteaUsername}{!v.gitea && <Tag color="red" style={{ marginLeft: 4 }}>No Gitea account</Tag>}{v.gitea?.prohibitLogin && <Tag style={{ marginLeft: 4 }}>Login prohibited</Tag>}</> : <span style={{ color: gh.muted }}>Set on approval</span> },
+          { title: 'Roles', render: (_, v) => v.roles.map((r) => <Tag key={r} color="red">{ROLE_LABEL[r] ?? r}</Tag>) },
+          { title: 'Status', width: 90, render: (_, v) => <Tag color={STATUS[v.user.status]?.[1]}>{STATUS[v.user.status]?.[0] ?? v.user.status}</Tag> },
+          { title: 'Last Gitea login', width: 130, render: (_, v) => ago(v.gitea?.lastLogin && !v.gitea.lastLogin.startsWith('0001') ? v.gitea.lastLogin : null) },
           { title: '', width: 170, render: (_, v) => (
             <Space>
-              <Button size="small" type={v.user.status === 'PENDING' ? 'primary' : 'default'} onClick={() => setEdit(v)}>{v.user.status === 'PENDING' ? '승인' : '고치기'}</Button>
-              {v.user.giteaUsername && <Button size="small" onClick={() => setTeamsFor(v)}>팀</Button>}
+              <Button size="small" type={v.user.status === 'PENDING' ? 'primary' : 'default'} onClick={() => setEdit(v)}>{v.user.status === 'PENDING' ? 'Approve' : 'Edit'}</Button>
+              {v.user.giteaUsername && <Button size="small" onClick={() => setTeamsFor(v)}>Teams</Button>}
             </Space>) },
         ]} />
       {(list.data?.giteaOnly.length ?? 0) > 0 && (
-        <Box title={`Gitea 에만 있는 계정 ${list.data!.giteaOnly.length}`}>
-          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>asset-cms 로그인과 연결되지 않은 계정입니다(서비스 계정·옛 계정). 연결하려면 "사용자 추가"에서 같은 Gitea 아이디로 등록하세요.</Typography.Paragraph>
+        <Box title={`Gitea-only accounts ${list.data!.giteaOnly.length}`}>
+          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>Accounts not linked to an asset-cms login (service or old accounts). To link one, use "Add user" with the same Gitea username.</Typography.Paragraph>
           <Table<GiteaInfo> rowKey="login" size="small" pagination={false} dataSource={list.data!.giteaOnly}
-            columns={[{ title: 'Gitea 아이디', dataIndex: 'login' }, { title: '이름', dataIndex: 'fullName' }, { title: '이메일', dataIndex: 'email' }, { title: '사이트 관리자', render: (_, u) => u.siteAdmin && <Tag color="red">예</Tag> }]} />
+            columns={[{ title: 'Gitea username', dataIndex: 'login' }, { title: 'Name', dataIndex: 'fullName' }, { title: 'Email', dataIndex: 'email' }, { title: 'Site admin', render: (_, u) => u.siteAdmin && <Tag color="red">Yes</Tag> }]} />
         </Box>
       )}
       {edit && <UserModal view={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
@@ -79,41 +79,41 @@ function UserModal({ view, onClose }: { view: View | null; onClose: () => void }
       if (!body.password) delete body.password;
       return api(`/admin/users/${u!.userId}`, { method: 'PATCH', body: JSON.stringify(body) });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin', 'users'] }); message.success('저장했습니다'); onClose(); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin', 'users'] }); message.success('Saved'); onClose(); },
     onError: (e: Error) => message.error(e.message),
   });
   const init = u
     ? { displayName: u.displayName, email: u.email, giteaUsername: u.giteaUsername ?? u.loginName.split('@')[0], roles: view!.roles, status: u.status }
     : { source: 'AD', roles: [] };
-  const title = mode === 'new' ? '사용자 추가' : mode === 'approve' ? `가입 승인: ${u!.loginName}` : `사용자: ${u!.loginName}`;
+  const title = mode === 'new' ? 'Add user' : mode === 'approve' ? `Approve sign-up: ${u!.loginName}` : `User: ${u!.loginName}`;
   return (
-    <Modal open title={title} onCancel={onClose} onOk={() => form.submit()} confirmLoading={save.isPending} okText={mode === 'approve' ? '승인' : '저장'}>
+    <Modal open title={title} onCancel={onClose} onOk={() => form.submit()} confirmLoading={save.isPending} okText={mode === 'approve' ? 'Approve' : 'Save'}>
       <Form form={form} layout="vertical" initialValues={init} onFinish={save.mutate}>
         {mode === 'new' && (
           <>
-            <Form.Item name="source" label="계정 종류">
-              <Radio.Group options={[{ value: 'AD', label: '사내 AD(AD 비밀번호로 로그인)' }, { value: 'LOCAL', label: '자체 계정(협력사 등)' }]} />
+            <Form.Item name="source" label="Account type">
+              <Radio.Group options={[{ value: 'AD', label: 'Corporate AD (sign in with AD password)' }, { value: 'LOCAL', label: 'Local account (contractors, etc.)' }]} />
             </Form.Item>
-            <Form.Item name="loginName" label="로그인 아이디(AD 는 AD 아이디 그대로)" rules={[{ required: true, pattern: /^[a-z0-9][a-z0-9._@-]{1,99}$/, message: '영문 소문자·숫자·. _ - @' }]}><Input /></Form.Item>
+            <Form.Item name="loginName" label="Login (for AD, use the AD username as is)" rules={[{ required: true, pattern: /^[a-z0-9][a-z0-9._@-]{1,99}$/, message: 'Lowercase letters, digits, . _ - @' }]}><Input /></Form.Item>
           </>
         )}
-        <Form.Item name="displayName" label="이름"><Input /></Form.Item>
-        <Form.Item name="email" label="이메일(Gitea 알림이 이 주소로 갑니다)" rules={[{ required: true, type: 'email' }]}><Input /></Form.Item>
-        <Form.Item name="giteaUsername" label="Gitea 아이디(정하면 바꿀 수 없음)" rules={[{ required: true, pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,38}[A-Za-z0-9]$/, message: '영문·숫자·. _ - 2~40자' }]}>
+        <Form.Item name="displayName" label="Name"><Input /></Form.Item>
+        <Form.Item name="email" label="Email (Gitea notifications go to this address)" rules={[{ required: true, type: 'email' }]}><Input /></Form.Item>
+        <Form.Item name="giteaUsername" label="Gitea username (cannot be changed later)" rules={[{ required: true, pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,38}[A-Za-z0-9]$/, message: '2–40 letters, digits, . _ -' }]}>
           <Input disabled={mode === 'edit'} />
         </Form.Item>
-        <Form.Item name="roles" label="역할"><Checkbox.Group options={[{ value: 'PORTAL_ADMIN', label: '포털 관리자' }, { value: 'AUDITOR', label: '감사(기록 보기)' }]} /></Form.Item>
+        <Form.Item name="roles" label="Roles"><Checkbox.Group options={[{ value: 'PORTAL_ADMIN', label: 'Portal admin' }, { value: 'AUDITOR', label: 'Auditor (view records)' }]} /></Form.Item>
         {mode === 'edit' && (
-          <Form.Item name="status" label="상태"><Radio.Group disabled={u!.loginName === me?.loginName} options={[{ value: 'ACTIVE', label: '사용' }, { value: 'INACTIVE', label: '중지(asset-cms·Gitea 로그인 막음)' }]} /></Form.Item>
+          <Form.Item name="status" label="Status"><Radio.Group disabled={u!.loginName === me?.loginName} options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Suspended (blocks asset-cms and Gitea login)' }]} /></Form.Item>
         )}
         <Form.Item noStyle shouldUpdate>
           {({ getFieldValue }) => ((mode === 'new' && getFieldValue('source') === 'LOCAL') || (mode === 'edit' && u!.source === 'LOCAL')) && (
-            <Form.Item name="password" label={mode === 'edit' ? '새 비밀번호(바꿀 때만)' : '비밀번호'} rules={[{ required: mode === 'new', min: 10, message: '영문·숫자 섞어 10자 이상' }]}>
+            <Form.Item name="password" label={mode === 'edit' ? 'New password (only to change)' : 'Password'} rules={[{ required: mode === 'new', min: 10, message: 'At least 10 characters, mixing letters and digits' }]}>
               <Input.Password autoComplete="new-password" />
             </Form.Item>
           )}
         </Form.Item>
-        {u && <Typography.Text type="secondary" style={{ fontSize: 12 }}>가입 {fmtTime(u.createdAt)}{u.approvedBy && ` · 승인 ${u.approvedBy} ${fmtTime(u.approvedAt)}`}</Typography.Text>}
+        {u && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Signed up {fmtTime(u.createdAt)}{u.approvedBy && ` · approved by ${u.approvedBy} ${fmtTime(u.approvedAt)}`}</Typography.Text>}
       </Form>
     </Modal>
   );
@@ -138,13 +138,13 @@ function TeamsModal({ view, onClose }: { view: View; onClose: () => void }) {
     onError: (e: Error) => message.error(e.message),
   });
   return (
-    <Modal open title={`팀 배정: ${login}`} onCancel={onClose} footer={<Button onClick={onClose}>닫기</Button>}>
-      <Select style={{ width: '100%', marginBottom: 12 }} placeholder="조직" value={org} onChange={setOrg} options={(orgs.data ?? []).map((o) => ({ value: o.username, label: o.username }))} />
+    <Modal open title={`Team membership: ${login}`} onCancel={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+      <Select style={{ width: '100%', marginBottom: 12 }} placeholder="Organization" value={org} onChange={setOrg} options={(orgs.data ?? []).map((o) => ({ value: o.username, label: o.username }))} />
       <Table<GTeam> rowKey="id" size="small" pagination={false} loading={teams.isLoading || member.isLoading} dataSource={teams.data}
         columns={[
-          { title: '팀', dataIndex: 'name' },
-          { title: '권한', dataIndex: 'permission', width: 90 },
-          { title: '소속', width: 80, render: (_, t) => <Checkbox checked={!!member.data?.[t.id]} onChange={(e) => toggle.mutate({ t, on: e.target.checked })} /> },
+          { title: 'Team', dataIndex: 'name' },
+          { title: 'Permission', dataIndex: 'permission', width: 90 },
+          { title: 'Member', width: 80, render: (_, t) => <Checkbox checked={!!member.data?.[t.id]} onChange={(e) => toggle.mutate({ t, on: e.target.checked })} /> },
         ]} />
     </Modal>
   );

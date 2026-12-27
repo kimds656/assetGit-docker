@@ -48,8 +48,8 @@ public class SystemAdminController {
         TEAMS.put("release", "write");
     }
     private static final Map<String, String> TEAM_DESC = Map.of(
-            "developers", "개발", "db-approvers", "DB 변경 PR 승인(2명 이상)", "admins", "보호 파일 변경 병합",
-            "dba", "db/admin·db/config·risk 변경 승인", "release", "릴리스 태그(운영 반영)");
+            "developers", "Developers", "db-approvers", "Approve DB change PRs (2+ members)", "admins", "Merge protected file changes",
+            "dba", "Approve db/admin, db/config and risk changes", "release", "Release tags (production release)");
     private static final List<String> UNITS = List.of("repo.code", "repo.issues", "repo.pulls", "repo.releases",
             "repo.wiki", "repo.projects", "repo.actions");
 
@@ -83,13 +83,13 @@ public class SystemAdminController {
         String id = trim(in.systemId());
         String org = trim(in.giteaOrg());
         String name = trim(in.name());
-        if (id == null || !ID.matcher(id).matches()) throw bad("E_SYSTEM_ID", "시스템 아이디는 영문 소문자로 시작하고 소문자·숫자·_ - 2~30자입니다(예: icam).");
+        if (id == null || !ID.matcher(id).matches()) throw bad("E_SYSTEM_ID", "System ID must be 2-30 characters, start with a lowercase letter, and contain only lowercase letters, digits, '_', '-' (e.g. icam).");
         if (org == null) org = id;
-        if (!ORG.matcher(org).matches()) throw bad("E_ORG", "Gitea 조직 이름은 영문·숫자·. _ - 입니다.");
-        if (name == null || name.length() > 100) throw bad("E_NAME", "시스템 이름을 넣으세요(100자 이하).");
+        if (!ORG.matcher(org).matches()) throw bad("E_ORG", "Gitea organization name may only contain letters, digits, '.', '_', '-'.");
+        if (name == null || name.length() > 100) throw bad("E_NAME", "Enter a system name (up to 100 characters).");
         String dbKind = dbKind(in.dbKind());
-        if (systems.find(id) != null) throw new ApiException(HttpStatus.CONFLICT, "E_SYSTEM_EXISTS", "시스템 " + id + " 이(가) 이미 있습니다.");
-        if (systems.findByOrg(org) != null) throw new ApiException(HttpStatus.CONFLICT, "E_ORG_USED", "조직 " + org + " 은(는) 다른 시스템에 이미 연결돼 있습니다.");
+        if (systems.find(id) != null) throw new ApiException(HttpStatus.CONFLICT, "E_SYSTEM_EXISTS", "System " + id + " already exists.");
+        if (systems.findByOrg(org) != null) throw new ApiException(HttpStatus.CONFLICT, "E_ORG_USED", "Organization " + org + " is already linked to another target system.");
         String tpl = trim(in.templateRepo()) != null ? trim(in.templateRepo()) : org + "-template";
 
         GiteaClient.Calls g = gitea.admin();
@@ -120,11 +120,11 @@ public class SystemAdminController {
     @Transactional
     public SystemAdminRow update(@PathVariable String id, @RequestBody Input in) {
         String actor = admin.require();
-        if (systems.find(id) == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_SYSTEM", "시스템이 없습니다: " + id);
+        if (systems.find(id) == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_SYSTEM", "Target system not found: " + id);
         String name = trim(in.name());
-        if (name == null || name.length() > 100) throw bad("E_NAME", "시스템 이름을 넣으세요(100자 이하).");
+        if (name == null || name.length() > 100) throw bad("E_NAME", "Enter a system name (up to 100 characters).");
         String status = in.status() == null ? "ACTIVE" : in.status();
-        if (!status.equals("ACTIVE") && !status.equals("INACTIVE")) throw bad("E_STATUS", "상태는 ACTIVE·INACTIVE 입니다.");
+        if (!status.equals("ACTIVE") && !status.equals("INACTIVE")) throw bad("E_STATUS", "Status must be ACTIVE or INACTIVE.");
         String dbKind = dbKind(in.dbKind());
         systems.update(id, name, trim(in.templateRepo()), status);
         systems.upsertDbConfig(id, dbKind, actor);
@@ -165,7 +165,7 @@ public class SystemAdminController {
         String k = trim(v);
         if (k == null) return null;
         k = k.toLowerCase(java.util.Locale.ROOT);
-        if (!DB_KINDS.contains(k)) throw bad("E_DB_KIND", "DB 종류는 tibero·oracle·postgresql 중 하나입니다.");
+        if (!DB_KINDS.contains(k)) throw bad("E_DB_KIND", "DB type must be one of tibero, oracle, postgresql.");
         return k;
     }
 

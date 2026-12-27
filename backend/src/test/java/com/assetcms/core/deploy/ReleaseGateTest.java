@@ -37,7 +37,7 @@ class ReleaseGateTest {
     void notesRequiredAndTagMessageNamesBothPeople() {
         assertThrows(ApiException.class, () -> ReleaseGate.notes("  "));
         String m = ReleaseGate.tagMessage(row("REQUESTED"), "lead01");
-        assertTrue(m.contains("요청: dev01") && m.contains("승인: lead01") && m.contains("정산 수수료"), m);
+        assertTrue(m.contains("Requested by: dev01") && m.contains("Approved by: lead01") && m.contains("정산 수수료"), m);
     }
 
     private static ReleaseRequestRow row(String status) {

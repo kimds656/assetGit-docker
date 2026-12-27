@@ -14,8 +14,8 @@ export default function WatchStar({ owner, repo, stars, watchers }: { owner: str
   const starM = useMutation({ mutationFn: () => (star.data ? g.del(`/user/starred/${enc(owner)}/${enc(repo)}`) : g.put(`/user/starred/${enc(owner)}/${enc(repo)}`)), onSuccess: refresh });
   return (
     <Space size={4}>
-      <Button size="small" loading={watch.isPending} onClick={() => watch.mutate()}>{sub.data?.subscribed ? '지켜보기 중' : '지켜보기'} {watchers ?? ''}</Button>
-      <Button size="small" loading={starM.isPending} onClick={() => starM.mutate()}>{star.data ? '★ 별표함' : '☆ 별표'} {stars ?? ''}</Button>
+      <Button size="small" loading={watch.isPending} onClick={() => watch.mutate()}>{sub.data?.subscribed ? 'Unwatch' : 'Watch'} {watchers ?? ''}</Button>
+      <Button size="small" loading={starM.isPending} onClick={() => starM.mutate()}>{star.data ? '★ Unstar' : '☆ Star'} {stars ?? ''}</Button>
     </Space>
   );
 }

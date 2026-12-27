@@ -51,17 +51,17 @@ public class DbToolController {
         if (login == null) throw unauthorized();
         SystemRow s = systems.find(systemId);
         if (s == null || !"ACTIVE".equals(s.status()) || !systems.enabledExtensions(systemId).contains("dbconfig")) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "없는 시스템이거나 DB 형상 기능이 꺼져 있습니다.");
+            throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Target system not found, or DB configuration management is disabled.");
         }
         boolean member = false;
         for (JsonNode o : me.page("/user/orgs", Map.of("limit", 50)).items()) {
             if (s.giteaOrg().equals(o.path("username").asText())) member = true;
         }
-        if (!member) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "이 시스템에 속해 있지 않습니다.");
+        if (!member) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "You are not a member of this target system.");
         return new ToolLocks(login, locks.list(systemId));
     }
 
     private static ApiException unauthorized() {
-        return new ApiException(HttpStatus.UNAUTHORIZED, "E_TOKEN", "토큰이 맞지 않습니다.");
+        return new ApiException(HttpStatus.UNAUTHORIZED, "E_TOKEN", "Invalid token.");
     }
 }

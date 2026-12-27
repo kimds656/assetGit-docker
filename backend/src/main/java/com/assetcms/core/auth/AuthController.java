@@ -52,17 +52,17 @@ public class AuthController {
             authManager.authenticate(new UsernamePasswordAuthenticationToken(login, body.password()));
         } catch (AuthenticationException e) {
             audit.record(login, "LOGIN_FAIL", null, null, Map.of());
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "E_BAD_CREDENTIALS", "아이디 또는 비밀번호가 맞지 않습니다.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "E_BAD_CREDENTIALS", "Incorrect username or password.");
         }
 
         UserMapper.UserRow row = users.findByLogin(login);
         if (row == null) {
             users.insertPending(login, "AD");
             audit.record(login, "SIGNUP_PENDING", null, null, Map.of());
-            throw new ApiException(HttpStatus.FORBIDDEN, "E_PENDING", "가입 대기 중입니다. 관리자 승인 뒤 사용할 수 있습니다.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "E_PENDING", "Your account is pending approval. You can sign in after an admin approves it.");
         }
         if (!"ACTIVE".equals(row.status()) || row.giteaUsername() == null) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "E_INACTIVE", "사용할 수 없는 계정입니다(" + row.status() + ").");
+            throw new ApiException(HttpStatus.FORBIDDEN, "E_INACTIVE", "This account can't be used (" + row.status() + ").");
         }
 
         var roles = users.roles(row.userId());

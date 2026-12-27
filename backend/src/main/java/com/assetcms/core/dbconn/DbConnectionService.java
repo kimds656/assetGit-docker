@@ -70,7 +70,7 @@ public class DbConnectionService {
     @Transactional
     public View create(Input in, String actor) {
         validate(in);
-        if (blank(in.password())) throw bad("E_PASSWORD_REQUIRED", "비밀번호를 넣어 주세요.");
+        if (blank(in.password())) throw bad("E_PASSWORD_REQUIRED", "Enter a password.");
         long id = mapper.insert(toRow(null, in, cipher.encrypt(in.password()), actor));
         audit.record(actor, "DB_CONN_CREATE", in.systemId(), "db-connection:" + id, describe(in, true));
         return View.of(mapper.find(id));
@@ -79,7 +79,7 @@ public class DbConnectionService {
     @Transactional
     public View update(long id, Input in, String actor) {
         DbConnectionRow before = require(id);
-        if (!before.systemId().equals(in.systemId())) throw bad("E_SYSTEM_FIXED", "시스템은 바꿀 수 없습니다. 새로 만드세요.");
+        if (!before.systemId().equals(in.systemId())) throw bad("E_SYSTEM_FIXED", "The target system can't be changed. Create a new connection instead.");
         validate(in);
         String enc = blank(in.password()) ? null : cipher.encrypt(in.password());
         mapper.update(toRow(id, in, enc, actor));
@@ -116,7 +116,7 @@ public class DbConnectionService {
     public JdbcProbe.Result testUnsaved(Long id, Input in, String actor) {
         String pw = in.password();
         if (blank(pw) && id != null) pw = cipher.decrypt(require(id).passwordEnc());
-        if (blank(in.jdbcUrl()) || blank(in.username())) throw bad("E_INPUT", "주소와 계정을 넣어 주세요.");
+        if (blank(in.jdbcUrl()) || blank(in.username())) throw bad("E_INPUT", "Enter the URL and username.");
         JdbcProbe.Result res = probe.test(in.jdbcUrl(), in.username(), pw);
         audit.record(actor, "DB_CONN_TEST", in.systemId(), id == null ? "db-connection:new" : "db-connection:" + id,
                 Map.of("ok", res.ok()));
@@ -128,7 +128,7 @@ public class DbConnectionService {
     public Map<String, Object> syncToGitea(long id, String actor) {
         DbConnectionRow r = require(id);
         if (r.syncTarget() == null || "NONE".equals(r.syncTarget())) {
-            throw bad("E_NO_SYNC_TARGET", "반영 대상이 '반영 안 함'입니다.");
+            throw bad("E_NO_SYNC_TARGET", "Sync target is NONE.");
         }
         SystemRow sys = systems.find(r.systemId());
         String base = "REPO".equals(kind(r.syncTarget()))
@@ -147,23 +147,23 @@ public class DbConnectionService {
     }
 
     private void validate(Input in) {
-        if (blank(in.systemId()) || systems.find(in.systemId()) == null) throw bad("E_SYSTEM", "등록된 시스템이 아닙니다.");
-        if (!ENVS.contains(in.envCode())) throw bad("E_ENV", "용도는 " + ENVS + " 중 하나입니다.");
-        if (!DB_TYPES.contains(in.dbType())) throw bad("E_DB_TYPE", "DB 종류는 " + DB_TYPES + " 중 하나입니다.");
-        if (blank(in.jdbcUrl()) || !in.jdbcUrl().startsWith("jdbc:")) throw bad("E_URL", "JDBC 주소는 jdbc: 로 시작합니다.");
-        if (in.jdbcUrl().toLowerCase().contains("password")) throw bad("E_URL_SECRET", "비밀번호는 주소에 넣지 말고 비밀번호 칸에 넣어 주세요.");
-        if (blank(in.username())) throw bad("E_USER", "계정을 넣어 주세요.");
+        if (blank(in.systemId()) || systems.find(in.systemId()) == null) throw bad("E_SYSTEM", "Not a registered target system.");
+        if (!ENVS.contains(in.envCode())) throw bad("E_ENV", "Environment must be one of " + ENVS + ".");
+        if (!DB_TYPES.contains(in.dbType())) throw bad("E_DB_TYPE", "DB type must be one of " + DB_TYPES + ".");
+        if (blank(in.jdbcUrl()) || !in.jdbcUrl().startsWith("jdbc:")) throw bad("E_URL", "The JDBC URL must start with jdbc:.");
+        if (in.jdbcUrl().toLowerCase().contains("password")) throw bad("E_URL_SECRET", "Don't put the password in the URL. Use the password field.");
+        if (blank(in.username())) throw bad("E_USER", "Enter a username.");
         String target = blank(in.syncTarget()) ? "NONE" : in.syncTarget();
         if (!"NONE".equals(target)) {
             if (blank(in.secretPrefix()) || !PREFIX.matcher(in.secretPrefix()).matches()
                     || in.secretPrefix().startsWith("GITEA_") || in.secretPrefix().startsWith("GITHUB_")) {
-                throw bad("E_PREFIX", "비밀값 접두어는 영문 대문자·숫자·_ 이고 GITEA_·GITHUB_ 로 시작할 수 없습니다.");
+                throw bad("E_PREFIX", "Secret prefix may only contain uppercase letters, digits and '_', and can't start with GITEA_ or GITHUB_.");
             }
             if (!"ORG".equals(target) && !REPO.matcher(target).matches()) {
-                throw bad("E_SYNC_TARGET", "반영 대상은 NONE, ORG, REPO:<저장소> 중 하나입니다.");
+                throw bad("E_SYNC_TARGET", "Sync target must be NONE, ORG or REPO:<repository>.");
             }
             if (RESTRICTED_ENVS.contains(in.envCode()) && "ORG".equals(target)) {
-                throw bad("E_SYNC_RESTRICTED", "운영·관리 계정은 조직 전체 비밀값으로 넣을 수 없습니다. 전용 저장소(REPO:…)를 고르세요.");
+                throw bad("E_SYNC_RESTRICTED", "Production and admin accounts can't be organization-wide secrets. Choose a dedicated repository (REPO:...).");
             }
         }
     }
@@ -177,7 +177,7 @@ public class DbConnectionService {
 
     private DbConnectionRow require(long id) {
         DbConnectionRow r = mapper.find(id);
-        if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "없습니다.");
+        if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Connection not found.");
         return r;
     }
 

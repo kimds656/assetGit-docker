@@ -66,14 +66,14 @@ public class GiteaGatewayController {
         GatewayPolicy.Decision d = GatewayPolicy.decide(method, path);
         boolean portalAdmin = user.roles().contains("PORTAL_ADMIN");
         if (d.mode() == GatewayPolicy.Mode.DENY) throw new ApiException(HttpStatus.FORBIDDEN, "E_GATEWAY_DENY", d.reason());
-        if (d.mode() == GatewayPolicy.Mode.ADMIN && !portalAdmin) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "포털 관리자만 할 수 있습니다.");
+        if (d.mode() == GatewayPolicy.Mode.ADMIN && !portalAdmin) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "Only portal admins can do this.");
 
         Map<String, List<String>> query = new LinkedHashMap<>();
         req.getParameterMap().forEach((k, v) -> {
             if (!k.equals("_as") && !(req instanceof MultipartHttpServletRequest && isFormField(req, k))) query.put(k, List.of(v));
         });
         boolean asAdmin = "admin".equals(req.getParameter("_as")) || path.startsWith("/admin");
-        if (asAdmin && !portalAdmin) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "포털 관리자만 할 수 있습니다.");
+        if (asAdmin && !portalAdmin) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "Only portal admins can do this.");
 
         Object body = null;
         MediaType contentType = null;
@@ -95,7 +95,7 @@ public class GiteaGatewayController {
                 contentType = MediaType.MULTIPART_FORM_DATA;
             } else {
                 byte[] raw = req.getInputStream().readNBytes((int) MAX_BODY + 1);
-                if (raw.length > MAX_BODY) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "E_TOO_LARGE", "본문이 너무 큽니다.");
+                if (raw.length > MAX_BODY) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "E_TOO_LARGE", "Request body is too large.");
                 if (raw.length > 0) {
                     body = raw;
                     contentType = req.getContentType() == null ? MediaType.APPLICATION_JSON : MediaType.parseMediaType(req.getContentType());
@@ -132,11 +132,11 @@ public class GiteaGatewayController {
             if (s.isEmpty()) continue;
             String d = URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
             if (d.equals(".") || d.equals("..") || d.contains("/") || d.contains("\\") || d.chars().anyMatch(c -> c < 0x20 || c == 0x7f)) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "E_BAD_PATH", "경로가 올바르지 않습니다.");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "E_BAD_PATH", "Invalid path.");
             }
             out.add(d);
         }
-        if (out.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "E_BAD_PATH", "경로가 없습니다.");
+        if (out.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "E_BAD_PATH", "Path is missing.");
         return out;
     }
 

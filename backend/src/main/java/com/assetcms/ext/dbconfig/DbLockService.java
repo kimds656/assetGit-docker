@@ -35,16 +35,16 @@ public class DbLockService {
     @Transactional
     public DbLockRow acquire(String systemId, CurrentUser me, String rawKey, String branch) {
         String key = DbPaths.normalizeKey(rawKey);
-        if (key == null) throw new ApiException(HttpStatus.BAD_REQUEST, "E_LOCK_KEY", "오브젝트는 스키마/종류/이름 형식입니다(예: ICAM/procedure/SR_XXX).");
+        if (key == null) throw new ApiException(HttpStatus.BAD_REQUEST, "E_LOCK_KEY", "Object must be in schema/type/name form (e.g. ICAM/procedure/SR_XXX).");
         String b = branch == null ? "" : branch.strip();
         if (b.isEmpty() || b.length() > 200 || PROTECTED.contains(b) || b.contains("..") || b.chars().anyMatch(c -> c < 0x21)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "E_LOCK_BRANCH", "작업 브랜치 이름을 넣으세요(dev·main 은 안 됩니다).");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "E_LOCK_BRANCH", "Enter a working branch name (not dev or main).");
         }
         String who = me.giteaUsername();
         if (locks.tryInsert(systemId, key, who, b) == 0) {
             DbLockRow cur = locks.find(systemId, key);
             if (cur != null && !cur.holder().equals(who)) {
-                throw new ApiException(HttpStatus.CONFLICT, "E_LOCKED", cur.holder() + " 님이 선점 중입니다(" + cur.branch() + ").");
+                throw new ApiException(HttpStatus.CONFLICT, "E_LOCKED", "Locked by " + cur.holder() + " (" + cur.branch() + ").");
             }
             if (cur != null && !cur.branch().equals(b)) {
                 locks.changeBranch(systemId, key, who, b);
@@ -60,10 +60,10 @@ public class DbLockService {
     public void release(String systemId, CurrentUser me, String rawKey) {
         String key = DbPaths.normalizeKey(rawKey);
         DbLockRow cur = key == null ? null : locks.find(systemId, key);
-        if (cur == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "선점이 없습니다.");
+        if (cur == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Lock not found.");
         boolean admin = me.roles().contains("PORTAL_ADMIN");
         if (!cur.holder().equals(me.giteaUsername()) && !admin) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "본인 선점만 풀 수 있습니다.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "You can only release your own lock.");
         }
         locks.delete(systemId, key);
         audit.record(me.loginName(), "DB_UNLOCK", systemId, key,

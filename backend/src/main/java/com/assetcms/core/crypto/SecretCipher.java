@@ -51,12 +51,12 @@ public class SecretCipher {
             byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
             return PREFIX + Base64.getEncoder().encodeToString(ByteBuffer.allocate(iv.length + ct.length).put(iv).put(ct).array());
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("암호화 실패", e);
+            throw new IllegalStateException("Encryption failed", e);
         }
     }
 
     public String decrypt(String stored) {
-        if (stored == null || !stored.startsWith(PREFIX)) throw new IllegalArgumentException("암호문 형식이 아닙니다");
+        if (stored == null || !stored.startsWith(PREFIX)) throw new IllegalArgumentException("Not an encrypted value");
         try {
             byte[] all = Base64.getDecoder().decode(stored.substring(PREFIX.length()));
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
@@ -64,7 +64,7 @@ public class SecretCipher {
             return new String(c.doFinal(all, 12, all.length - 12), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException e) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "E_SECRET_DECRYPT",
-                    "저장된 비밀값을 풀 수 없습니다. 마스터 키가 바뀌었는지 확인하세요.");
+                    "Can't decrypt the stored secret. Check whether the master key has changed.");
         }
     }
 
@@ -72,10 +72,10 @@ public class SecretCipher {
         SecretKeySpec k = key;
         if (k != null) return k;
         String b64 = SecretFiles.read(keyFile).orElseThrow(() -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                "E_NO_MASTER_KEY", "마스터 키 파일이 없습니다(asset-cms.crypto.master-key-file)."));
+                "E_NO_MASTER_KEY", "Master key file not found (asset-cms.crypto.master-key-file)."));
         byte[] raw = Base64.getDecoder().decode(b64);
         if (raw.length != 32) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "E_BAD_MASTER_KEY",
-                "마스터 키는 base64로 32바이트여야 합니다.");
+                "The master key must be 32 bytes, base64-encoded.");
         key = k = new SecretKeySpec(raw, "AES");
         return k;
     }

@@ -1,30 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, ColorPicker, DatePicker, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, ColorPicker, DatePicker, Empty, Form, Input, Modal, Pagination, Popconfirm, Progress, Radio, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { ExclamationCircleOutlined, PullRequestOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GIssue, GLabel, GMilestone, enc, g, useGList } from '../../api/gitea';
-import { GreenButton } from '../../theme';
+import { GreenButton, gh } from '../../theme';
 import { ago, fmtTime } from '../../util/format';
 
 export const LabelTag = ({ l }: { l: GLabel }) => (
   <Tag color={`#${l.color.replace('#', '')}`} style={{ borderRadius: 12 }}>{l.name}</Tag>
 );
 
-/** 이슈(GitHub Issues): 목록·라벨·마일스톤. */
-export default function IssuesTab({ owner, repo, canWrite }: { owner: string; repo: string; canWrite: boolean }) {
-  const [view, setView] = useState<'issues' | 'labels' | 'milestones'>('issues');
-  return (
-    <Space direction="vertical" style={{ width: '100%' }}>
-      <Radio.Group value={view} onChange={(e) => setView(e.target.value)} optionType="button"
-        options={[{ value: 'issues', label: '이슈' }, { value: 'labels', label: '라벨' }, { value: 'milestones', label: '마일스톤' }]} />
-      {view === 'issues' && <IssueList owner={owner} repo={repo} />}
-      {view === 'labels' && <Labels base={`/repos/${enc(owner)}/${enc(repo)}/labels`} canWrite={canWrite} />}
-      {view === 'milestones' && <Milestones owner={owner} repo={repo} canWrite={canWrite} />}
-    </Space>
-  );
+export type IssueView = 'issues' | 'labels' | 'milestones';
+
+/** 이슈(GitHub Issues): 목록·라벨·마일스톤. 어느 것을 볼지는 저장소 화면의 왼쪽 메뉴가 정한다. */
+export default function IssuesTab({ owner, repo, canWrite, view = 'issues', who, type = 'issues' }: {
+  owner: string; repo: string; canWrite: boolean; view?: IssueView; who?: Record<string, string>; type?: 'issues' | 'pulls';
+}) {
+  if (view === 'labels') return <Labels base={`/repos/${enc(owner)}/${enc(repo)}/labels`} canWrite={canWrite} />;
+  if (view === 'milestones') return <Milestones owner={owner} repo={repo} canWrite={canWrite} />;
+  return <IssueList key={`${type}-${JSON.stringify(who ?? {})}`} owner={owner} repo={repo} who={who} type={type} />;
 }
 
-function IssueList({ owner, repo }: { owner: string; repo: string }) {
+interface Found extends GIssue { repository?: { full_name: string }; pull_request?: { merged?: boolean } | null }
+
+/** GitHub 이슈·PR 목록 상자: 위에 검색칸, 회색 머리줄(Open·Closed + 필터), 한 줄에 하나. */
+function IssueList({ owner, repo, who, type }: { owner: string; repo: string; who?: Record<string, string>; type: 'issues' | 'pulls' }) {
   const nav = useNavigate();
   const [state, setState] = useState('open');
   const [q, setQ] = useState('');
@@ -32,42 +33,78 @@ function IssueList({ owner, repo }: { owner: string; repo: string }) {
   const [milestone, setMilestone] = useState<string>();
   const [page, setPage] = useState(1);
   const base = `/repos/${enc(owner)}/${enc(repo)}`;
-  const p = new URLSearchParams({ type: 'issues', state, page: String(page), limit: '20' });
+  const pulls = type === 'pulls';
+  const p = new URLSearchParams({ type, state, page: String(page), limit: '25' });
   if (q) p.set('q', q);
   if (labels.length) p.set('labels', labels.join(','));
   if (milestone) p.set('milestones', milestone);
-  const issues = useGList<GIssue>(`${base}/issues?${p}`);
+  // 리뷰 요청은 저장소 목록 API 에 조건이 없어 전체 검색 API 로 찾고 이 저장소만 남긴다.
+  const review = !!who?.review_requested;
+  let path = `${base}/issues?${p}`;
+  if (review) {
+    const r = new URLSearchParams({ type, state, review_requested: 'true', owner, limit: '50' });
+    if (q) r.set('q', q);
+    path = `/repos/issues/search?${r}`;
+  } else if (who) {
+    Object.entries(who).forEach(([k, v]) => p.set(k, v));
+    path = `${base}/issues?${p}`;
+  }
+  const issues = useGList<Found>(path);
+  const rows = review ? (issues.data?.items ?? []).filter((i) => i.repository?.full_name === `${owner}/${repo}`) : issues.data?.items;
   const allLabels = useGList<GLabel>(`${base}/labels?limit=100`);
   const ms = useGList<GMilestone>(`${base}/milestones?state=all&limit=100`);
+  const word = pulls ? 'pull requests' : 'issues';
+  const filterBtn = { border: 0, background: 'none', color: gh.muted, padding: 0, cursor: 'pointer', font: 'inherit' } as const;
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
-      <Space wrap>
-        <Radio.Group value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} optionType="button"
-          options={[{ value: 'open', label: '열림' }, { value: 'closed', label: '닫힘' }, { value: 'all', label: '전체' }]} />
-        <Input.Search placeholder="이슈 검색" allowClear style={{ width: 260 }} onSearch={(v) => { setQ(v); setPage(1); }} />
-        <Select mode="multiple" placeholder="라벨" style={{ minWidth: 180 }} value={labels} onChange={(v) => { setLabels(v); setPage(1); }}
-          options={(allLabels.data?.items ?? []).map((l) => ({ value: l.name, label: l.name }))} />
-        <Select allowClear placeholder="마일스톤" style={{ width: 180 }} value={milestone} onChange={(v) => { setMilestone(v); setPage(1); }}
-          options={(ms.data?.items ?? []).map((m) => ({ value: m.title, label: m.title }))} />
-        <GreenButton onClick={() => nav(`/repos/${owner}/${repo}/issues/new`)}>새 이슈</GreenButton>
-      </Space>
-      {issues.isError && <Alert type="error" message={(issues.error as Error).message} />}
-      <Table<GIssue>
-        rowKey="id" size="small" loading={issues.isLoading} dataSource={issues.data?.items}
-        pagination={{ current: page, pageSize: 20, total: issues.data?.total, onChange: setPage }}
-        onRow={(r) => ({ onClick: () => nav(`/repos/${owner}/${repo}/issues/${r.number}`), style: { cursor: 'pointer' } })}
-        locale={{ emptyText: '이슈가 없습니다' }}
-        columns={[
-          { title: '#', dataIndex: 'number', width: 70 },
-          { title: '제목', render: (_, r) => <Space wrap size={4}><b>{r.title}</b>{r.labels.map((l) => <LabelTag key={l.id} l={l} />)}</Space> },
-          { title: '상태', width: 80, render: (_, r) => (r.state === 'open' ? <Tag color="green">열림</Tag> : <Tag color="purple">닫힘</Tag>) },
-          { title: '마일스톤', width: 140, render: (_, r) => r.milestone?.title },
-          { title: '담당', width: 140, render: (_, r) => (r.assignees ?? []).map((a) => a.login).join(', ') },
-          { title: '작성', width: 160, render: (_, r) => `${r.user.login} · ${ago(r.created_at)}` },
-          { title: '댓글', dataIndex: 'comments', width: 60 },
-        ]}
-      />
-    </Space>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <Typography.Title level={4} style={{ margin: 0, fontSize: 20 }}>{pulls ? 'Pull requests' : 'Issues'}</Typography.Title>
+        <GreenButton onClick={() => nav(`/repos/${owner}/${repo}/${pulls ? 'pulls' : 'issues'}/new`)}>{pulls ? 'New pull request' : 'New issue'}</GreenButton>
+      </div>
+      <Input.Search allowClear placeholder={`Search all ${word}`} addonBefore={`is:${pulls ? 'pr' : 'issue'} state:${state}`} onSearch={(v) => { setQ(v); setPage(1); }} />
+      <section style={{ border: `1px solid ${gh.border}`, borderRadius: 6, overflow: 'hidden' }}>
+        <div style={{ background: gh.subtle, borderBottom: `1px solid ${gh.border}`, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+          {(['open', 'closed'] as const).map((st) => (
+            <button key={st} type="button" onClick={() => { setState(st); setPage(1); }} style={{ ...filterBtn, color: state === st ? gh.fg : gh.muted, fontWeight: state === st ? 600 : 400 }}>
+              {st === 'open' ? 'Open' : 'Closed'}
+            </button>
+          ))}
+          <span style={{ flex: 1 }} />
+          <Select mode="multiple" variant="borderless" placeholder="Label" style={{ minWidth: 110 }} value={labels} onChange={(v) => { setLabels(v); setPage(1); }}
+            options={(allLabels.data?.items ?? []).map((l) => ({ value: l.name, label: l.name }))} />
+          <Select allowClear variant="borderless" placeholder="Milestones" style={{ minWidth: 120 }} value={milestone} onChange={(v) => { setMilestone(v); setPage(1); }}
+            options={(ms.data?.items ?? []).map((m) => ({ value: m.title, label: m.title }))} />
+        </div>
+        {issues.isError && <Alert type="error" message={(issues.error as Error).message} style={{ margin: 12 }} />}
+        {issues.isLoading && <Spin style={{ display: 'block', margin: 24 }} />}
+        {rows && !rows.length && <Empty style={{ margin: 32 }} description={`No ${word} matched your search`} />}
+        {rows?.map((r) => {
+          const merged = !!r.pull_request?.merged;
+          const color = r.state === 'open' ? '#1a7f37' : merged || !pulls ? gh.done : gh.danger;
+          return (
+            <div key={r.id} onClick={() => nav(`/repos/${owner}/${repo}/${pulls ? 'pulls' : 'issues'}/${r.number}`)}
+              style={{ display: 'flex', gap: 12, padding: '10px 16px', borderBottom: `1px solid ${gh.border}`, cursor: 'pointer' }}>
+              <span style={{ color, marginTop: 3 }}>{pulls ? <PullRequestOutlined /> : <ExclamationCircleOutlined />}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 600, fontSize: 16 }}>{r.title}</span>
+                  {r.labels.map((l) => <LabelTag key={l.id} l={l} />)}
+                </div>
+                <div style={{ color: gh.muted, fontSize: 12, marginTop: 4 }}>
+                  #{r.number} {r.state === 'open' ? `opened ${ago(r.created_at)}` : `${merged ? 'merged' : 'closed'} ${ago(r.closed_at ?? r.updated_at)}`} by {r.user.login}
+                  {r.milestone ? ` · ${r.milestone.title}` : ''}
+                </div>
+              </div>
+              <span style={{ color: gh.muted, fontSize: 12, display: 'flex', gap: 12 }}>
+                {(r.assignees ?? []).map((a) => a.login).join(', ')}
+                {r.comments > 0 && <span>{r.comments} comments</span>}
+              </span>
+            </div>
+          );
+        })}
+      </section>
+      {!review && (issues.data?.total ?? 0) > 25 && <Pagination align="center" current={page} pageSize={25} total={issues.data?.total} onChange={setPage} showSizeChanger={false} />}
+    </div>
   );
 }
 
@@ -85,28 +122,28 @@ export function Labels({ base, canWrite }: { base: string; canWrite: boolean }) 
       const body = { name: v.name, color: `#${color}`, description: v.description ?? '', exclusive: !!v.exclusive };
       return edit?.id ? g.patch(`${base}/${edit.id}`, body) : g.post(base, body);
     },
-    onSuccess: () => { setEdit(null); refresh(); message.success('저장했습니다'); },
+    onSuccess: () => { setEdit(null); refresh(); message.success('Saved'); },
     onError: (e: Error) => message.error(e.message),
   });
   const remove = useMutation({ mutationFn: (id: number) => g.del(`${base}/${id}`), onSuccess: refresh, onError: (e: Error) => message.error(e.message) });
   return (
     <>
-      {canWrite && <GreenButton onClick={() => { form.resetFields(); form.setFieldsValue({ color: '0969da' }); setEdit({}); }}>새 라벨</GreenButton>}
+      {canWrite && <GreenButton onClick={() => { form.resetFields(); form.setFieldsValue({ color: '0969da' }); setEdit({}); }}>New label</GreenButton>}
       <Table<GLabel> rowKey="id" size="small" loading={labels.isLoading} dataSource={labels.data?.items} pagination={false} style={{ marginTop: 12 }}
         columns={[
-          { title: '라벨', render: (_, l) => <LabelTag l={l} /> },
-          { title: '설명', dataIndex: 'description' },
+          { title: 'Label', render: (_, l) => <LabelTag l={l} /> },
+          { title: 'Description', dataIndex: 'description' },
           ...(canWrite ? [{ title: '', width: 140, render: (_: unknown, l: GLabel) => (
             <Space>
-              <Button size="small" onClick={() => { form.setFieldsValue({ ...l, color: l.color.replace('#', '') }); setEdit(l); }}>고치기</Button>
-              <Popconfirm title="지울까요?" onConfirm={() => remove.mutate(l.id)}><Button size="small" danger>지우기</Button></Popconfirm>
+              <Button size="small" onClick={() => { form.setFieldsValue({ ...l, color: l.color.replace('#', '') }); setEdit(l); }}>Edit</Button>
+              <Popconfirm title="Delete this?" onConfirm={() => remove.mutate(l.id)}><Button size="small" danger>Delete</Button></Popconfirm>
             </Space>) }] : []),
         ]} />
-      <Modal open={!!edit} title={edit?.id ? '라벨 고치기' : '새 라벨'} onCancel={() => setEdit(null)} onOk={() => form.submit()} confirmLoading={save.isPending}>
+      <Modal open={!!edit} title={edit?.id ? 'Edit label' : 'New label'} onCancel={() => setEdit(null)} onOk={() => form.submit()} confirmLoading={save.isPending}>
         <Form form={form} layout="vertical" onFinish={save.mutate}>
-          <Form.Item name="name" label="이름" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="color" label="색" rules={[{ required: true }]}><ColorPicker format="hex" disabledAlpha /></Form.Item>
-          <Form.Item name="description" label="설명"><Input /></Form.Item>
+          <Form.Item name="name" label="Name" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="color" label="Color" rules={[{ required: true }]}><ColorPicker format="hex" disabledAlpha /></Form.Item>
+          <Form.Item name="description" label="Description"><Input /></Form.Item>
         </Form>
       </Modal>
     </>
@@ -135,27 +172,27 @@ function Milestones({ owner, repo, canWrite }: { owner: string; repo: string; ca
   return (
     <>
       <Space>
-        <Radio.Group value={state} onChange={(e) => setState(e.target.value)} optionType="button" options={[{ value: 'open', label: '열림' }, { value: 'closed', label: '닫힘' }]} />
-        {canWrite && <GreenButton onClick={() => { form.resetFields(); setEdit({}); }}>새 마일스톤</GreenButton>}
+        <Radio.Group value={state} onChange={(e) => setState(e.target.value)} optionType="button" options={[{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} />
+        {canWrite && <GreenButton onClick={() => { form.resetFields(); setEdit({}); }}>New milestone</GreenButton>}
       </Space>
       <Table<GMilestone> rowKey="id" size="small" loading={ms.isLoading} dataSource={ms.data?.items} pagination={false} style={{ marginTop: 12 }}
-        locale={{ emptyText: '마일스톤이 없습니다' }}
+        locale={{ emptyText: 'No milestones' }}
         columns={[
-          { title: '마일스톤', render: (_, m) => <><Typography.Text strong>{m.title}</Typography.Text><div style={{ color: '#59636e' }}>{m.description}</div></> },
-          { title: '기한', width: 140, render: (_, m) => (m.due_on ? fmtTime(m.due_on).slice(0, 10) : '') },
-          { title: '진행', width: 220, render: (_, m) => { const t = m.open_issues + m.closed_issues; return <Progress percent={t ? Math.round((m.closed_issues / t) * 100) : 0} size="small" format={() => `${m.closed_issues}/${t}`} />; } },
+          { title: 'Milestone', render: (_, m) => <><Typography.Text strong>{m.title}</Typography.Text><div style={{ color: '#59636e' }}>{m.description}</div></> },
+          { title: 'Due date', width: 140, render: (_, m) => (m.due_on ? fmtTime(m.due_on).slice(0, 10) : 'No due date') },
+          { title: 'Progress', width: 220, render: (_, m) => { const t = m.open_issues + m.closed_issues; return <Progress percent={t ? Math.round((m.closed_issues / t) * 100) : 0} size="small" format={() => `${m.closed_issues}/${t}`} />; } },
           ...(canWrite ? [{ title: '', width: 220, render: (_: unknown, m: GMilestone) => (
             <Space>
-              <Button size="small" onClick={() => { form.setFieldsValue({ title: m.title, description: m.description }); setEdit(m); }}>고치기</Button>
-              <Button size="small" onClick={() => toggle.mutate(m)}>{m.state === 'open' ? '닫기' : '다시 열기'}</Button>
-              <Popconfirm title="지울까요?" onConfirm={() => remove.mutate(m.id)}><Button size="small" danger>지우기</Button></Popconfirm>
+              <Button size="small" onClick={() => { form.setFieldsValue({ title: m.title, description: m.description }); setEdit(m); }}>Edit</Button>
+              <Button size="small" onClick={() => toggle.mutate(m)}>{m.state === 'open' ? 'Close' : 'Reopen'}</Button>
+              <Popconfirm title="Delete this?" onConfirm={() => remove.mutate(m.id)}><Button size="small" danger>Delete</Button></Popconfirm>
             </Space>) }] : []),
         ]} />
-      <Modal open={!!edit} title={edit?.id ? '마일스톤 고치기' : '새 마일스톤'} onCancel={() => setEdit(null)} onOk={() => form.submit()} confirmLoading={save.isPending}>
+      <Modal open={!!edit} title={edit?.id ? 'Edit milestone' : 'New milestone'} onCancel={() => setEdit(null)} onOk={() => form.submit()} confirmLoading={save.isPending}>
         <Form form={form} layout="vertical" onFinish={save.mutate}>
-          <Form.Item name="title" label="제목" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="description" label="설명"><Input.TextArea rows={3} /></Form.Item>
-          <Form.Item name="due" label="기한"><DatePicker /></Form.Item>
+          <Form.Item name="title" label="Title" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="description" label="Description"><Input.TextArea rows={3} /></Form.Item>
+          <Form.Item name="due" label="Due date"><DatePicker /></Form.Item>
         </Form>
       </Modal>
     </>

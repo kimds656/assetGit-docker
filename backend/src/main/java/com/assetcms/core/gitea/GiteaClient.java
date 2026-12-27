@@ -29,13 +29,13 @@ public class GiteaClient {
     }
 
     public Calls asUser(String giteaUsername) {
-        if (giteaUsername == null || giteaUsername.isBlank()) throw new IllegalArgumentException("Sudo 대상 없음");
+        if (giteaUsername == null || giteaUsername.isBlank()) throw new IllegalArgumentException("No Sudo user");
         return new Calls(rest(settings.current(), giteaUsername));
     }
 
     /** 사용자 본인의 토큰으로 부른다(도구 API 의 인증 확인용). 서비스 토큰·Sudo 를 쓰지 않는다. */
     public Calls withUserToken(String userToken) {
-        if (userToken == null || userToken.isBlank()) throw new IllegalArgumentException("토큰 없음");
+        if (userToken == null || userToken.isBlank()) throw new IllegalArgumentException("No token");
         GiteaConnection c = settings.current();
         return new Calls(rest(new GiteaConnection(c.baseUrl(), c.gitUrl(), userToken, c.source()), null));
     }
@@ -103,7 +103,7 @@ public class GiteaClient {
             try {
                 return rest.get().uri(path, uriVars).retrieve().body(JsonNode.class);
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -124,7 +124,7 @@ public class GiteaClient {
                 if (total == null && body != null && body.has("total_count")) total = body.get("total_count").asText();
                 return new Page(items, total == null ? items.size() : Long.parseLong(total));
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -133,7 +133,7 @@ public class GiteaClient {
             try {
                 return rest.get().uri(path, uriVars).retrieve().body(String.class);
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -141,7 +141,7 @@ public class GiteaClient {
             try {
                 return rest.post().uri(path, uriVars).body(body == null ? Map.of() : body).retrieve().body(JsonNode.class);
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -149,7 +149,7 @@ public class GiteaClient {
             try {
                 rest.put().uri(path, uriVars).body(body).retrieve().toBodilessEntity();
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -157,7 +157,7 @@ public class GiteaClient {
             try {
                 return rest.patch().uri(path, uriVars).body(body).retrieve().body(JsonNode.class);
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -165,7 +165,7 @@ public class GiteaClient {
             try {
                 rest.delete().uri(path, uriVars).retrieve().toBodilessEntity();
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 
@@ -197,7 +197,7 @@ public class GiteaClient {
                     return null;
                 }, true);
             } catch (ResourceAccessException e) {
-                throw new GiteaException(503, "Gitea에 연결할 수 없습니다.");
+                throw new GiteaException(503, "Can't connect to Gitea.");
             }
         }
 

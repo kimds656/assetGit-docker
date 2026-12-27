@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Breadcrumb, Button, Card, Dropdown, Empty, Radio, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, Breadcrumb, Button, Card, Dropdown, Empty, Select, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -16,6 +16,14 @@ import ProjectsTab from './ProjectsTab';
 import ActivityTab, { repoFeedPath } from './ActivityTab';
 import WorkflowsPanel from './WorkflowsPanel';
 import WatchStar from './WatchStar';
+import type { ReactNode } from 'react';
+import {
+  BookOutlined, BranchesOutlined, FileOutlined, FolderFilled, CodeOutlined, DeploymentUnitOutlined, ExclamationCircleOutlined, EyeOutlined, HistoryOutlined,
+  LineChartOutlined, PlayCircleOutlined, ProjectOutlined, PullRequestOutlined, SettingOutlined, StarOutlined, TagOutlined,
+} from '@ant-design/icons';
+import { Band, Count, SideItem, SideNav, SidebarLayout, UnderlineNav } from '../../layout/GhNav';
+import { Label, gh } from '../../theme';
+import type { IssueView } from './IssuesTab';
 
 interface Repo {
   full_name: string; description: string; default_branch: string; html_url: string; clone_url: string; ssh_url: string; empty: boolean; archived?: boolean;
@@ -27,13 +35,12 @@ interface Branch { name: string; protected: boolean; commit: { id: string; messa
 interface Entry { name: string; path: string; type: string; size: number }
 interface Contents { type: 'dir' | 'file'; path: string; entries?: Entry[]; content?: string; binary?: boolean; tooLarge?: boolean; size?: number }
 interface Commit { sha: string; commit: { message: string; author: { name: string; date: string } }; author?: { login: string } }
-interface Pull { number: number; title: string; state: string; merged: boolean; user: { login: string }; head: { ref: string }; base: { ref: string }; updated_at: string }
 interface Run { id: number; display_title?: string; title?: string; status: string; conclusion?: string; head_branch?: string; event?: string; path?: string; run_number?: number; started_at?: string; created_at?: string; html_url?: string }
 
 export const stateTag = (status?: string, conclusion?: string) => {
   const v = conclusion || status || '';
   const color = v === 'success' ? 'green' : v === 'failure' || v === 'error' ? 'red' : v === 'cancelled' || v === 'skipped' ? 'default' : 'blue';
-  const label: Record<string, string> = { success: '성공', failure: '실패', error: '오류', cancelled: '취소', skipped: '건너뜀', running: '실행 중', waiting: '대기', queued: '대기', pending: '대기', completed: '완료' };
+  const label: Record<string, string> = { success: 'Success', failure: 'Failure', error: 'Error', cancelled: 'Cancelled', skipped: 'Skipped', running: 'In progress', waiting: 'Waiting', queued: 'Queued', pending: 'Pending', completed: 'Completed' };
   return <Tag color={color}>{label[v] ?? v}</Tag>;
 };
 
@@ -71,51 +78,137 @@ export default function RepoPage() {
     setSp(next, { replace: k !== 'tab' });
   };
 
-  if (info.isError) return <Alert type="error" message={(info.error as Error).message} />;
+  if (info.isError) return <div style={{ padding: 24 }}><Alert type="error" message={(info.error as Error).message} /></div>;
+
+  // GitHub 저장소 탭 순서. 커밋·브랜치·릴리스는 Code 안의 화면이라 Code 탭이 켜진다.
+  const top = ['commits', 'branches', 'releases'].includes(tab) ? 'code' : tab;
+  const me = user?.giteaUsername ?? '';
+  const view = sp.get('view') ?? '';
+  const go = (t: string, v?: string) => { const n = new URLSearchParams(); n.set('tab', t); if (v) n.set('view', v); setSp(n); };
+  const navItems = [
+    { key: 'code', label: 'Code', icon: <CodeOutlined /> },
+    ...(d?.has_issues !== false ? [{ key: 'issues', label: 'Issues', icon: <ExclamationCircleOutlined />, count: d?.open_issues_count }] : []),
+    ...(d?.has_pull_requests !== false ? [{ key: 'pulls', label: 'Pull requests', icon: <PullRequestOutlined />, count: d?.open_pr_counter }] : []),
+    ...(d?.has_actions !== false ? [{ key: 'runs', label: 'Actions', icon: <PlayCircleOutlined /> }] : []),
+    ...(d?.has_projects !== false ? [{ key: 'projects', label: 'Projects', icon: <ProjectOutlined /> }] : []),
+    ...(d?.has_wiki !== false ? [{ key: 'wiki', label: 'Wiki', icon: <BookOutlined /> }] : []),
+    { key: 'prod', label: 'Deployments', icon: <DeploymentUnitOutlined /> },
+    { key: 'activity', label: 'Insights', icon: <LineChartOutlined /> },
+    ...(d?.permissions?.admin || isPortalAdmin(user) ? [{ key: 'settings', label: 'Settings', icon: <SettingOutlined /> }] : []),
+  ];
+  const issueSide = (kind: 'issues' | 'pulls'): SideItem[] => kind === 'issues'
+    ? [{ key: '', label: 'Issues' }, { key: 'assigned', label: 'Assigned to me' }, { key: 'created', label: 'Created by me' }, { key: 'mentioned', label: 'Mentioned' },
+      { divider: true }, { key: 'milestones', label: 'Milestones' }, { key: 'labels', label: 'Labels' }]
+    : [{ key: '', label: 'Pull requests' }, { key: 'created', label: 'Authored by me' }, { key: 'assigned', label: 'Assigned to me' }, { key: 'mentioned', label: 'Involves me' },
+      { key: 'review', label: 'Review requests' }, { divider: true }, { key: 'milestones', label: 'Milestones' }, { key: 'labels', label: 'Labels' }];
+  const who = (v: string): Record<string, string> | undefined =>
+    v === 'assigned' ? { assigned_by: me } : v === 'created' ? { created_by: me } : v === 'mentioned' ? { mentioned_by: me } : v === 'review' ? { review_requested: 'true' } : undefined;
+  const page = (children: ReactNode) => <div style={{ padding: '24px 32px', maxWidth: 1280, margin: '0 auto', boxSizing: 'border-box' }}>{children}</div>;
+
+  let body: ReactNode;
+  if (top === 'code') {
+    const sub = tab === 'commits' ? <CommitsTab base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} onRef={(r) => set('ref', r)} />
+      : tab === 'branches' ? <BranchesTab owner={owner} repo={repo} canWrite={canWrite} branches={branches.data?.items ?? []} loading={branches.isLoading} defaultBranch={d?.default_branch} onOpen={(r) => { const n = new URLSearchParams(); n.set('tab', 'code'); n.set('ref', r); setSp(n); }} />
+      : tab === 'releases' ? <ReleasesTab owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} />
+      : null;
+    body = page(
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingBottom: 16, borderBottom: `1px solid ${gh.border}` }}>
+          <span style={{ fontSize: 20, fontWeight: 600 }}>{repo}</span>
+          {d && <Label>{d.archived ? 'Public archive' : (d as { private?: boolean }).private ? 'Private' : 'Internal'}</Label>}
+          <span style={{ flex: 1 }} />
+          {d && <WatchStar owner={owner} repo={repo} stars={d.stars_count} watchers={d.watchers_count} />}
+        </div>
+        {sub ? <>{sub}</> : (
+          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div style={{ flex: '999 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {!d?.empty && (
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                  <a onClick={() => go('branches')}><BranchesOutlined /> <b>{branchNames.length}</b> Branches</a>
+                  <a onClick={() => go('releases')}><TagOutlined /> Tags</a>
+                  <a onClick={() => set('tab', 'commits')}><HistoryOutlined /> Commits</a>
+                </div>
+              )}
+              {d?.empty
+                ? <QuickSetup owner={owner} repo={repo} cloneUrl={d.clone_url} sshUrl={d.ssh_url} defaultBranch={d.default_branch} isAdmin={isPortalAdmin(user)} />
+                : <CodeTab canWrite={canWrite} base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} path={sp.get('path') ?? ''} onRef={(r) => set('ref', r)} onPath={(p) => set('path', p)} />}
+            </div>
+            <aside style={{ flex: '1 1 280px', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <SideBox title="About">
+                <div style={{ color: d?.description ? gh.fg : gh.muted, fontStyle: d?.description ? 'normal' : 'italic' }}>{d?.description || 'No description provided.'}</div>
+                {d && <Typography.Text copyable={{ text: d.clone_url }} style={{ fontSize: 12, color: gh.muted, wordBreak: 'break-all' }}>{d.clone_url}</Typography.Text>}
+                <a onClick={() => go('activity')}><LineChartOutlined /> Activity</a>
+                <span style={{ color: gh.muted }}><StarOutlined /> {d?.stars_count ?? 0} stars · <EyeOutlined /> {d?.watchers_count ?? 0} watching</span>
+              </SideBox>
+              {d?.has_releases !== false && (
+                <SideBox title={<>Releases <Count n={d?.release_counter ?? 0} /></>}>
+                  <a onClick={() => go('releases')}>{d?.release_counter ? 'See all releases' : 'No releases published'}</a>
+                </SideBox>
+              )}
+              <SideBox title="Deployments">
+                <a onClick={() => go('prod')}>production — request or approve a release</a>
+              </SideBox>
+            </aside>
+          </div>
+        )}
+      </div>,
+    );
+  } else if (top === 'issues' || top === 'pulls') {
+    const v = ['milestones', 'labels'].includes(view) ? view as IssueView : 'issues';
+    body = (
+      <SidebarLayout side={<SideNav items={issueSide(top)} active={view} onSelect={(k) => go(['milestones', 'labels'].includes(k) ? 'issues' : top, k)} />}>
+        <IssuesTab owner={owner} repo={repo} canWrite={canWrite} view={v} who={who(view)} type={top} />
+      </SidebarLayout>
+    );
+  } else if (top === 'runs') {
+    body = (
+      <SidebarLayout side={<SideNav items={[{ key: '', label: 'All workflows', icon: <PlayCircleOutlined /> }]} active="" onSelect={() => go('runs')} />}>
+        <Typography.Title level={4} style={{ marginTop: 0, fontSize: 20 }}>All workflows</Typography.Title>
+        <WorkflowsPanel owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} defaultBranch={d?.default_branch} />
+        <RunsTab base={base} />
+      </SidebarLayout>
+    );
+  } else if (top === 'prod') {
+    body = (
+      <SidebarLayout side={<SideNav items={[{ group: 'Environments' }, { key: 'production', label: 'production', icon: <DeploymentUnitOutlined /> }]} active="production" onSelect={() => go('prod')} />}>
+        <ProdReleaseTab owner={owner} repo={repo} />
+      </SidebarLayout>
+    );
+  } else if (top === 'activity') {
+    body = (
+      <SidebarLayout side={<SideNav items={[{ key: 'pulse', label: 'Pulse', icon: <LineChartOutlined /> }]} active="pulse" onSelect={() => go('activity')} />}>
+        <Typography.Title level={4} style={{ marginTop: 0, fontSize: 20 }}>Pulse</Typography.Title>
+        <ActivityTab path={repoFeedPath(owner, repo)} />
+      </SidebarLayout>
+    );
+  } else if (top === 'projects') {
+    body = page(<ProjectsTab base={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} repoBase={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} canWrite={canWrite} />);
+  } else if (top === 'wiki') {
+    body = page(<WikiTab owner={owner} repo={repo} canWrite={canWrite} />);
+  } else if (top === 'settings' && (d?.permissions?.admin || isPortalAdmin(user))) {
+    body = page(<SettingsTab owner={owner} repo={repo} isPortalAdmin={isPortalAdmin(user)} branches={branchNames} archived={d?.archived} />);
+  } else {
+    body = page(<Alert type="info" message="Not available" />);
+  }
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size="middle">
-      <Space align="baseline" wrap>
-        <Typography.Title level={4} style={{ margin: 0 }}>{info.data?.full_name ?? `${owner}/${repo}`}</Typography.Title>
-        <Typography.Text type="secondary">{info.data?.description}</Typography.Text>
-        {d?.archived && <Tag color="orange">보관됨(읽기 전용)</Tag>}
-        {d && <WatchStar owner={owner} repo={repo} stars={d.stars_count} watchers={d.watchers_count} />}
-        {info.data && (
-          <Typography.Text copyable={{ text: info.data.clone_url }} type="secondary" style={{ fontSize: 12 }}>
-            {info.data.clone_url}
-          </Typography.Text>
-        )}
-      </Space>
-      <Tabs
-        activeKey={tab}
-        onChange={(k) => set('tab', k)}
-        items={[
-          { key: 'code', label: '코드', children: info.data?.empty
-            ? <QuickSetup owner={owner} repo={repo} cloneUrl={info.data.clone_url} sshUrl={info.data.ssh_url} defaultBranch={info.data.default_branch} isAdmin={isPortalAdmin(user)} />
-            : <CodeTab canWrite={canWrite} base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} path={sp.get('path') ?? ''} onRef={(r) => set('ref', r)} onPath={(p) => set('path', p)} /> },
-          { key: 'commits', label: '커밋', children: <CommitsTab base={base} owner={owner} repo={repo} refName={ref} branches={branches.data?.items ?? []} onRef={(r) => set('ref', r)} /> },
-          { key: 'branches', label: '브랜치', children: <BranchesTab owner={owner} repo={repo} canWrite={canWrite} branches={branches.data?.items ?? []} loading={branches.isLoading} defaultBranch={info.data?.default_branch} onOpen={(r) => { const n = new URLSearchParams(sp); n.set('tab', 'code'); n.set('ref', r); n.delete('path'); setSp(n); }} /> },
-          ...(d?.has_issues !== false ? [{ key: 'issues', label: <>이슈 <Counter n={d?.open_issues_count} /></>, children: <IssuesTab owner={owner} repo={repo} canWrite={canWrite} /> }] : []),
-          ...(d?.has_pull_requests !== false ? [{ key: 'pulls', label: <>PR <Counter n={d?.open_pr_counter} /></>, children: <PullsTab base={base} owner={owner} repo={repo} /> }] : []),
-          ...(d?.has_actions !== false ? [{ key: 'runs', label: '파이프라인', children: <>
-            <WorkflowsPanel owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} defaultBranch={d?.default_branch} />
-            <RunsTab base={base} />
-          </> }] : []),
-          ...(d?.has_projects !== false ? [{ key: 'projects', label: '프로젝트', children: <ProjectsTab base={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} repoBase={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} canWrite={canWrite} /> }] : []),
-          ...(d?.has_wiki !== false ? [{ key: 'wiki', label: '위키', children: <WikiTab owner={owner} repo={repo} canWrite={canWrite} /> }] : []),
-          ...(d?.has_releases !== false ? [{ key: 'releases', label: <>릴리스 <Counter n={d?.release_counter} /></>, children: <ReleasesTab owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} /> }] : []),
-          { key: 'prod', label: '운영 반영', children: <ProdReleaseTab owner={owner} repo={repo} /> },
-          { key: 'activity', label: '활동', children: <ActivityTab path={repoFeedPath(owner, repo)} /> },
-          ...(d?.permissions?.admin || isPortalAdmin(user)
-            ? [{ key: 'settings', label: '설정', children: <SettingsTab owner={owner} repo={repo} isPortalAdmin={isPortalAdmin(user)} branches={branchNames} archived={d?.archived} /> }]
-            : []),
-        ]}
-      />
-    </Space>
+    <>
+      <Band><UnderlineNav items={navItems} active={top} onSelect={(k) => go(k)} /></Band>
+      {d?.archived && <Alert banner type="warning" message="This repository has been archived. It is now read-only." />}
+      {body}
+    </>
   );
 }
 
-const Counter = ({ n }: { n?: number }) => (n ? <span style={{ marginLeft: 4, padding: '0 6px', borderRadius: 10, background: '#eff2f5', fontSize: 12 }}>{n}</span> : null);
+function SideBox({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 16, borderBottom: `1px solid ${gh.border}` }}>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
 
 function RefSelect({ refName, branches, onRef }: { refName: string; branches: Branch[]; onRef: (r: string) => void }) {
   return (
@@ -125,7 +218,7 @@ function RefSelect({ refName, branches, onRef }: { refName: string; branches: Br
       onChange={onRef}
       showSearch
       options={branches.map((b) => ({ value: b.name, label: b.name }))}
-      placeholder="브랜치"
+      placeholder="Branch"
     />
   );
 }
@@ -148,8 +241,8 @@ function CodeTab(props: { canWrite: boolean; base: string; owner: string; repo: 
       <Space wrap>
         <RefSelect refName={refName} branches={props.branches} onRef={props.onRef} />
         {props.canWrite && (
-          <Dropdown menu={{ items: [{ key: 'upload', label: '파일 올리기' }], onClick: () => nav(`/repos/${props.owner}/${props.repo}/upload?ref=${encodeURIComponent(refName)}${path ? `&path=${encodeURIComponent(contents.data?.type === 'dir' ? path : path.split('/').slice(0, -1).join('/'))}` : ''}`) }}>
-            <Button>파일 추가 ▾</Button>
+          <Dropdown menu={{ items: [{ key: 'upload', label: 'Upload files' }], onClick: () => nav(`/repos/${props.owner}/${props.repo}/upload?ref=${encodeURIComponent(refName)}${path ? `&path=${encodeURIComponent(contents.data?.type === 'dir' ? path : path.split('/').slice(0, -1).join('/'))}` : ''}`) }}>
+            <Button>Add file ▾</Button>
           </Dropdown>
         )}
         <Breadcrumb
@@ -169,21 +262,21 @@ function CodeTab(props: { canWrite: boolean; base: string; owner: string; repo: 
           dataSource={[...(contents.data.entries ?? [])].sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1))}
           onRow={(r) => ({ onClick: () => onPath(r.path), style: { cursor: 'pointer' } })}
           columns={[
-            { title: '이름', dataIndex: 'name', render: (v, r) => (r.type === 'dir' ? `📁 ${v}` : v) },
-            { title: '크기', dataIndex: 'size', width: 120, render: (v, r) => (r.type === 'dir' ? '' : `${v.toLocaleString()} B`) },
+            { title: 'Name', dataIndex: 'name', render: (v, r) => (r.type === 'dir' ? <><FolderFilled style={{ color: '#54aeff' }} /> {v}</> : <><FileOutlined style={{ color: gh.muted }} /> {v}</>) },
+            { title: 'Size', dataIndex: 'size', width: 120, render: (v, r) => (r.type === 'dir' ? '' : `${v.toLocaleString()} B`) },
           ]}
         />
       )}
       {contents.data?.type === 'file' && (
-        <Card size="small" title={contents.data.path} extra={<Link to={`?tab=commits&ref=${encodeURIComponent(refName)}&path=${encodeURIComponent(contents.data.path)}`}>이 파일의 커밋</Link>}>
-          {contents.data.tooLarge && <Empty description="파일이 커서(1MB 초과) 화면에 보이지 않습니다." />}
-          {contents.data.binary && <Empty description="글자 파일이 아니거나 UTF-8 이 아닙니다." />}
+        <Card size="small" title={contents.data.path} extra={<Link to={`?tab=commits&ref=${encodeURIComponent(refName)}&path=${encodeURIComponent(contents.data.path)}`}>History</Link>}>
+          {contents.data.tooLarge && <Empty description="File is too large to display (over 1 MB)." />}
+          {contents.data.binary && <Empty description="Binary or non-UTF-8 file." />}
           {contents.data.content !== undefined && (
             <pre style={{ margin: 0, fontSize: 12, overflowX: 'auto', whiteSpace: 'pre' }}>{contents.data.content}</pre>
           )}
         </Card>
       )}
-      {!refName && <Empty description="브랜치가 없습니다(빈 저장소)." />}
+      {!refName && <Empty description="This repository is empty." />}
     </Space>
   );
 }
@@ -212,43 +305,10 @@ function CommitsTab(props: { base: string; owner: string; repo: string; refName:
         pagination={{ current: page, pageSize: 30, total: commits.data?.total, onChange: setPage }}
         onRow={(r) => ({ onClick: () => nav(`/repos/${props.owner}/${props.repo}/commits/${r.sha}`), style: { cursor: 'pointer' } })}
         columns={[
-          { title: '메시지', render: (_, r) => firstLine(r.commit.message) },
-          { title: '작성자', width: 160, render: (_, r) => r.author?.login ?? r.commit.author.name },
-          { title: '시각', width: 160, render: (_, r) => fmtTime(r.commit.author.date) },
-          { title: '커밋', width: 120, render: (_, r) => <Typography.Text code>{shortSha(r.sha)}</Typography.Text> },
-        ]}
-      />
-    </Space>
-  );
-}
-
-function PullsTab({ base, owner, repo }: { base: string; owner: string; repo: string }) {
-  const [state, setState] = useState('open');
-  const [page, setPage] = useState(1);
-  const pulls = useQuery({ queryKey: ['pulls', base, state, page], queryFn: () => api<Page<Pull>>(`${base}/pulls?state=${state}&page=${page}`) });
-  const nav = useNavigate();
-  return (
-    <Space direction="vertical" style={{ width: '100%' }}>
-      <Space>
-        <Radio.Group value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} optionType="button"
-          options={[{ value: 'open', label: '열림' }, { value: 'closed', label: '닫힘' }, { value: 'all', label: '전체' }]} />
-        <Button type="primary" onClick={() => nav(`/repos/${owner}/${repo}/pulls/new`)}>PR 만들기</Button>
-      </Space>
-      {pulls.isError && <Alert type="error" message={(pulls.error as Error).message} />}
-      <Table<Pull>
-        rowKey="number"
-        size="small"
-        loading={pulls.isLoading}
-        dataSource={pulls.data?.items}
-        pagination={{ current: page, pageSize: 20, total: pulls.data?.total, onChange: setPage }}
-        onRow={(r) => ({ onClick: () => nav(`/repos/${owner}/${repo}/pulls/${r.number}`), style: { cursor: 'pointer' } })}
-        columns={[
-          { title: '#', dataIndex: 'number', width: 70 },
-          { title: '제목', dataIndex: 'title' },
-          { title: '상태', width: 90, render: (_, r) => (r.merged ? <Tag color="purple">병합됨</Tag> : r.state === 'open' ? <Tag color="green">열림</Tag> : <Tag>닫힘</Tag>) },
-          { title: '브랜치', width: 260, render: (_, r) => `${r.base.ref} ← ${r.head.ref}` },
-          { title: '작성자', width: 120, render: (_, r) => r.user.login },
-          { title: '바뀐 시각', width: 160, render: (_, r) => fmtTime(r.updated_at) },
+          { title: 'Message', render: (_, r) => firstLine(r.commit.message) },
+          { title: 'Author', width: 160, render: (_, r) => r.author?.login ?? r.commit.author.name },
+          { title: 'Date', width: 160, render: (_, r) => fmtTime(r.commit.author.date) },
+          { title: 'Commit', width: 120, render: (_, r) => <Typography.Text code>{shortSha(r.sha)}</Typography.Text> },
         ]}
       />
     </Space>
@@ -267,15 +327,15 @@ function RunsTab({ base }: { base: string }) {
         loading={runs.isLoading}
         dataSource={runs.data?.items}
         pagination={{ current: page, pageSize: 20, total: runs.data?.total, onChange: setPage }}
-        locale={{ emptyText: '실행 기록이 없습니다' }}
+        locale={{ emptyText: 'No workflow runs yet' }}
         columns={[
           { title: '#', width: 70, render: (_, r) => r.run_number ?? r.id },
-          { title: '제목', render: (_, r) => r.display_title ?? r.title },
-          { title: '워크플로', width: 200, render: (_, r) => (r.path ?? '').split('@')[0].split('/').pop() },
-          { title: '브랜치', width: 180, dataIndex: 'head_branch' },
-          { title: '계기', width: 120, dataIndex: 'event' },
-          { title: '결과', width: 100, render: (_, r) => stateTag(r.status, r.conclusion) },
-          { title: '시작', width: 160, render: (_, r) => fmtTime(r.started_at ?? r.created_at) },
+          { title: 'Run', render: (_, r) => r.display_title ?? r.title },
+          { title: 'Workflow', width: 200, render: (_, r) => (r.path ?? '').split('@')[0].split('/').pop() },
+          { title: 'Branch', width: 180, dataIndex: 'head_branch' },
+          { title: 'Event', width: 120, dataIndex: 'event' },
+          { title: 'Status', width: 100, render: (_, r) => stateTag(r.status, r.conclusion) },
+          { title: 'Started', width: 160, render: (_, r) => fmtTime(r.started_at ?? r.created_at) },
         ]}
       />
     </>

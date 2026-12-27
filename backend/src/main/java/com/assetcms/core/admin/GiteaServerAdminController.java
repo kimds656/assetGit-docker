@@ -85,16 +85,16 @@ public class GiteaServerAdminController {
     public View save(@RequestBody Input in) {
         String actor = admin.require();
         if (in.baseUrl() == null || !in.baseUrl().matches("^https?://.+")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "E_URL", "API 주소는 http:// 또는 https:// 로 시작합니다.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "E_URL", "The API URL must start with http:// or https://.");
         }
         GiteaConnection c = resolve(in);
         Map<String, Object> res = probe(c);
         if (!Boolean.TRUE.equals(res.get("ok"))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "E_GITEA_TEST_FAILED", "연결 시험 실패: " + res.get("message"));
+            throw new ApiException(HttpStatus.BAD_REQUEST, "E_GITEA_TEST_FAILED", "Connection test failed: " + res.get("message"));
         }
         if (!Boolean.TRUE.equals(res.get("siteAdmin"))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "E_NOT_SITE_ADMIN",
-                    "서비스 계정(" + res.get("serviceUser") + ")이 Gitea 사이트 관리자가 아니어서 사용자 대행(Sudo)을 할 수 없습니다.");
+                    "The service account (" + res.get("serviceUser") + ") is not a Gitea site administrator, so it can't act on behalf of users (Sudo).");
         }
         boolean tokenChanged = notBlank(in.token());
         boolean hookChanged = notBlank(in.webhookSecret());
@@ -121,7 +121,7 @@ public class GiteaServerAdminController {
             try {
                 token = settings.current().token();
             } catch (RuntimeException e) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "E_TOKEN_REQUIRED", "서비스 계정 토큰을 넣어 주세요.");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "E_TOKEN_REQUIRED", "Enter the service account token.");
             }
         }
         String url = notBlank(in.baseUrl()) ? in.baseUrl().strip() : settings.current().baseUrl();
@@ -136,13 +136,13 @@ public class GiteaServerAdminController {
             m.put("version", r.path("version").asText());
             m.put("serviceUser", r.path("serviceUser").asText());
             m.put("siteAdmin", r.path("siteAdmin").asBoolean());
-            m.put("message", "연결 성공");
+            m.put("message", "Connection succeeded.");
         } catch (GiteaException e) {
             m.put("ok", false);
-            m.put("message", e.status() == 401 ? "토큰이 맞지 않습니다." : e.getMessage());
+            m.put("message", e.status() == 401 ? "Invalid token." : e.getMessage());
         } catch (RuntimeException e) {
             m.put("ok", false);
-            m.put("message", "연결할 수 없습니다: " + e.getClass().getSimpleName());
+            m.put("message", "Can't connect: " + e.getClass().getSimpleName());
         }
         return m;
     }

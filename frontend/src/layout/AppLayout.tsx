@@ -1,10 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Notice, unseen } from './notices';
-import { Badge, Layout, Menu, Select, Space, Button, Typography } from 'antd';
-import type { MenuProps } from 'antd';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Badge, Button, Drawer, Dropdown, Input, Select } from 'antd';
+import type { InputRef, MenuProps } from 'antd';
+import {
+  AppstoreOutlined, BellOutlined, BookOutlined, BranchesOutlined, DatabaseOutlined, ExclamationCircleOutlined, HomeOutlined,
+  LockOutlined, MenuOutlined, PlusOutlined, PullRequestOutlined, SearchOutlined, SettingOutlined, TeamOutlined,
+} from '@ant-design/icons';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api, post } from '../api/client';
 import { isPortalAdmin, useSession } from '../store/session';
+import { gh } from '../theme';
+import { SideNav, SideItem } from './GhNav';
 
 interface SystemView {
   systemId: string;
@@ -12,80 +19,161 @@ interface SystemView {
   giteaOrg: string;
   extensions: string[];
 }
+interface RepoLite { id: number; full_name: string }
 
-/** 공통 틀: 머리글(시스템 선택·사용자), 왼쪽 메뉴. 확장 메뉴는 고른 시스템에 켜진 것만(포털 설계서 1.5). */
+/** 머리글 왼쪽 글: 저장소 안이면 조직 / 저장소, 아니면 화면 이름(GitHub 의 Dashboard 자리). */
+function Context({ path }: { path: string }) {
+  const p = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const crumb = { color: gh.fg, fontSize: 14 };
+  if (p[0] === 'repos' && p.length >= 3) {
+    return (
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <Link to={`/orgs/${p[1]}`} style={crumb}>{p[1]}</Link>
+        <span style={{ color: gh.muted }}>/</span>
+        <Link to={`/repos/${p[1]}/${p[2]}`} style={{ ...crumb, fontWeight: 600 }}>{p[2]}</Link>
+      </span>
+    );
+  }
+  if (p[0] === 'orgs' && p[1]) return <Link to={`/orgs/${p[1]}`} style={{ ...crumb, fontWeight: 600 }}>{p[1]}</Link>;
+  const names: Record<string, string> = {
+    '': 'Dashboard', repos: 'Repositories', orgs: 'Organizations', issues: 'Issues', pulls: 'Pull requests',
+    notifications: 'Notifications', settings: 'Settings', admin: 'Administration', ext: 'Database',
+  };
+  return <span style={{ ...crumb, fontWeight: 600 }}>{names[p[0] ?? ''] ?? ''}</span>;
+}
+
+const iconBtn = { width: 32, height: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: gh.muted, background: '#fff' };
+
+/** 공통 틀(GitHub 배치): 머리글 = 메뉴 단추 · 로고 · 위치 | 시스템 · 검색 · + · Issues · Pull requests · 알림 · 내 계정. 전역 메뉴는 왼쪽 서랍. */
 export default function AppLayout() {
   const { user, systemId, setSystem, setUser } = useSession();
   const nav = useNavigate();
   const loc = useLocation();
-  const menuKey = loc.pathname.startsWith('/repos') ? '/repos' : loc.pathname.startsWith('/orgs') ? '/orgs' : loc.pathname;
+  const [drawer, setDrawer] = useState(false);
+  const search = useRef<InputRef>(null);
   const unread = useQuery({ queryKey: ['unread'], queryFn: () => api<{ new: number }>('/gitea/notifications/new'), refetchInterval: 60_000 });
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<SystemView[]>('/systems') });
   const notices = useQuery({ queryKey: ['notices-badge', systemId], queryFn: () => api<Notice[]>(`/notices?limit=50${systemId ? `&systemId=${systemId}` : ''}`), refetchInterval: 60_000 });
+  const top = useQuery({ queryKey: ['top-repos'], queryFn: () => api<{ items: RepoLite[] }>('/repos?page=1&limit=8'), enabled: drawer });
   const newNotices = unseen(notices.data);
+  const admin = isPortalAdmin(user);
 
-  const items: MenuProps['items'] = [
-    { key: '/', label: '홈' },
-    { key: '/repos', label: '프로젝트' },
-    { key: '/orgs', label: '조직' },
-    { key: '/notifications', label: <>알림 {unread.data?.new ? <Badge count={unread.data.new} size="small" style={{ marginLeft: 4 }} /> : null}
-      {newNotices ? <Badge count={newNotices} size="small" color="orange" title="형상관리 공지" style={{ marginLeft: 4 }} /> : null}</> },
-    { key: '/settings', label: '내 설정' },
-  ];
-  // 확장 메뉴: 고른 시스템에 켜진 것만. 시스템을 안 골랐으면 속한 시스템 중 하나라도 켜져 있을 때.
+  // GitHub 처럼 / 를 누르면 검색칸으로(글 입력 중이 아닐 때만).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && !t.isContentEditable) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => setDrawer(false), [loc.pathname]);
+
   const selected = systems.data?.find((s) => s.systemId === systemId);
   const hasExt = (ext: string) => (selected ? selected.extensions.includes(ext) : !!systems.data?.some((s) => s.extensions.includes(ext)));
+
+  // 전역 메뉴(GitHub 왼쪽 서랍 순서): Home · Issues · Pull requests · Repositories · Organizations | 확장 | 관리 | Top repositories
+  const globalItems: SideItem[] = [
+    { key: '/', label: 'Home', icon: <HomeOutlined /> },
+    { key: '/issues', label: 'All issues', icon: <ExclamationCircleOutlined /> },
+    { key: '/pulls', label: 'All pull requests', icon: <PullRequestOutlined /> },
+    { key: '/repos', label: 'All repositories', icon: <BookOutlined /> },
+    { key: '/orgs', label: 'Organizations', icon: <TeamOutlined /> },
+    { key: '/notifications', label: 'Notifications', icon: <BellOutlined />, count: (unread.data?.new ?? 0) + newNotices || null },
+  ];
   if (hasExt('dbconfig')) {
-    items.push({ key: 'dbconfig', label: 'DB 형상', children: [{ key: '/ext/dbconfig/locks', label: '작업 선점' }] });
+    globalItems.push({ divider: true }, { group: 'Database' }, { key: '/ext/dbconfig/locks', label: 'Object locks', icon: <LockOutlined /> });
   }
-  if (isPortalAdmin(user)) {
-    items.push({
-      key: 'admin',
-      label: '관리',
-      children: [
-        { key: '/admin/systems', label: '대상 시스템' },
-        { key: '/admin/users', label: '사용자' },
-        { key: '/admin/orgs', label: '조직' },
-        { key: '/admin/site', label: 'Gitea 사이트 관리' },
-        { key: '/admin/gitea-server', label: 'Gitea 서버' },
-        { key: '/admin/db-environments', label: 'DB 환경' },
-        { key: '/admin/db-connections', label: 'DB 접속 정보' },
-      ],
-    });
+  if (admin) {
+    globalItems.push(
+      { divider: true }, { group: 'Administration' },
+      { key: '/admin/systems', label: 'Target systems', icon: <AppstoreOutlined /> },
+      { key: '/admin/users', label: 'Users', icon: <TeamOutlined /> },
+      { key: '/admin/orgs', label: 'Organizations', icon: <TeamOutlined /> },
+      { key: '/admin/db-environments', label: 'DB environments', icon: <DatabaseOutlined /> },
+      { key: '/admin/db-connections', label: 'DB connections', icon: <DatabaseOutlined /> },
+      { key: '/admin/gitea-server', label: 'Gitea server', icon: <SettingOutlined /> },
+      { key: '/admin/site', label: 'Gitea site admin', icon: <SettingOutlined /> },
+    );
   }
+  const topRepos = top.data?.items ?? [];
+  if (topRepos.length) {
+    globalItems.push({ divider: true }, { group: 'Top repositories' },
+      ...topRepos.map((r) => ({ key: `/repos/${r.full_name}`, label: r.full_name, icon: <BranchesOutlined /> })));
+  }
+
+  const createItems: MenuProps['items'] = [
+    ...(admin ? [{ key: '/repos/new', label: 'New repository' }, { key: '/admin/orgs', label: 'New organization' }] : []),
+    ...(hasExt('dbconfig') ? [{ key: '/ext/dbconfig/locks', label: 'New object lock' }] : []),
+  ];
 
   const logout = async () => {
     await post('/auth/logout').catch(() => undefined);
     setUser(null);
   };
+  const who = user?.displayName ?? user?.loginName ?? '';
+  const accountItems: MenuProps['items'] = [
+    { key: 'who', label: <span>Signed in as <b>{user?.giteaUsername ?? user?.loginName}</b></span>, disabled: true },
+    { type: 'divider' },
+    { key: '/settings', label: 'Settings' },
+    { key: '/orgs', label: 'Your organizations' },
+    { key: '/notifications', label: 'Notifications' },
+    { type: 'divider' },
+    { key: 'logout', label: 'Sign out' },
+  ];
+  const active = loc.pathname.startsWith('/repos/') && loc.pathname.split('/').length >= 4
+    ? `/repos/${loc.pathname.split('/').slice(2, 4).join('/')}`
+    : loc.pathname;
+  // 저장소 화면은 머리글 아래 회색 띠(탭)까지 붙어야 해서 바깥 여백을 두지 않는다. 나머지 화면은 여백을 둔다.
+  const bare = /^\/repos\/[^/]+\/[^/]+$/.test(loc.pathname) || loc.pathname === '/issues' || loc.pathname === '/pulls';
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Header style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#fff', borderBottom: '1px solid #eee' }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>asset-cms</Typography.Title>
+    <div style={{ minHeight: '100vh', background: '#fff' }}>
+      <header style={{ background: gh.subtle, borderBottom: bare && loc.pathname.startsWith('/repos/') ? 'none' : `1px solid ${gh.border}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => setDrawer(true)} />
+        <Link to="/" aria-label="asset-cms home" style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>ac</Link>
+        <Context path={loc.pathname} />
+        <div style={{ flex: 1 }} />
         <Select
-          style={{ width: 220 }}
-          placeholder="전체 시스템"
-          allowClear
-          value={systemId ?? undefined}
-          onChange={(v) => setSystem(v ?? null)}
-          loading={systems.isLoading}
+          size="middle" style={{ width: 180 }} placeholder="All systems" allowClear
+          value={systemId ?? undefined} onChange={(v) => setSystem(v ?? null)} loading={systems.isLoading}
           options={(systems.data ?? []).map((s) => ({ value: s.systemId, label: s.name }))}
-          notFoundContent={systems.isError ? (systems.error as Error).message : '속한 시스템이 없습니다'}
+          notFoundContent={systems.isError ? (systems.error as Error).message : 'No systems'}
         />
-        <Space style={{ marginLeft: 'auto' }}>
-          <span>{user?.displayName ?? user?.loginName}</span>
-          <Button size="small" onClick={logout}>로그아웃</Button>
-        </Space>
-      </Layout.Header>
-      <Layout>
-        <Layout.Sider width={200} theme="light">
-          <Menu mode="inline" selectedKeys={[menuKey]} defaultOpenKeys={['admin', 'dbconfig']} items={items} onClick={(e) => nav(e.key)} />
-        </Layout.Sider>
-        <Layout.Content style={{ padding: 24 }}>
-          <Outlet />
-        </Layout.Content>
-      </Layout>
-    </Layout>
+        <Input
+          ref={search} style={{ width: 280 }} prefix={<SearchOutlined style={{ color: gh.muted }} />}
+          placeholder="Type / to search" allowClear
+          onPressEnter={(e) => { const v = (e.target as HTMLInputElement).value.trim(); nav(v ? `/repos?q=${encodeURIComponent(v)}` : '/repos'); }}
+        />
+        {createItems.length > 0 && (
+          <Dropdown menu={{ items: createItems, onClick: (e) => nav(e.key) }} trigger={['click']}>
+            <Button aria-label="Create new" style={{ ...iconBtn, width: 48 }}><PlusOutlined /> ▾</Button>
+          </Dropdown>
+        )}
+        <Button aria-label="Your issues" title="Your issues" style={iconBtn} icon={<ExclamationCircleOutlined />} onClick={() => nav('/issues')} />
+        <Button aria-label="Your pull requests" title="Your pull requests" style={iconBtn} icon={<PullRequestOutlined />} onClick={() => nav('/pulls')} />
+        <Badge dot={!!unread.data?.new || !!newNotices} color={newNotices ? 'orange' : gh.accent} offset={[-4, 4]}>
+          <Button aria-label="Notifications" title="Notifications" style={iconBtn} icon={<BellOutlined />} onClick={() => nav('/notifications')} />
+        </Badge>
+        <Dropdown menu={{ items: accountItems, onClick: (e) => (e.key === 'logout' ? logout() : nav(e.key)) }} trigger={['click']}>
+          <button type="button" aria-label={`Account menu for ${who}`} style={{ width: 32, height: 32, borderRadius: '50%', border: 0, background: gh.done, color: '#fff', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
+            {who.slice(0, 2).toUpperCase()}
+          </button>
+        </Dropdown>
+      </header>
+      <Drawer
+        open={drawer} onClose={() => setDrawer(false)} placement="left" width={320}
+        title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>ac</span>}
+        styles={{ body: { padding: '8px 8px 8px 16px' } }}
+      >
+        <SideNav items={globalItems} active={active} onSelect={(k) => nav(k)} />
+      </Drawer>
+      <main style={bare ? undefined : { padding: 24, maxWidth: 1280, margin: '0 auto' }}>
+        <Outlet />
+      </main>
+    </div>
   );
 }

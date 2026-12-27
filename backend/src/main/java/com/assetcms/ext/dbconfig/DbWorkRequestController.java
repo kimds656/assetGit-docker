@@ -73,11 +73,11 @@ public class DbWorkRequestController {
         String actor = admin.require();
         SystemRow sys = system(in.systemId());
         String op = in.op() == null ? "" : in.op().toUpperCase(Locale.ROOT);
-        if (!OPS.contains(op)) throw bad("E_OP", "SYNC(동기화)·RELOAD(데이터 재적재)·SNAPSHOT(운용 데이터 재적재)·REBUILD(공용 다시 채우기)·REBUILD_CI(CI 다시 채우기)·CLONE(공용 처음 복제)·CLONE_CI(CI 처음 복제) 중 고르세요.");
+        if (!OPS.contains(op)) throw bad("E_OP", "Choose one of SYNC (sync), RELOAD (reload data), SNAPSHOT (reload production data), REBUILD (rebuild shared), REBUILD_CI (rebuild CI), CLONE (initial clone of shared), CLONE_CI (initial clone of CI).");
         List<String> tables = tables(in.tables());
-        if (!op.equals("RELOAD") && !tables.isEmpty()) throw bad("E_TABLES", "표를 고를 수 있는 것은 데이터 재적재뿐입니다(나머지는 제외 목록을 뺀 전체).");
+        if (!op.equals("RELOAD") && !tables.isEmpty()) throw bad("E_TABLES", "Tables can only be chosen for a data reload (other operations cover all tables except the exclude list).");
         String reason = oneLine(in.reason());
-        if (reason.isBlank()) throw bad("E_REASON", "사유를 적으세요(공용 작업 스키마를 함께 쓰는 사람에게 알립니다).");
+        if (reason.isBlank()) throw bad("E_REASON", "Enter a reason (it is sent to everyone who uses the shared work schema).");
         String repo = in.repo();
         RepoNames.check(sys.giteaOrg(), repo == null ? "" : repo);
         String base = RepoNames.ref(blank(in.baseBranch()) ? "dev" : in.baseBranch());
@@ -91,22 +91,22 @@ public class DbWorkRequestController {
         String path = "db/admin/A" + stamp + "__" + kind + ".sql";
         String branch = "feature/db-admin-" + kind.replace('_', '-') + "-" + stamp;
         String body = workScript(op, tables, reason, actor);
-        String title = "[DB 관리] " + switch (op) {
-            case "SYNC" -> "공용 작업 스키마 원본 동기화";
-            case "RELOAD" -> "공용 작업 스키마 데이터 재적재" + (tables.isEmpty() ? "(전체)" : "(" + tables.size() + "개 표)");
-            case "REBUILD" -> "공용 작업 스키마 다시 채우기: 동기화 + 전체 재적재";
-            case "REBUILD_CI" -> "CI 스키마 다시 채우기: 구조·코드";
-            case "CLONE" -> "공용 작업 스키마 처음 복제: 구조·코드 + 데이터 규칙";
-            case "CLONE_CI" -> "CI 스키마 처음 복제: 구조·코드";
-            default -> "운용 데이터 재적재: 운용 → 기준 → 공용";
+        String title = NoticeService.DB_OPS_PREFIX + " " + switch (op) {
+            case "SYNC" -> "Sync shared work schema from source";
+            case "RELOAD" -> "Reload shared work schema data" + (tables.isEmpty() ? " (all)" : " (" + tables.size() + " tables)");
+            case "REBUILD" -> "Rebuild shared work schema: sync + full reload";
+            case "REBUILD_CI" -> "Rebuild CI schema: structure and code";
+            case "CLONE" -> "Initial clone of shared work schema: structure, code + data rules";
+            case "CLONE_CI" -> "Initial clone of CI schema: structure and code";
+            default -> "Reload production data: production → base → shared";
         } + " (" + (op.startsWith("REBUILD") ? "REBUILD" : op.startsWith("CLONE") ? "CLONE" : op) + ")";
         Map<String, Object> out = commitAndPr(sys, repo, base, branch, title, workPrBody(op, tables, reason, path),
-                List.of(file(path, body)), "DB 관리: 공용 작업 스키마 " + op);
+                List.of(file(path, body)), "DB admin: shared work schema " + op);
         audit.record(actor, "DB_WORK_REQUEST", sys.systemId(), sys.giteaOrg() + "/" + repo + "#" + out.get("pullNumber"),
                 Map.of("op", op, "tables", tables, "file", path));
         // 결정 R3: 요청 단계부터 공지(화면 + assetTalk). 병합·실행 결과는 웹훅에서 이어서 알린다.
-        notices.publish(sys.systemId(), "DB_WORK", "WARN", "요청: " + title.replace("[DB 관리] ", ""),
-                "사유: " + reason + "\n" + impact(op) + "\ndba 승인·병합 뒤 실행되며, 그때 다시 알립니다.",
+        notices.publish(sys.systemId(), "DB_WORK", "WARN", "Requested: " + title.replace(NoticeService.DB_OPS_PREFIX + " ", ""),
+                "Reason: " + reason + "\n" + impact(op) + "\nRuns after dba approval and merge; you'll be notified again then.",
                 "/repos/" + out.get("repo") + "/pulls/" + out.get("pullNumber"), actor);
         return out;
     }
@@ -129,22 +129,22 @@ public class DbWorkRequestController {
         String actor = admin.require();
         SystemRow sys = system(in.systemId());
         String target = up(in.target());
-        if (!RESOLVE_TARGETS.contains(target)) throw bad("E_TARGET", "대상은 DEV(기준)·WORK(공용)·CI·ADMIN(관리)·PROD(운영) 중 하나입니다.");
+        if (!RESOLVE_TARGETS.contains(target)) throw bad("E_TARGET", "Target must be one of DEV (base), WORK (shared), CI, ADMIN (admin), PROD (production).");
         String version = in.version() == null ? "" : in.version().strip();
-        if (!VERSION.matcher(version).matches()) throw bad("E_VERSION", "변경 번호는 14자리 숫자입니다(V·U·A 파일 이름의 시각, 예: 20261228090000).");
+        if (!VERSION.matcher(version).matches()) throw bad("E_VERSION", "Version must be 14 digits (the timestamp in the V/U/A file name, e.g. 20261228090000).");
         String result = up(in.result());
-        if (!result.equals("OK") && !result.equals("FAIL")) throw bad("E_RESULT", "확인 결과는 OK(적용됨) 또는 FAIL(적용 안 됨 — 다시 실행)입니다.");
+        if (!result.equals("OK") && !result.equals("FAIL")) throw bad("E_RESULT", "Result must be OK (applied) or FAIL (not applied - run again).");
         String reason = oneLine(in.reason());
-        if (reason.isBlank()) throw bad("E_REASON", "무엇을 확인했는지 적으세요(예: 열 FEE_RATE 가 있음을 확인).");
+        if (reason.isBlank()) throw bad("E_REASON", "Describe what you checked (e.g. confirmed that column FEE_RATE exists).");
         String repo = in.repo();
         RepoNames.check(sys.giteaOrg(), repo == null ? "" : repo);
         boolean prod = target.equals("PROD");
         String stamp = stamp();
         String path = "db/admin/A" + stamp + "__history_resolve.sql";
         String branch = (prod ? "hotfix/" : "feature/") + "db-history-resolve-" + stamp;
-        String title = "[DB 관리] 실행 결과 확인 처리: " + target + " " + version + " → " + (result.equals("OK") ? "적용됨" : "적용 안 됨(다시 실행)");
+        String title = NoticeService.DB_OPS_PREFIX + " Resolve run result: " + target + " " + version + " → " + (result.equals("OK") ? "applied" : "not applied (run again)");
         Map<String, Object> out = commitAndPr(sys, repo, prod ? "main" : "dev", branch, title, resolvePrBody(target, version, result, reason, path),
-                List.of(file(path, resolveScript(target, version, result, reason, actor))), "DB 관리: 실행 결과 확인 처리 " + target + " " + version);
+                List.of(file(path, resolveScript(target, version, result, reason, actor))), "DB admin: resolve run result " + target + " " + version);
         audit.record(actor, "DB_HISTORY_RESOLVE_REQUEST", sys.systemId(), sys.giteaOrg() + "/" + repo + "#" + out.get("pullNumber"),
                 Map.of("target", target, "version", version, "result", result, "file", path));
         return out;
@@ -160,29 +160,29 @@ public class DbWorkRequestController {
 
     static String resolvePrBody(String target, String version, String result, String reason, String path) {
         boolean prod = target.equals("PROD");
-        return "asset-cms 의 **실행 결과 확인 처리** 요청입니다.\n\n"
-                + "| 항목 | 값 |\n|---|---|\n"
-                + "| 대상 | `DB_" + target + "` |\n| 변경 번호 | `" + version + "` |\n"
-                + "| 확인 결과 | " + (result.equals("OK") ? "**적용됨** — 다시 실행하지 않음" : "**적용 안 됨** — 다음 실행에서 다시 적용") + " |\n"
-                + "| 확인한 것 | " + reason + " |\n| 파일 | `" + path + "` |\n\n"
-                + "### 병합 전에(dba)\n"
-                + "- [ ] 대상 DB 에서 그 스크립트의 문장이 실제로 어디까지 들어갔는지 확인했다(일부만 들어갔으면 먼저 손으로 맞추는 관리 요청을 따로)\n"
-                + "- [ ] " + (result.equals("OK") ? "모든 문장이 들어가 있다" : "아무 문장도 들어가지 않았다(다시 실행해도 겹치지 않는다)") + "\n\n"
-                + (prod ? "운영은 이 PR 을 `main` 에 병합한 뒤 **릴리스 태그**를 만들면 `db-deploy-prod` 가 반영 전에 처리합니다.\n"
-                        : "병합되면 `db-admin` 이 처리합니다. 그 뒤 멈췄던 파이프라인을 다시 실행하세요.\n");
+        return "asset-cms **run result resolution** request.\n\n"
+                + "| Item | Value |\n|---|---|\n"
+                + "| Target | `DB_" + target + "` |\n| Version | `" + version + "` |\n"
+                + "| Result | " + (result.equals("OK") ? "**Applied** — won't run again" : "**Not applied** — will be applied again on the next run") + " |\n"
+                + "| What was checked | " + reason + " |\n| File | `" + path + "` |\n\n"
+                + "### Before merging (dba)\n"
+                + "- [ ] Checked on the target DB how many of the script's statements were actually applied (if only some were, first file a separate admin request to fix it up)\n"
+                + "- [ ] " + (result.equals("OK") ? "All statements are applied" : "No statements were applied (running again won't duplicate anything)") + "\n\n"
+                + (prod ? "For production, merge this PR into `main` and create a **release tag**; `db-deploy-prod` handles it before deploying.\n"
+                        : "Once merged, `db-admin` handles it. Then re-run the pipeline that stopped.\n");
     }
 
     static final java.util.Set<String> OPS = java.util.Set.of("SYNC", "RELOAD", "SNAPSHOT", "REBUILD", "REBUILD_CI", "CLONE", "CLONE_CI");
 
     static String impact(String op) {
         return switch (op) {
-            case "REBUILD" -> "영향: 공용 작업 스키마에 원본의 표·열·코드를 맞춘 뒤 시험 데이터를 모두 지우고 기준 스키마 데이터로 다시 채웁니다.";
-            case "REBUILD_CI" -> "영향: PR 검증(db-pr)용 CI 스키마의 구조·코드를 원본에 맞춥니다. 실행 중에는 PR 검증이 실패할 수 있습니다.";
-            case "CLONE" -> "영향: 빈 공용 작업 스키마에 기준 스키마의 표·인덱스·시퀀스·뷰·코드·동의어를 만들고 데이터 규칙(db/config/data-rules.txt)대로 데이터를 넣습니다. 오래 걸릴 수 있습니다.";
-            case "CLONE_CI" -> "영향: 빈 CI 스키마에 기준 스키마의 구조·코드를 만듭니다(데이터 없음). 끝나기 전에는 PR 검증(db-pr)이 실패합니다.";
-            case "SYNC" -> "영향: 공용 작업 스키마에 원본의 표·열이 더해지고, 원문이 다른 공용 코드가 원본 것으로 바뀝니다.";
-            case "RELOAD" -> "영향: 공용 작업 스키마의 시험 데이터가 지워지고 기준 스키마 데이터로 바뀝니다.";
-            default -> "영향: 기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 운용 데이터(가림 처리)로 바뀝니다. 업무 외 시간에 실행하세요.";
+            case "REBUILD" -> "Impact: Aligns the shared work schema's tables, columns and code with the source, then deletes all test data and refills it from the base schema.";
+            case "REBUILD_CI" -> "Impact: Aligns the structure and code of the CI schema used for PR checks (db-pr) with the source. PR checks may fail while it runs.";
+            case "CLONE" -> "Impact: Creates the base schema's tables, indexes, sequences, views, code and synonyms in the empty shared work schema and loads data according to the data rules (db/config/data-rules.txt). This can take a long time.";
+            case "CLONE_CI" -> "Impact: Creates the base schema's structure and code in the empty CI schema (no data). PR checks (db-pr) fail until it finishes.";
+            case "SYNC" -> "Impact: Adds the source's tables and columns to the shared work schema, and replaces shared code whose source text differs with the source version.";
+            case "RELOAD" -> "Impact: Test data in the shared work schema is deleted and replaced with base schema data.";
+            default -> "Impact: Data in the base schema (dev server web) and the shared work schema is replaced with production data (masked). Run it outside business hours.";
         };
     }
 
@@ -230,70 +230,70 @@ public class DbWorkRequestController {
         if (op.equals("SNAPSHOT")) return snapshotPrBody(reason, path);
         if (op.startsWith("CLONE")) {
             boolean ci = op.equals("CLONE_CI");
-            return "asset-cms 의 **" + (ci ? "CI 스키마" : "공용 작업 스키마") + " 처음 복제 요청**입니다.\n\n"
-                    + "| 항목 | 값 |\n|---|---|\n| 사유 | " + reason + " |\n| 요청 파일 | `" + path + "` |\n"
-                    + (ci ? "| 데이터 | 넣지 않음(구조·코드만) |\n\n" : "| 데이터 규칙 | `db/config/data-rules.txt` (없으면 실행하지 않음) |\n\n")
-                    + "### 병합 뒤\n`db-admin` 워크플로가 관리 계정으로 실행합니다: 시퀀스 → 표(제약) → "
-                    + (ci ? "" : "데이터 → ") + "인덱스 → 외래키 → 뷰 → 코드(원문) → 동의어 → 다시 컴파일. 실패한 오브젝트는 모아서 실행 기록에 남깁니다.\n\n"
-                    + "### 영향\n" + impact(op).replace("영향: ", "- ") + "\n"
-                    + "- 대상 스키마에 표가 하나라도 있으면 실행하지 않습니다(맞추기는 '다시 채우기').\n"
-                    + "- 테이블스페이스 절은 빼고 대상 계정의 기본 테이블스페이스에 만듭니다(DB 가 변형 설정을 지원하지 않으면 원본 절 그대로).\n"
-                    + "- DB 링크·라이브러리·권한(GRANT)은 복제하지 않습니다. 실행 결과의 목록을 보고 db/admin 요청으로 만듭니다.\n\n"
-                    + "### 검토할 것 (DBA)\n- [ ] 실행 시각(업무 시간 피하기)\n"
-                    + (ci ? "" : "- [ ] `db/config/data-rules.txt`: 큰 표·LOB 표는 NONE 또는 WHERE, 백업 표는 SKIP\n- [ ] 대상 테이블스페이스 여유(실행 기록 첫머리에 데이터 크기 추정)\n- [ ] 원본 데이터에 개인정보가 있으면 가림 처리 여부\n")
-                    + "- [ ] 관리 계정 권한: 원본 읽기, 대상에 CREATE ANY TABLE·INDEX·SEQUENCE·VIEW·PROCEDURE·SYNONYM, SELECT_CATALOG_ROLE(DBMS_METADATA)\n"
-                    + "- [ ] 서버 배치(관리 → DB 접속 정보): 개발 DB" + (ci ? "·CI 스키마" : "") + "가 관리 계정과 다른 서버면 db 도구가 읽어 넣으므로 오래 걸립니다."
-                    + " 그때 원본은 DB_DEV 계정(기준 스키마 읽기·SELECT_CATALOG_ROLE)" + (ci ? ", CI 는 DB_CI 계정(자기 스키마에 만들기)" : "") + "으로 접속합니다\n";
+            return "asset-cms **initial clone request for the " + (ci ? "CI schema" : "shared work schema") + "**.\n\n"
+                    + "| Item | Value |\n|---|---|\n| Reason | " + reason + " |\n| Request file | `" + path + "` |\n"
+                    + (ci ? "| Data | Not loaded (structure and code only) |\n\n" : "| Data rules | `db/config/data-rules.txt` (won't run without it) |\n\n")
+                    + "### After merge\nThe `db-admin` workflow runs it with the admin account: sequences → tables (constraints) → "
+                    + (ci ? "" : "data → ") + "indexes → foreign keys → views → code (source text) → synonyms → recompile. Failed objects are listed in the run log.\n\n"
+                    + "### Impact\n" + impact(op).replace("Impact: ", "- ") + "\n"
+                    + "- Won't run if the target schema has any tables (use 'rebuild' to align an existing schema).\n"
+                    + "- Tablespace clauses are dropped and objects go to the target account's default tablespace (if the DB doesn't support transform settings, the source clauses are kept).\n"
+                    + "- DB links, libraries and privileges (GRANT) are not cloned. Use the list in the run result to create them with a db/admin request.\n\n"
+                    + "### Review (DBA)\n- [ ] Run time (avoid business hours)\n"
+                    + (ci ? "" : "- [ ] `db/config/data-rules.txt`: NONE or WHERE for large and LOB tables, SKIP for backup tables\n- [ ] Free space in the target tablespace (the run log starts with an estimated data size)\n- [ ] Whether personal data in the source is masked\n")
+                    + "- [ ] Admin account privileges: read on the source; CREATE ANY TABLE/INDEX/SEQUENCE/VIEW/PROCEDURE/SYNONYM on the target; SELECT_CATALOG_ROLE (DBMS_METADATA)\n"
+                    + "- [ ] Server layout (Admin → DB connections): if the dev DB" + (ci ? " or CI schema" : "") + " is on a different server from the admin account, the db tool copies the data itself, which takes longer."
+                    + " In that case it reads the source with the DB_DEV account (base schema read, SELECT_CATALOG_ROLE)" + (ci ? " and writes CI with the DB_CI account (creates in its own schema)" : "") + ".\n";
         }
         if (op.startsWith("REBUILD")) {
             boolean ci = op.equals("REBUILD_CI");
-            return "asset-cms 의 **" + (ci ? "CI 스키마" : "공용 작업 스키마") + " 다시 채우기 요청**입니다.\n\n"
-                    + "| 항목 | 값 |\n|---|---|\n| 사유 | " + reason + " |\n| 요청 파일 | `" + path + "` |\n\n"
-                    + "### 병합 뒤\n`db-admin` 워크플로가 관리 계정으로 실행합니다: 원본 동기화(표·열 추가, 코드 원문 맞춤)"
-                    + (ci ? ". CI 스키마에는 데이터를 넣지 않습니다.\n\n" : " → 전체 데이터 재적재(제외 목록 뺌) → 시퀀스 올림.\n\n")
-                    + "### 영향\n" + impact(op).replace("영향: ", "- ") + "\n"
-                    + "- 공용·CI 에만 있는 표·열·오브젝트(병합 전 변경)는 지우지 않습니다. 완전히 새로 만들려면 스키마 만들기 요청(db/admin)으로 지우고 다시 만든 뒤 이 요청을 합니다.\n\n"
-                    + "### 검토할 것 (DBA)\n- [ ] 실행 시각(업무 시간 피하기)\n- [ ] 관리 계정이 원본·대상 스키마를 모두 읽고 쓸 수 있는지\n";
+            return "asset-cms **rebuild request for the " + (ci ? "CI schema" : "shared work schema") + "**.\n\n"
+                    + "| Item | Value |\n|---|---|\n| Reason | " + reason + " |\n| Request file | `" + path + "` |\n\n"
+                    + "### After merge\nThe `db-admin` workflow runs it with the admin account: sync from source (add tables and columns, align code source text)"
+                    + (ci ? ". No data is loaded into the CI schema.\n\n" : " → full data reload (except the exclude list) → raise sequences.\n\n")
+                    + "### Impact\n" + impact(op).replace("Impact: ", "- ") + "\n"
+                    + "- Tables, columns and objects that exist only in shared/CI (unmerged changes) are not deleted. To start completely fresh, drop and recreate the schema with a schema request (db/admin), then make this request.\n\n"
+                    + "### Review (DBA)\n- [ ] Run time (avoid business hours)\n- [ ] The admin account can read and write both the source and target schemas\n";
         }
         boolean sync = op.equals("SYNC");
-        StringBuilder b = new StringBuilder("asset-cms 의 **공용 작업 스키마 " + (sync ? "원본 동기화" : "데이터 재적재") + " 요청**입니다.\n\n");
-        b.append("| 항목 | 값 |\n|---|---|\n");
-        b.append("| 사유 | ").append(reason).append(" |\n");
-        if (!sync) b.append("| 대상 표 | ").append(tables.isEmpty() ? "전체(원본·공용 둘 다에 있는 표)" : "`" + String.join("`, `", tables) + "`").append(" |\n");
-        b.append("| 요청 파일 | `").append(path).append("` |\n\n");
-        b.append("### 병합 뒤\n`db-admin` 워크플로가 관리 계정으로 실행합니다. 결과는 그 실행 기록에 남습니다.\n\n");
-        b.append("### 영향 (병합 전에 함께 쓰는 개발자에게 알리세요)\n");
+        StringBuilder b = new StringBuilder("asset-cms **shared work schema " + (sync ? "sync from source" : "data reload") + " request**.\n\n");
+        b.append("| Item | Value |\n|---|---|\n");
+        b.append("| Reason | ").append(reason).append(" |\n");
+        if (!sync) b.append("| Tables | ").append(tables.isEmpty() ? "All (tables that exist in both source and shared)" : "`" + String.join("`, `", tables) + "`").append(" |\n");
+        b.append("| Request file | `").append(path).append("` |\n\n");
+        b.append("### After merge\nThe `db-admin` workflow runs it with the admin account. Results are in its run log.\n\n");
+        b.append("### Impact (tell the developers who share the schema before merging)\n");
         if (sync) {
-            b.append("- 원본에만 있는 표는 구조만 만듭니다(제약·인덱스 없음). 필요하면 V 스크립트로 더합니다.\n");
-            b.append("- 원문이 다른 공용 코드 오브젝트는 원본 것으로 바뀝니다. 개인 스키마 덧씌움은 그대로입니다.\n");
+            b.append("- Tables that exist only in the source are created as structure only (no constraints or indexes). Add those with a V script if needed.\n");
+            b.append("- Shared code objects whose source text differs are replaced with the source version. Personal schema overlays are kept.\n");
         } else {
-            b.append("- 공용 작업 스키마의 대상 표 시험 데이터가 **모두 지워지고** 원본 데이터로 바뀝니다.\n");
-            b.append("- 끝나면 공용 시퀀스를 같은 이름 원본 시퀀스 값 이상으로 올립니다(내리지 않음).\n");
-            b.append("- 원본에 없는 열(병합 전 추가 열)은 NULL 또는 기본값이 됩니다. NOT NULL 이고 기본값이 없으면 그 표는 실패하고 그대로 둡니다.\n");
+            b.append("- Test data in the selected tables of the shared work schema is **deleted** and replaced with source data.\n");
+            b.append("- Afterwards, shared sequences are raised to at least the value of the source sequence with the same name (never lowered).\n");
+            b.append("- Columns not in the source (added but not merged) get NULL or their default. If such a column is NOT NULL without a default, that table fails and is left unchanged.\n");
         }
-        b.append("\n### 검토할 것 (DBA)\n- [ ] 실행 시각(업무 시간 피하기)\n- [ ] 관리 계정이 두 스키마를 모두 읽고 쓸 수 있는지\n");
-        if (!sync) b.append("- [ ] 원본 데이터에 개인정보가 있으면 가림 처리가 된 상태인지\n");
+        b.append("\n### Review (DBA)\n- [ ] Run time (avoid business hours)\n- [ ] The admin account can read and write both schemas\n");
+        if (!sync) b.append("- [ ] If the source data contains personal data, it is masked\n");
         return b.toString();
     }
 
     static String snapshotPrBody(String reason, String path) {
-        return "asset-cms 의 **운용 데이터 재적재 요청**입니다(운용 DB → 기준 스키마 → 공용 작업 스키마).\n\n"
-                + "| 항목 | 값 |\n|---|---|\n"
-                + "| 사유 | " + reason + " |\n"
-                + "| 요청 파일 | `" + path + "` |\n"
-                + "| 가림 규칙 | `db/config/masking.txt` (운영 서버 안에서 적용) |\n"
-                + "| 제외 표 | `db/config/reload-exclude.txt` |\n\n"
-                + "### 병합 뒤 (`db-prod-snapshot` 워크플로)\n"
-                + "1. 운영 전용 실행기가 운용 DB 에서 **데이터만** 반출합니다(구조는 옮기지 않음). 가림 규칙의 표·열이 운용 DB 에 없으면 멈춥니다.\n"
-                + "2. 개발 실행기가 적재용 스키마에 넣고 → 기준 스키마에 같은 이름 열만 넣고(시퀀스는 운용 값 이상으로) → 공용 작업 스키마를 동기화·재적재합니다.\n"
-                + "3. 반출 파일은 실행 산출물로 1일만 남고, 개발 실행기에서는 끝나면 지웁니다.\n\n"
-                + "### 영향 (asset-cms 공지·assetTalk 로 알림)\n"
-                + "- 기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 **모두 바뀝니다**. 시험 데이터는 사라집니다.\n"
-                + "- 개인 스키마에는 데이터가 없어 영향이 없습니다.\n\n"
-                + "### 검토할 것 (DBA·개인정보 담당)\n"
-                + "- [ ] `db/config/masking.txt` 가 지금 운용 DB 의 개인정보 열을 모두 담고 있는지\n"
-                + "- [ ] 실행 시각(업무 외 시간)\n"
-                + "- [ ] 운용 DB 반출 부하·시간(큰 표는 제외 목록으로)\n";
+        return "asset-cms **production data reload request** (production DB → base schema → shared work schema).\n\n"
+                + "| Item | Value |\n|---|---|\n"
+                + "| Reason | " + reason + " |\n"
+                + "| Request file | `" + path + "` |\n"
+                + "| Masking rules | `db/config/masking.txt` (applied on the production server) |\n"
+                + "| Excluded tables | `db/config/reload-exclude.txt` |\n\n"
+                + "### After merge (`db-prod-snapshot` workflow)\n"
+                + "1. The production-only runner exports **data only** from the production DB (no structure). It stops if a table or column in the masking rules doesn't exist in the production DB.\n"
+                + "2. The dev runner loads it into the load schema → copies matching columns into the base schema (sequences raised to at least the production values) → syncs and reloads the shared work schema.\n"
+                + "3. The export file is kept as a run artifact for 1 day and deleted from the dev runner when done.\n\n"
+                + "### Impact (announced via asset-cms notices and assetTalk)\n"
+                + "- **All data** in the base schema (dev server web) and the shared work schema is replaced. Test data is lost.\n"
+                + "- Personal schemas have no data, so they are not affected.\n\n"
+                + "### Review (DBA and privacy officer)\n"
+                + "- [ ] `db/config/masking.txt` covers every personal data column in the current production DB\n"
+                + "- [ ] Run time (outside business hours)\n"
+                + "- [ ] Production DB export load and duration (put large tables in the exclude list)\n";
     }
 
     // =============================================================== 열 추가·삭제
@@ -316,9 +316,9 @@ public class DbWorkRequestController {
         String v = "db/changes/V" + stamp + "__" + desc + ".sql";
         String u = "db/changes/U" + stamp + "__" + desc + ".sql";
         String branch = "feature/db-col-" + desc.replace('_', '-');
-        String title = (c.breaking() ? "[DB 변경·호환 안 됨] " : "[DB 변경] ") + c.table + "." + c.column + (c.add ? " 열 추가" : " 열 삭제");
+        String title = (c.breaking() ? "[DB change, breaking] " : "[DB change] ") + (c.add ? "Add column " : "Drop column ") + c.table + "." + c.column;
         Map<String, Object> out = commitAndPr(null, owner + "/" + repo, base, branch, title, columnPrBody(c, oneLine(in.reason()), v, u, who),
-                List.of(file(v, c.forward()), file(u, c.backward())), "DB 변경: " + c.table + "." + c.column + (c.add ? " 추가" : " 삭제"));
+                List.of(file(v, c.forward()), file(u, c.backward())), "DB change: " + (c.add ? "add " : "drop ") + c.table + "." + c.column);
         audit.record(who, "DB_COLUMN_REQUEST", owner, owner + "/" + repo + "#" + out.get("pullNumber"),
                 Map.of("table", c.schema + "." + c.table, "column", c.column, "action", c.add ? "ADD" : "DROP", "breaking", c.breaking()));
         return out;
@@ -331,19 +331,19 @@ public class DbWorkRequestController {
             String table = up(in.table());
             String column = up(in.column());
             if (!NAME.matcher(schema).matches() || !NAME.matcher(table).matches() || !NAME.matcher(column).matches()) {
-                throw bad("E_NAME", "스키마·표·열 이름은 영문 대문자로 시작하고 대문자·숫자·_ 30자 이하입니다.");
+                throw bad("E_NAME", "Schema, table and column names must start with an uppercase letter and contain only uppercase letters, digits and '_' (up to 30 characters).");
             }
             String action = in.action() == null ? "" : in.action().toUpperCase(Locale.ROOT);
-            if (!action.equals("ADD") && !action.equals("DROP")) throw bad("E_ACTION", "ADD(추가) 또는 DROP(삭제)를 고르세요.");
+            if (!action.equals("ADD") && !action.equals("DROP")) throw bad("E_ACTION", "Choose ADD or DROP.");
             String type = in.type() == null ? "" : in.type().strip().toUpperCase(Locale.ROOT).replaceAll("\\s*\\(\\s*", "(").replaceAll("\\s*\\)", ")").replaceAll("\\s*,\\s*", ",").replaceAll("\\s+", " ");
-            if (!TYPE.matcher(type).matches()) throw bad("E_TYPE", "형식 예: VARCHAR2(100), VARCHAR2(100 CHAR), NUMBER(15,2), DATE, TIMESTAMP, CLOB" + (action.equals("DROP") ? " (삭제도 되돌리기용으로 필요)" : ""));
+            if (!TYPE.matcher(type).matches()) throw bad("E_TYPE", "Type examples: VARCHAR2(100), VARCHAR2(100 CHAR), NUMBER(15,2), DATE, TIMESTAMP, CLOB" + (action.equals("DROP") ? " (also required for DROP, for the undo script)" : ""));
             String def = blank(in.defaultValue()) ? null : in.defaultValue().strip();
             if (def != null && !DEFAULT.matcher(def.toUpperCase(Locale.ROOT).startsWith("SYS") ? def.toUpperCase(Locale.ROOT) : def).matches()) {
-                throw bad("E_DEFAULT", "기본값은 숫자, '문자', SYSDATE, SYSTIMESTAMP 중 하나입니다.");
+                throw bad("E_DEFAULT", "Default must be a number, 'text', SYSDATE or SYSTIMESTAMP.");
             }
             if (def != null && def.toUpperCase(Locale.ROOT).startsWith("SYS")) def = def.toUpperCase(Locale.ROOT);
             String comment = oneLine(in.comment());
-            if (comment.length() > 200) throw bad("E_COMMENT", "설명은 200자까지입니다.");
+            if (comment.length() > 200) throw bad("E_COMMENT", "Comment can be up to 200 characters.");
             return new Col(schema, table, column, action.equals("ADD"), type, Boolean.TRUE.equals(in.notNull()), def, comment);
         }
 
@@ -370,25 +370,25 @@ public class DbWorkRequestController {
     }
 
     static String columnPrBody(Col c, String reason, String v, String u, String who) {
-        StringBuilder b = new StringBuilder("asset-cms 의 **열 변경 요청**으로 만든 PR 입니다(요청자 @" + who + ").\n\n");
-        b.append("| 항목 | 값 |\n|---|---|\n");
-        b.append("| 표 | `").append(c.schema()).append('.').append(c.table()).append("` |\n");
-        b.append("| 변경 | ").append(c.add() ? "열 추가" : "열 삭제").append(" `").append(c.column()).append(' ').append(c.type()).append(c.notNull() ? " NOT NULL" : "").append(c.def() != null ? " DEFAULT " + c.def() : "").append("` |\n");
-        b.append("| 호환 | ").append(c.breaking() ? "**호환 안 됨** — 공용 작업 스키마를 쓰는 모두에게 영향" : "호환(기존 SQL 이 그대로 돎)").append(" |\n");
-        if (!reason.isBlank()) b.append("| 사유 | ").append(reason).append(" |\n");
-        b.append("| 파일 | `").append(v).append("`, `").append(u).append("` |\n\n");
-        b.append("### 흐름\n");
-        b.append("1. `db-pr` 가 CI 스키마에서 적용 → 되돌리기(U) → 재적용을 시험합니다.\n");
+        StringBuilder b = new StringBuilder("Pull request created by an asset-cms **column change request** (requested by @" + who + ").\n\n");
+        b.append("| Item | Value |\n|---|---|\n");
+        b.append("| Table | `").append(c.schema()).append('.').append(c.table()).append("` |\n");
+        b.append("| Change | ").append(c.add() ? "Add column" : "Drop column").append(" `").append(c.column()).append(' ').append(c.type()).append(c.notNull() ? " NOT NULL" : "").append(c.def() != null ? " DEFAULT " + c.def() : "").append("` |\n");
+        b.append("| Compatibility | ").append(c.breaking() ? "**Breaking** — affects everyone who uses the shared work schema" : "Compatible (existing SQL keeps working)").append(" |\n");
+        if (!reason.isBlank()) b.append("| Reason | ").append(reason).append(" |\n");
+        b.append("| Files | `").append(v).append("`, `").append(u).append("` |\n\n");
+        b.append("### Flow\n");
+        b.append("1. `db-pr` tests apply → undo (U) → re-apply in the CI schema.\n");
         b.append(c.breaking()
-                ? "2. 호환 안 되는 변경이라 push·`db-me` 로는 공용 작업 스키마에 넣지 않습니다(다른 개발자 보호). 시험은 1번 CI 스키마 결과로 합니다.\n"
-                : "2. 병합 전에 공용 작업 스키마에서 시험하려면 파이프라인 → `db-me` → 이 브랜치로 실행(action=apply, V 는 공용 작업 스키마로 갑니다).\n");
-        b.append("3. 병합되면 `db-deploy-dev` 가 기준 스키마와 공용 작업 스키마에 넣습니다(이미 넣은 V 는 건너뜀).\n\n");
+                ? "2. Because this change is breaking, push/`db-me` won't apply it to the shared work schema (to protect other developers). Use the CI schema result from step 1 for testing.\n"
+                : "2. To test in the shared work schema before merging, run Pipelines → `db-me` on this branch (action=apply; V scripts go to the shared work schema).\n");
+        b.append("3. After merge, `db-deploy-dev` applies it to the base schema and the shared work schema (V scripts already applied are skipped).\n\n");
         if (c.breaking()) {
-            b.append("### 호환 안 됨 — 병합 전에\n");
-            b.append("- [ ] 공용 작업 스키마를 쓰는 개발자에게 미리 알림(일시·영향)\n");
-            b.append("- [ ] 이 열을 쓰는 프로시저·매퍼를 같은 PR 또는 먼저 병합되는 PR 에서 고침\n");
-            if (!c.add()) b.append("- [ ] 지운 열의 데이터는 U 로 돌아오지 않음을 확인\n");
-            if (c.add()) b.append("- [ ] `INSERT ... VALUES` 처럼 열을 적지 않는 SQL 이 없는지\n");
+            b.append("### Breaking — before merging\n");
+            b.append("- [ ] Notify developers who use the shared work schema in advance (when, and what is affected)\n");
+            b.append("- [ ] Update procedures and mappers that use this column in this PR or in a PR merged first\n");
+            if (!c.add()) b.append("- [ ] Confirm that data in the dropped column won't come back with U\n");
+            if (c.add()) b.append("- [ ] No SQL omits the column list (such as `INSERT ... VALUES`)\n");
         }
         return b.toString();
     }
@@ -401,7 +401,7 @@ public class DbWorkRequestController {
         String repoBase = "/repos/" + full;
         GiteaClient.Calls me = current.gitea();
         if (me.exists(repoBase + "/branches/" + branch)) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_EXISTS", "이미 요청 브랜치(" + branch + ")가 있습니다. 그 PR 을 마무리하거나 브랜치를 지우세요.");
+            throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_EXISTS", "Request branch " + branch + " already exists. Finish that pull request or delete the branch.");
         }
         Map<String, Object> commit = new LinkedHashMap<>();
         commit.put("branch", base);
@@ -429,7 +429,7 @@ public class DbWorkRequestController {
 
     private SystemRow system(String id) {
         SystemRow sys = id == null ? null : systems.find(id);
-        if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
+        if (sys == null) throw bad("E_SYSTEM", "Choose a registered target system.");
         return sys;
     }
 
@@ -439,10 +439,10 @@ public class DbWorkRequestController {
         for (String t : in) {
             if (blank(t)) continue;
             String u = up(t);
-            if (!NAME.matcher(u).matches()) throw bad("E_TABLES", "표 이름이 올바르지 않습니다: " + t);
+            if (!NAME.matcher(u).matches()) throw bad("E_TABLES", "Invalid table name: " + t);
             if (!out.contains(u)) out.add(u);
         }
-        if (out.size() > 200) throw bad("E_TABLES", "표는 200개까지 고를 수 있습니다. 더 많으면 전체로 요청하세요.");
+        if (out.size() > 200) throw bad("E_TABLES", "You can choose up to 200 tables. For more, request all tables.");
         return out;
     }
 

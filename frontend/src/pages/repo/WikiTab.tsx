@@ -30,7 +30,7 @@ export default function WikiTab({ owner, repo, canWrite }: { owner: string; repo
       const body = { title: v.title, content_base64: encode(v.content ?? ''), message: v.message || undefined };
       return mode === 'new' ? g.post<WikiPage>(`${base}/new`, body) : g.patch<WikiPage>(`${base}/page/${enc(current!)}`, body);
     },
-    onSuccess: (p) => { setMode('view'); setSel(p?.sub_url); refresh(); message.success('저장했습니다'); },
+    onSuccess: (p) => { setMode('view'); setSel(p?.sub_url); refresh(); message.success('Saved'); },
     onError: (e: Error) => message.error(e.message),
   });
   const remove = useMutation({ mutationFn: () => g.del(`${base}/page/${enc(current!)}`), onSuccess: () => { setSel(undefined); refresh(); }, onError: (e: Error) => message.error(e.message) });
@@ -42,35 +42,35 @@ export default function WikiTab({ owner, repo, canWrite }: { owner: string; repo
         {pages.isError && <Alert type="error" message={(pages.error as Error).message} />}
         {editing ? (
           <Form form={form} layout="vertical" onFinish={save.mutate}>
-            <Form.Item name="title" label="쪽 제목" rules={[{ required: true }]}><Input /></Form.Item>
-            <Form.Item name="content" label="내용(마크다운)"><Input.TextArea rows={18} style={{ fontFamily: gh.mono }} /></Form.Item>
-            <Form.Item name="message" label="바꾼 이유(커밋 메시지)"><Input /></Form.Item>
-            <Space><GreenButton htmlType="submit" loading={save.isPending}>저장</GreenButton><Button onClick={() => setMode('view')}>그만</Button></Space>
+            <Form.Item name="title" label="Title" rules={[{ required: true }]}><Input /></Form.Item>
+            <Form.Item name="content" label="Content (Markdown)"><Input.TextArea rows={18} style={{ fontFamily: gh.mono }} /></Form.Item>
+            <Form.Item name="message" label="Edit message (commit message)"><Input /></Form.Item>
+            <Space><GreenButton htmlType="submit" loading={save.isPending}>Save page</GreenButton><Button onClick={() => setMode('view')}>Cancel</Button></Space>
           </Form>
         ) : page.data ? (
           <Box title={page.data.title} extra={canWrite && (
             <Space>
-              <Button size="small" onClick={() => { form.setFieldsValue({ title: page.data!.title, content: decode(page.data!.content_base64), message: '' }); setMode('edit'); }}>고치기</Button>
-              <Popconfirm title="이 쪽을 지울까요?" onConfirm={() => remove.mutate()}><Button size="small" danger>지우기</Button></Popconfirm>
+              <Button size="small" onClick={() => { form.setFieldsValue({ title: page.data!.title, content: decode(page.data!.content_base64), message: '' }); setMode('edit'); }}>Edit</Button>
+              <Popconfirm title="Delete this page?" onConfirm={() => remove.mutate()}><Button size="small" danger>Delete</Button></Popconfirm>
             </Space>
           )}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {page.data.last_commit?.author?.name} · {ago(page.data.last_commit?.created)} · 고친 횟수 {page.data.commit_count}
+              {page.data.last_commit?.author?.name} · {ago(page.data.last_commit?.created)} · {page.data.commit_count} revisions
             </Typography.Text>
             <div style={{ marginTop: 12 }}><Markdown text={decode(page.data.content_base64)} context={`${owner}/${repo}`} /></div>
           </Box>
         ) : (
-          <Empty description={pages.isLoading ? '읽는 중' : '위키가 비어 있습니다'}>
-            {canWrite && <GreenButton onClick={() => { form.setFieldsValue({ title: 'Home', content: '', message: '' }); setMode('new'); }}>첫 쪽 만들기</GreenButton>}
+          <Empty description={pages.isLoading ? 'Loading...' : 'This wiki is empty'}>
+            {canWrite && <GreenButton onClick={() => { form.setFieldsValue({ title: 'Home', content: '', message: '' }); setMode('new'); }}>Create the first page</GreenButton>}
           </Empty>
         )}
       </Col>
       <Col flex="260px">
-        <Box title={`쪽 ${pages.data?.length ?? 0}`} extra={canWrite && <Button size="small" onClick={() => { form.setFieldsValue({ title: '', content: '', message: '' }); setMode('new'); }}>새 쪽</Button>}>
+        <Box title={`Pages ${pages.data?.length ?? 0}`} extra={canWrite && <Button size="small" onClick={() => { form.setFieldsValue({ title: '', content: '', message: '' }); setMode('new'); }}>New page</Button>}>
           <List size="small" dataSource={pages.data ?? []} renderItem={(p) => (
             <List.Item style={{ cursor: 'pointer', fontWeight: p.sub_url === current ? 600 : 400 }} onClick={() => { setSel(p.sub_url); setMode('view'); }}>{p.title}</List.Item>
           )} />
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>복제: git clone …/{repo}.wiki.git</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>Clone this wiki locally: git clone …/{repo}.wiki.git</Typography.Text>
         </Box>
       </Col>
     </Row>

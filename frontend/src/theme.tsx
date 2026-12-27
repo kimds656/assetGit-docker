@@ -87,7 +87,7 @@ export function CommandBlock({ lines }: { lines: string[] }) {
   return (
     <div style={{ position: 'relative', background: gh.subtle, border: `1px solid ${gh.border}`, borderRadius: 6 }}>
       <pre style={{ margin: 0, padding: '12px 16px', fontFamily: gh.mono, fontSize: 12, lineHeight: 1.6, overflowX: 'auto' }}>{text}</pre>
-      <Button size="small" style={{ position: 'absolute', top: 8, right: 8 }} onClick={() => navigator.clipboard?.writeText(text)}>복사</Button>
+      <Button size="small" style={{ position: 'absolute', top: 8, right: 8 }} onClick={() => navigator.clipboard?.writeText(text)}>Copy</Button>
     </div>
   );
 }

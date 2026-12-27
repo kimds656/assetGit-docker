@@ -52,35 +52,35 @@ public class ProjectNotifyService {
             case "pull_request" -> {
                 JsonNode pr = root.path("pull_request");
                 String what;
-                if ("opened".equals(action)) what = "열림";
-                else if ("closed".equals(action) && pr.path("merged").asBoolean()) what = "병합됨";
-                else if ("closed".equals(action)) what = "닫힘";
-                else if ("reopened".equals(action)) what = "다시 열림";
-                else if ("review_requested".equals(action)) what = "리뷰 요청";
+                if ("opened".equals(action)) what = "opened";
+                else if ("closed".equals(action) && pr.path("merged").asBoolean()) what = "merged";
+                else if ("closed".equals(action)) what = "closed";
+                else if ("reopened".equals(action)) what = "reopened";
+                else if ("review_requested".equals(action)) what = "review requested";
                 else return null;
                 return new String[]{
                         "[" + repo + "] PR #" + pr.path("number").asText() + " " + what + ": " + pr.path("title").asText(),
                         lines("PR #" + pr.path("number").asText() + " " + pr.path("title").asText(),
-                                "상태: " + what + " (" + sender + ")",
-                                "브랜치: " + pr.path("base").path("ref").asText() + " ← " + pr.path("head").path("ref").asText(),
+                                "Status: " + what + " (" + sender + ")",
+                                "Branch: " + pr.path("base").path("ref").asText() + " ← " + pr.path("head").path("ref").asText(),
                                 pr.path("html_url").asText())};
             }
             case "pull_request_review", "pull_request_approved", "pull_request_rejected" -> {
                 JsonNode pr = root.path("pull_request");
                 String type = root.path("review").path("type").asText(event);
                 return new String[]{
-                        "[" + repo + "] PR #" + pr.path("number").asText() + " 리뷰: " + type,
+                        "[" + repo + "] PR #" + pr.path("number").asText() + " review: " + type,
                         lines("PR #" + pr.path("number").asText() + " " + pr.path("title").asText(),
-                                "리뷰: " + type + " (" + sender + ")", root.path("review").path("content").asText(""),
+                                "Review: " + type + " (" + sender + ")", root.path("review").path("content").asText(""),
                                 pr.path("html_url").asText())};
             }
             case "release" -> {
                 if (!"published".equals(action)) return null;
                 JsonNode r = root.path("release");
                 return new String[]{
-                        "[" + repo + "] 릴리스 " + r.path("tag_name").asText() + " 게시",
-                        lines("릴리스: " + r.path("name").asText(r.path("tag_name").asText()), "태그: " + r.path("tag_name").asText(),
-                                "게시: " + sender, r.path("body").asText(""), r.path("html_url").asText())};
+                        "[" + repo + "] Release " + r.path("tag_name").asText() + " published",
+                        lines("Release: " + r.path("name").asText(r.path("tag_name").asText()), "Tag: " + r.path("tag_name").asText(),
+                                "Published by: " + sender, r.path("body").asText(""), r.path("html_url").asText())};
             }
             case "workflow_run" -> {
                 JsonNode run = root.path("workflow_run");
@@ -88,8 +88,8 @@ public class ProjectNotifyService {
                 String c = run.path("conclusion").asText("");
                 if ("success".equals(c) || "skipped".equals(c)) return null; // 실패만 알린다
                 return new String[]{
-                        "[" + repo + "] 파이프라인 " + c + ": " + run.path("display_title").asText(run.path("name").asText()),
-                        lines("워크플로: " + run.path("name").asText(), "결과: " + c, "브랜치: " + run.path("head_branch").asText(),
+                        "[" + repo + "] Pipeline " + c + ": " + run.path("display_title").asText(run.path("name").asText()),
+                        lines("Workflow: " + run.path("name").asText(), "Result: " + c, "Branch: " + run.path("head_branch").asText(),
                                 run.path("html_url").asText())};
             }
             case "push" -> {
@@ -97,15 +97,15 @@ public class ProjectNotifyService {
                 if (!ref.equals("refs/heads/main") && !ref.equals("refs/heads/dev")) return null; // 고정 브랜치만
                 int n = root.path("commits").size();
                 return new String[]{
-                        "[" + repo + "] " + ref.substring(11) + " 에 커밋 " + n + "건",
-                        lines("브랜치: " + ref.substring(11), "올린 사람: " + sender, "커밋: " + n + "건", root.path("compare_url").asText(""))};
+                        "[" + repo + "] " + n + " commit(s) pushed to " + ref.substring(11),
+                        lines("Branch: " + ref.substring(11), "Pushed by: " + sender, "Commits: " + n, root.path("compare_url").asText(""))};
             }
             case "issues" -> {
                 if (!"opened".equals(action) && !"closed".equals(action)) return null;
                 JsonNode is = root.path("issue");
                 return new String[]{
-                        "[" + repo + "] 이슈 #" + is.path("number").asText() + " " + ("opened".equals(action) ? "열림" : "닫힘") + ": " + is.path("title").asText(),
-                        lines("이슈 #" + is.path("number").asText() + " " + is.path("title").asText(), "작성: " + sender, is.path("html_url").asText())};
+                        "[" + repo + "] Issue #" + is.path("number").asText() + " " + ("opened".equals(action) ? "opened" : "closed") + ": " + is.path("title").asText(),
+                        lines("Issue #" + is.path("number").asText() + " " + is.path("title").asText(), "By: " + sender, is.path("html_url").asText())};
             }
             default -> { return null; }
         }
@@ -114,7 +114,7 @@ public class ProjectNotifyService {
     private static String lines(String... ls) {
         StringBuilder b = new StringBuilder();
         for (String l : ls) if (l != null && !l.isBlank()) b.append(l).append('\n');
-        b.append("\n-- asset-cms 프로젝트 알림. 받는 주소는 저장소 설정 → 알림 메일에서 바꿉니다.\n");
+        b.append("\n-- asset-cms project notification. Change recipients in repository Settings → Notification email.\n");
         return b.toString();
     }
 }

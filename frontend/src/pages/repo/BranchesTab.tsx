@@ -35,7 +35,7 @@ export default function BranchesTab(props: {
   const refresh = () => qc.invalidateQueries({ queryKey: ['branches', owner, repo] });
   const remove = useMutation({
     mutationFn: (name: string) => del(`${base}/branches?name=${encodeURIComponent(name)}`),
-    onSuccess: (_, name) => { message.success(`${name} 브랜치를 지웠습니다.`); refresh(); },
+    onSuccess: (_, name) => { message.success(`Deleted branch ${name}.`); refresh(); },
     onError: (e: Error) => message.error(e.message),
   });
 
@@ -66,8 +66,8 @@ export default function BranchesTab(props: {
           render: (_, b) => (
             <Space size={6} wrap>
               <a onClick={() => props.onOpen(b.name)} style={{ fontFamily: gh.mono, fontSize: 13, padding: '2px 6px', background: '#ddf4ff', borderRadius: 6 }}>{b.name}</a>
-              {b.name === defaultBranch && <Label color={gh.accent}>기본</Label>}
-              {b.protected && <Tooltip title="보호 브랜치: 직접 push 불가, PR·승인으로만 병합"><Label color={gh.attention}>보호</Label></Tooltip>}
+              {b.name === defaultBranch && <Label color={gh.accent}>Default</Label>}
+              {b.protected && <Tooltip title="Protected branch: no direct pushes; merges only through approved pull requests"><Label color={gh.attention}>Protected</Label></Tooltip>}
             </Space>
           ),
         },
@@ -88,13 +88,13 @@ export default function BranchesTab(props: {
               <Space size={4}>
                 {!fixed && (
                   <Button size="small" onClick={() => nav(`${base}/pulls/new?head=${encodeURIComponent(b.name)}&title=${encodeURIComponent(firstLine(b.commit.message))}`)}>
-                    PR 만들기
+                    New pull request
                   </Button>
                 )}
                 {props.canWrite && !fixed && !b.protected && (
-                  <Popconfirm title={`${b.name} 브랜치를 지울까요?`} description="병합하지 않은 커밋은 이 브랜치에만 있습니다." okText="지우기" okButtonProps={{ danger: true }}
+                  <Popconfirm title={`Delete branch ${b.name}?`} description="Unmerged commits exist only on this branch." okText="Delete branch" okButtonProps={{ danger: true }}
                     onConfirm={() => remove.mutate(b.name)}>
-                    <Button size="small" danger type="text" loading={remove.isPending && remove.variables === b.name}>지우기</Button>
+                    <Button size="small" danger type="text" loading={remove.isPending && remove.variables === b.name}>Delete</Button>
                   </Popconfirm>
                 )}
               </Space>
@@ -110,32 +110,32 @@ export default function BranchesTab(props: {
       <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
         <Radio.Group value={view} onChange={(e) => setView(e.target.value)} optionType="button" buttonStyle="solid"
           options={[
-            { value: 'overview', label: '개요' },
-            { value: 'yours', label: `내 브랜치 ${lists.yours.length}` },
-            { value: 'active', label: `활성 ${lists.active.length}` },
-            { value: 'stale', label: `오래됨 ${lists.stale.length}` },
-            { value: 'all', label: `전체 ${lists.all.length}` },
+            { value: 'overview', label: 'Overview' },
+            { value: 'yours', label: `Yours ${lists.yours.length}` },
+            { value: 'active', label: `Active ${lists.active.length}` },
+            { value: 'stale', label: `Stale ${lists.stale.length}` },
+            { value: 'all', label: `All ${lists.all.length}` },
           ]} />
         <Space>
-          <Input.Search placeholder="브랜치 검색" allowClear onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />
-          {props.canWrite && <GreenButton onClick={() => setCreating(true)}>새 브랜치</GreenButton>}
+          <Input.Search placeholder="Search branches..." allowClear onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />
+          {props.canWrite && <GreenButton onClick={() => setCreating(true)}>New branch</GreenButton>}
         </Space>
       </Space>
 
       {view === 'overview' ? (
         <>
-          <Box title="기본 브랜치">{table(def ? filter([def]) : [], '기본 브랜치가 없습니다(빈 저장소)')}</Box>
-          <Box title="내 브랜치" extra={lists.yours.length > 5 && <a onClick={() => setView('yours')}>모두 보기</a>}>{table(filter(lists.yours).slice(0, 5), '최근 커밋한 브랜치가 없습니다')}</Box>
-          <Box title="활성 브랜치" extra={lists.active.length > 5 && <a onClick={() => setView('active')}>모두 보기</a>}>{table(filter(lists.active).slice(0, 5), `최근 ${STALE_DAYS}일 안에 커밋한 브랜치가 없습니다`)}</Box>
+          <Box title="Default">{table(def ? filter([def]) : [], 'No default branch (empty repository)')}</Box>
+          <Box title="Your branches" extra={lists.yours.length > 5 && <a onClick={() => setView('yours')}>View more branches</a>}>{table(filter(lists.yours).slice(0, 5), 'You have no recently pushed branches')}</Box>
+          <Box title="Active branches" extra={lists.active.length > 5 && <a onClick={() => setView('active')}>View more branches</a>}>{table(filter(lists.active).slice(0, 5), `No branches with commits in the last ${STALE_DAYS} days`)}</Box>
         </>
       ) : (
-        <Box title={{ yours: '내 브랜치', active: '활성 브랜치', stale: `오래된 브랜치 (${STALE_DAYS}일 넘게 커밋 없음)`, all: '모든 브랜치' }[view]}>
-          {table(filter(lists[view]), '브랜치가 없습니다')}
+        <Box title={{ yours: 'Your branches', active: 'Active branches', stale: `Stale branches (no commits in over ${STALE_DAYS} days)`, all: 'All branches' }[view]}>
+          {table(filter(lists[view]), 'No branches')}
         </Box>
       )}
 
       <NewBranchModal open={creating} onClose={() => setCreating(false)} base={base} branches={sorted} defaultFrom={sorted.some((b) => b.name === 'dev') ? 'dev' : defaultBranch}
-        onCreated={(n) => { setCreating(false); refresh(); message.success(`${n} 브랜치를 만들었습니다.`); }} />
+        onCreated={(n) => { setCreating(false); refresh(); message.success(`Created branch ${n}.`); }} />
     </Space>
   );
 }
@@ -149,26 +149,26 @@ function NewBranchModal(props: { open: boolean; onClose: () => void; base: strin
     onSuccess: (_, v) => { form.resetFields(); props.onCreated(v.prefix + v.rest.trim()); },
   });
   return (
-    <Modal title="새 브랜치 만들기" open={props.open} onCancel={props.onClose} destroyOnClose
-      footer={[<Button key="c" onClick={props.onClose}>취소</Button>, <GreenButton key="o" loading={create.isPending} onClick={() => form.submit()}>브랜치 만들기</GreenButton>]}>
+    <Modal title="Create a branch" open={props.open} onCancel={props.onClose} destroyOnClose
+      footer={[<Button key="c" onClick={props.onClose}>Cancel</Button>, <GreenButton key="o" loading={create.isPending} onClick={() => form.submit()}>Create new branch</GreenButton>]}>
       {create.isError && <Alert type="error" message={(create.error as Error).message} style={{ marginBottom: 12 }} />}
       <Form form={form} layout="vertical" requiredMark={false} initialValues={{ prefix: 'feature/', from: props.defaultFrom }} onFinish={(v) => create.mutate(v)}>
-        <Form.Item label="새 브랜치 이름" required
-          extra="작업은 feature/SR번호-설명, 결함은 fix/, 운영 긴급은 hotfix/(main 에서), 출시 준비는 release/버전">
+        <Form.Item label="New branch name" required
+          extra="Work: feature/SR-number-description; defects: fix/; production emergencies: hotfix/ (from main); release preparation: release/version">
           <Space.Compact style={{ width: '100%' }}>
             <Form.Item name="prefix" noStyle><Select style={{ width: 120 }} options={PREFIXES.map((p) => ({ value: p, label: p }))} /></Form.Item>
-            <Form.Item name="rest" noStyle rules={[{ required: true, message: '이름을 넣으세요' }, { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}(\/[A-Za-z0-9._-]{1,80})?$/, message: '영문·숫자·. _ - 만' }]}>
+            <Form.Item name="rest" noStyle rules={[{ required: true, message: 'Enter a name' }, { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}(\/[A-Za-z0-9._-]{1,80})?$/, message: 'Letters, digits and . _ - only' }]}>
               <Input placeholder="SR-1234-acct-inquiry" />
             </Form.Item>
           </Space.Compact>
         </Form.Item>
-        <Form.Item name="from" label="원본 (여기서 갈라짐)" rules={[{ required: true }]}
-          extra={prefix === 'hotfix/' ? '운영 긴급 수정은 main 에서 갈라집니다.' : undefined}>
+        <Form.Item name="from" label="Source (branch from)" rules={[{ required: true }]}
+          extra={prefix === 'hotfix/' ? 'Production hotfixes branch from main.' : undefined}>
           <Select showSearch options={props.branches.map((b) => ({ value: b.name, label: b.name }))} />
         </Form.Item>
         {rest && (
           <Typography.Text type="secondary">
-            개발 PC: <Typography.Text code copyable>{`git fetch origin && git switch ${prefix}${rest.trim()}`}</Typography.Text>
+            On your PC: <Typography.Text code copyable>{`git fetch origin && git switch ${prefix}${rest.trim()}`}</Typography.Text>
           </Typography.Text>
         )}
       </Form>

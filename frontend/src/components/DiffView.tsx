@@ -38,7 +38,7 @@ const lineStyle = (l: string): CSSProperties => {
 /** 파일별 접기 + 줄 색. 공백은 그대로 보인다(DB 원문은 줄 끝 공백도 의미가 있다). */
 export default function DiffView({ diff }: { diff?: string }) {
   const files = splitDiff(diff ?? '');
-  if (files.length === 0) return <Empty description="바뀐 내용이 없습니다" />;
+  if (files.length === 0) return <Empty description="No changes" />;
   return (
     <Collapse
       defaultActiveKey={files.length <= 10 ? files.map((f) => f.path) : []}

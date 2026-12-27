@@ -16,6 +16,6 @@ class JdbcProbeTest {
     void 드라이버가_없는_주소는_실패로_돌려준다() {
         JdbcProbe.Result r = new JdbcProbe("/no/such/dir").test("jdbc:tibero:thin:@127.0.0.1:8629:x", "u", "p");
         assertThat(r.ok()).isFalse();
-        assertThat(r.message()).contains("드라이버");
+        assertThat(r.message()).contains("driver");
     }
 }

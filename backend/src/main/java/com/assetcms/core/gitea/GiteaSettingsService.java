@@ -27,9 +27,9 @@ public class GiteaSettingsService {
             return new GiteaConnection(row.baseUrl(), row.gitUrl(), cipher.decrypt(row.tokenEnc()), "DB");
         }
         String token = SecretFiles.read(bootstrap.serviceTokenFile()).orElseThrow(() ->
-                new GiteaException(503, "Gitea 연동 정보가 없습니다. 관리 → Gitea 서버에서 등록하세요."));
+                new GiteaException(503, "Gitea is not configured. Register it in Admin → Gitea server."));
         if (bootstrap.baseUrl() == null || bootstrap.baseUrl().isBlank()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "E_NO_GITEA", "Gitea 주소가 없습니다.");
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "E_NO_GITEA", "Gitea URL is not set.");
         }
         return new GiteaConnection(bootstrap.baseUrl(), row == null ? null : row.gitUrl(), token, "BOOTSTRAP");
     }

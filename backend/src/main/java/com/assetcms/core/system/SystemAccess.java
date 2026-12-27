@@ -18,17 +18,17 @@ public class SystemAccess {
 
     public SystemRow require(String systemId) {
         SystemRow s = systemId == null ? null : systems.find(systemId);
-        if (s == null || !"ACTIVE".equals(s.status())) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "없는 시스템입니다.");
+        if (s == null || !"ACTIVE".equals(s.status())) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Target system not found.");
         boolean member = current.gitea().page("/user/orgs", java.util.Map.of("limit", 50)).items().stream()
                 .anyMatch(o -> s.giteaOrg().equals(o.path("username").asText()));
-        if (!member) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "이 시스템에 속해 있지 않습니다.");
+        if (!member) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "You are not a member of this target system.");
         return s;
     }
 
     public SystemRow requireExt(String systemId, String extId) {
         SystemRow s = require(systemId);
         if (!systems.enabledExtensions(s.systemId()).contains(extId)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "E_EXT_OFF", "이 시스템에는 해당 기능이 켜져 있지 않습니다.");
+            throw new ApiException(HttpStatus.NOT_FOUND, "E_EXT_OFF", "This feature is not enabled for this target system.");
         }
         return s;
     }

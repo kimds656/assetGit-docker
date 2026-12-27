@@ -58,7 +58,7 @@ final class DictInspector {
         boolean oracle = p.contains("tibero") || p.contains("oracle");
         if (!oracle) {
             return new Report(product, m.getDatabaseProductVersion(), m.getUserName(), false, List.of(), Map.of(), List.of(),
-                    "Oracle 계열이 아닙니다. 이 DB 종류의 db 도구 구현은 준비 중입니다.");
+                    "Not an Oracle-compatible database. db tool support for this DB type is not ready yet.");
         }
         List<View> views = new ArrayList<>();
         for (Map.Entry<String, List<String>> e : NEEDED.entrySet()) views.add(view(c, e.getKey(), e.getValue()));
@@ -72,7 +72,7 @@ final class DictInspector {
             for (String t : DDL_TYPES) ddl.add(ddl(c, t, owner));
         }
         return new Report(product, m.getDatabaseProductVersion(), m.getUserName(), true, views, objects, ddl,
-                owner == null ? "스키마를 주면 오브젝트 수와 DDL 추출도 봅니다." : null);
+                owner == null ? "Specify a schema to also check object counts and DDL extraction." : null);
     }
 
     static View view(Connection c, String view, List<String> needed) {
@@ -110,7 +110,7 @@ final class DictInspector {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, owner);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) return new Ddl(type, false, "이 종류의 오브젝트가 없습니다.");
+                    if (!rs.next()) return new Ddl(type, false, "No objects of this type.");
                     name = rs.getString(1);
                 }
             }
@@ -121,7 +121,7 @@ final class DictInspector {
                 ps.setString(3, owner);
                 try (ResultSet rs = ps.executeQuery()) {
                     String text = rs.next() ? rs.getString(1) : null;
-                    if (text == null) return new Ddl(type, false, "빈 결과");
+                    if (text == null) return new Ddl(type, false, "Empty result");
                     String head = text.strip().lines().findFirst().orElse("");
                     return new Ddl(type, true, head.length() > 160 ? head.substring(0, 160) + "…" : head);
                 }

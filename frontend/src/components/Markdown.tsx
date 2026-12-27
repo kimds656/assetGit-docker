@@ -21,7 +21,7 @@ export default function Markdown({ text, context }: { text?: string | null; cont
     enabled: !!text,
     staleTime: 60_000,
   });
-  if (!text) return <span style={{ color: '#59636e' }}>내용 없음</span>;
+  if (!text) return <span style={{ color: '#59636e' }}>No description provided.</span>;
   if (html.isLoading) return <Spin size="small" />;
   if (html.isError) return <pre style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{text}</pre>;
   return <div className="markdown-body" style={{ lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: html.data ?? '' }} />;

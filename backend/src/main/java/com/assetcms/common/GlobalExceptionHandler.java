@@ -20,7 +20,7 @@ public class GlobalExceptionHandler {
     /** 본문이 JSON 이 아니거나 UTF-8 이 아닐 때. */
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> unreadable(Exception e) {
-        return ResponseEntity.badRequest().body(Map.of("code", "E_BAD_REQUEST", "message", "요청 본문을 읽을 수 없습니다(UTF-8 JSON 인지 확인)."));
+        return ResponseEntity.badRequest().body(Map.of("code", "E_BAD_REQUEST", "message", "Could not read the request body. Make sure it is UTF-8 JSON."));
     }
 
     /** 경로·쿼리 값의 형식이 틀렸을 때. */
@@ -28,7 +28,7 @@ public class GlobalExceptionHandler {
             org.springframework.web.bind.MissingServletRequestParameterException.class,
             org.springframework.web.bind.MethodArgumentNotValidException.class})
     public ResponseEntity<Map<String, String>> badInput(Exception e) {
-        return ResponseEntity.badRequest().body(Map.of("code", "E_BAD_REQUEST", "message", "입력 값이 올바르지 않습니다."));
+        return ResponseEntity.badRequest().body(Map.of("code", "E_BAD_REQUEST", "message", "Invalid input."));
     }
 
     /** 포털 설계서 5.1-5: Gitea 오류는 뜻을 바꾸지 않고 옮긴다. */
@@ -37,12 +37,12 @@ public class GlobalExceptionHandler {
         String code;
         String message;
         switch (e.status()) {
-            case 401, 403 -> { code = "E_FORBIDDEN"; message = "권한이 없습니다."; }
-            case 404 -> { code = "E_NOT_FOUND"; message = "없습니다."; }
-            case 409 -> { code = "E_CONFLICT"; message = e.getMessage() != null ? "충돌: " + e.getMessage() : "다른 사람이 먼저 고쳤습니다. 다시 읽어 주세요."; }
-            case 405, 422 -> { code = "E_GITEA_REJECTED"; message = "저장소 엔진이 거절했습니다" + (e.getMessage() != null ? ": " + e.getMessage() : "."); }
+            case 401, 403 -> { code = "E_FORBIDDEN"; message = "You don't have permission to do this."; }
+            case 404 -> { code = "E_NOT_FOUND"; message = "Not found."; }
+            case 409 -> { code = "E_CONFLICT"; message = e.getMessage() != null ? "Conflict: " + e.getMessage() : "Someone else changed this first. Reload and try again."; }
+            case 405, 422 -> { code = "E_GITEA_REJECTED"; message = "The repository engine rejected the request" + (e.getMessage() != null ? ": " + e.getMessage() : "."); }
             case 503 -> { code = "E_GITEA_UNAVAILABLE"; message = e.getMessage(); }
-            default -> { code = "E_GITEA"; message = "저장소 엔진 오류(" + e.status() + ")"; }
+            default -> { code = "E_GITEA"; message = "Repository engine error (" + e.status() + ")"; }
         }
         HttpStatus status = HttpStatus.resolve(e.status());
         return ResponseEntity.status(status == null ? HttpStatus.BAD_GATEWAY : status)

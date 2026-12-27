@@ -65,7 +65,7 @@ class DbWorkRequestTest {
         assertThat(w.lines().filter(l -> l.matches("^--\\s*@work-op.*"))).hasSize(1);
         assertThat(w.lines().filter(l -> !l.isBlank() && !l.startsWith("--"))).isEmpty();
         assertThat(DbWorkRequestController.workScript("REBUILD_CI", List.of(), "x", "admin")).contains("\n-- @work-op rebuild CI\n");
-        assertThat(DbWorkRequestController.workPrBody("REBUILD_CI", List.of(), "x", "db/admin/A1__ci_rebuild.sql")).contains("데이터를 넣지 않습니다");
+        assertThat(DbWorkRequestController.workPrBody("REBUILD_CI", List.of(), "x", "db/admin/A1__ci_rebuild.sql")).contains("No data is loaded");
         assertThat(DbWorkRequestController.OPS).contains("REBUILD", "REBUILD_CI");
     }
 
@@ -75,7 +75,7 @@ class DbWorkRequestTest {
         // db-tools History.directives 와 같은 모양: "-- @history-resolve DB_<대상> <14자리> OK|FAIL"
         assertThat(sql).containsPattern("(?m)^-- @history-resolve DB_PROD 20261228090000 OK$");
         assertThat(sql.lines().allMatch(l -> l.startsWith("--"))).isTrue(); // 실행할 SQL 없음
-        assertThat(DbWorkRequestController.resolvePrBody("PROD", "20261228090000", "OK", "확인", "db/admin/A1__history_resolve.sql")).contains("릴리스 태그");
+        assertThat(DbWorkRequestController.resolvePrBody("PROD", "20261228090000", "OK", "확인", "db/admin/A1__history_resolve.sql")).contains("release tag");
         assertThat(DbWorkRequestController.RESOLVE_TARGETS).containsExactlyInAnyOrder("DEV", "WORK", "CI", "ADMIN", "PROD");
     }
 }

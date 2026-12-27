@@ -84,17 +84,17 @@ public class ReleaseRequestController {
         String notes = ReleaseGate.notes(in.notes());
         current.gitea().get("/repos/{o}/{r}", owner, repo);
         if (gitea.admin().exists("/repos/{o}/{r}/tags/{t}", owner, repo, tag)) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_TAG_EXISTS", "이미 있는 태그입니다: " + tag);
+            throw new ApiException(HttpStatus.CONFLICT, "E_TAG_EXISTS", "Tag already exists: " + tag);
         }
         Map<String, String> head = mainHead(owner, repo);
-        if (head.get("sha") == null) throw new ApiException(HttpStatus.CONFLICT, "E_NO_MAIN", "main 브랜치가 없습니다.");
+        if (head.get("sha") == null) throw new ApiException(HttpStatus.CONFLICT, "E_NO_MAIN", "The main branch doesn't exist.");
         String full = owner + "/" + repo;
         String systemId = systemId(owner);
         Long id = mapper.insert(systemId, full, tag, head.get("sha"), notes, me);
-        if (id == null) throw new ApiException(HttpStatus.CONFLICT, "E_TAG_REQUESTED", "같은 태그로 열린 요청이 이미 있습니다: " + tag);
+        if (id == null) throw new ApiException(HttpStatus.CONFLICT, "E_TAG_REQUESTED", "An open production release request for this tag already exists: " + tag);
         audit.record(me, "RELEASE_REQUEST", systemId, full + "@" + tag, Map.of("id", id, "sha", head.get("sha")));
-        notices.publish(systemId, "RELEASE", "INFO", "운영 반영 요청: " + full + " " + tag + " (" + me + ")",
-                "대상 커밋 " + head.get("sha").substring(0, 10) + "\n" + notes + "\n\n승인: " + String.join("·", ReleaseGate.APPROVER_TEAMS) + " 팀(요청자 제외)",
+        notices.publish(systemId, "RELEASE", "INFO", "Production release request: " + full + " " + tag + " (" + me + ")",
+                "Target commit " + head.get("sha").substring(0, 10) + "\n" + notes + "\n\nApprovers: " + String.join(", ", ReleaseGate.APPROVER_TEAMS) + " teams (not the requester)",
                 link(owner, repo), me);
         return mapper.find(id);
     }
@@ -110,7 +110,7 @@ public class ReleaseRequestController {
         current.gitea().get("/repos/{o}/{r}", p[0], p[1]);
         String note = ReleaseGate.note(in == null ? null : in.note());
         if (mapper.decide(id, "REQUESTED", "TAGGING", me, note) != 1) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "다른 사람이 먼저 처리했습니다.");
+            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "Someone else already processed this request.");
         }
         try {
             Map<String, Object> body = new LinkedHashMap<>();
@@ -119,17 +119,17 @@ public class ReleaseRequestController {
             body.put("message", ReleaseGate.tagMessage(r, me));
             gitea.admin().post("/repos/{o}/{r}/tags", body, p[0], p[1]);
         } catch (GiteaException e) {
-            String msg = e.getMessage() == null ? "태그를 만들지 못했습니다." : e.getMessage();
+            String msg = e.getMessage() == null ? "Could not create the tag." : e.getMessage();
             mapper.finish(id, "FAILED", msg.length() > 500 ? msg.substring(0, 500) : msg);
             audit.record(me, "RELEASE_TAG_FAILED", r.systemId(), r.repo() + "@" + r.tag(), Map.of("id", id, "status", e.status()));
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "E_TAG", "승인했지만 태그를 만들지 못했습니다: " + msg
-                    + " (태그 보호 목록에 asset-cms 서비스 계정이 있는지 확인하세요. 요청은 '실패'로 남고, 새로 요청하면 됩니다.)");
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "E_TAG", "Approved, but could not create the tag: " + msg
+                    + " (Check that the asset-cms service account is allowed in tag protection. The request is marked as failed; submit a new one.)");
         }
         mapper.finish(id, "TAGGED", null);
         audit.record(me, "RELEASE_APPROVE", r.systemId(), r.repo() + "@" + r.tag(),
                 Map.of("id", id, "sha", r.targetSha(), "requestedBy", r.requestedBy()));
-        notices.publish(r.systemId(), "RELEASE", "OK", "운영 반영 승인: " + r.repo() + " " + r.tag() + " (" + me + ")",
-                "태그를 만들었습니다. 운영 반영 파이프라인(db-deploy-prod)이 시작됩니다." + (note.isEmpty() ? "" : "\n" + note),
+        notices.publish(r.systemId(), "RELEASE", "OK", "Production release approved: " + r.repo() + " " + r.tag() + " (" + me + ")",
+                "Tag created. The production release pipeline (db-deploy-prod) will start." + (note.isEmpty() ? "" : "\n" + note),
                 link(p[0], p[1]), me);
         return mapper.find(id);
     }
@@ -143,12 +143,12 @@ public class ReleaseRequestController {
         ReleaseGate.notSelf(r.requestedBy(), me);   // 본인 요청은 '취소'
         requireApprover(p[0], me);
         String note = ReleaseGate.note(in == null ? null : in.note());
-        if (note.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "E_NOTE", "반려 사유를 적어 주세요.");
+        if (note.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "E_NOTE", "Enter a reason for rejecting.");
         if (mapper.decide(id, "REQUESTED", "REJECTED", me, note) != 1) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "다른 사람이 먼저 처리했습니다.");
+            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "Someone else already processed this request.");
         }
         audit.record(me, "RELEASE_REJECT", r.systemId(), r.repo() + "@" + r.tag(), Map.of("id", id));
-        notices.publish(r.systemId(), "RELEASE", "WARN", "운영 반영 반려: " + r.repo() + " " + r.tag() + " (" + me + ")", note, link(p[0], p[1]), me);
+        notices.publish(r.systemId(), "RELEASE", "WARN", "Production release rejected: " + r.repo() + " " + r.tag() + " (" + me + ")", note, link(p[0], p[1]), me);
         return mapper.find(id);
     }
 
@@ -158,10 +158,10 @@ public class ReleaseRequestController {
         ReleaseRequestRow r = load(id);
         ReleaseGate.status(r, "REQUESTED");
         if (!r.requestedBy().equalsIgnoreCase(me)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "요청한 사람만 취소할 수 있습니다.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "Only the requester can cancel this request.");
         }
         if (mapper.decide(id, "REQUESTED", "CANCELLED", me, null) != 1) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "다른 사람이 먼저 처리했습니다.");
+            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "Someone else already processed this request.");
         }
         audit.record(me, "RELEASE_CANCEL", r.systemId(), r.repo() + "@" + r.tag(), Map.of("id", id));
         return mapper.find(id);
@@ -171,7 +171,7 @@ public class ReleaseRequestController {
 
     private ReleaseRequestRow load(long id) {
         ReleaseRequestRow r = mapper.find(id);
-        if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "요청이 없습니다.");
+        if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Request not found.");
         return r;
     }
 
@@ -206,7 +206,7 @@ public class ReleaseRequestController {
     private void requireApprover(String org, String user) {
         if (!approver(org, user)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN",
-                    "운영 반영 승인은 " + String.join("·", ReleaseGate.APPROVER_TEAMS) + " 팀만 할 수 있습니다.");
+                    "Only the " + String.join(" or ", ReleaseGate.APPROVER_TEAMS) + " team can approve production release requests.");
         }
     }
 

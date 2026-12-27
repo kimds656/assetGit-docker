@@ -29,29 +29,29 @@ export default function ProjectsTab({ base, repoBase, canWrite }: { base: string
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Space>
-        <Radio.Group value={state} onChange={(e) => setState(e.target.value)} optionType="button" options={[{ value: 'open', label: '열림' }, { value: 'closed', label: '닫힘' }]} />
-        {canWrite && <GreenButton onClick={() => { form.resetFields(); setOpen(true); }}>새 프로젝트</GreenButton>}
+        <Radio.Group value={state} onChange={(e) => setState(e.target.value)} optionType="button" options={[{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} />
+        {canWrite && <GreenButton onClick={() => { form.resetFields(); setOpen(true); }}>New project</GreenButton>}
       </Space>
       {list.isError && <Alert type="error" message={(list.error as Error).message} />}
       <Table<Project> rowKey="id" size="small" loading={list.isLoading} dataSource={list.data?.items} pagination={false}
-        locale={{ emptyText: '프로젝트 보드가 없습니다' }}
+        locale={{ emptyText: 'No projects' }}
         onRow={(p) => ({ onClick: () => setSel(p), style: { cursor: 'pointer' } })}
         columns={[
-          { title: '프로젝트', render: (_, p) => <><b>{p.title}</b><div style={{ color: gh.muted }}>{p.description}</div></> },
-          { title: '이슈', width: 120, render: (_, p) => (p.num_open_issues !== undefined ? `열림 ${p.num_open_issues} · 닫힘 ${p.num_closed_issues}` : '') },
-          { title: '바뀜', width: 120, render: (_, p) => ago(p.updated_at) },
+          { title: 'Project', render: (_, p) => <><b>{p.title}</b><div style={{ color: gh.muted }}>{p.description}</div></> },
+          { title: 'Issues', width: 120, render: (_, p) => (p.num_open_issues !== undefined ? `${p.num_open_issues} open · ${p.num_closed_issues} closed` : '') },
+          { title: 'Updated', width: 120, render: (_, p) => ago(p.updated_at) },
           ...(canWrite ? [{ title: '', width: 160, render: (_: unknown, p: Project) => (
             <Space onClick={(e) => e.stopPropagation()}>
-              <Button size="small" onClick={() => toggle.mutate(p)}>{isClosed(p) ? '다시 열기' : '닫기'}</Button>
-              <Popconfirm title="지울까요?" onConfirm={() => remove.mutate(p)}><Button size="small" danger>지우기</Button></Popconfirm>
+              <Button size="small" onClick={() => toggle.mutate(p)}>{isClosed(p) ? 'Reopen' : 'Close'}</Button>
+              <Popconfirm title="Delete this project?" onConfirm={() => remove.mutate(p)}><Button size="small" danger>Delete</Button></Popconfirm>
             </Space>) }] : []),
         ]} />
-      <Modal open={open} title="새 프로젝트" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
+      <Modal open={open} title="New project" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
         <Form form={form} layout="vertical" onFinish={create.mutate} initialValues={{ template_type: 'basic_kanban' }}>
-          <Form.Item name="title" label="이름" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="description" label="설명"><Input.TextArea rows={3} /></Form.Item>
-          <Form.Item name="template_type" label="칸 틀">
-            <Radio.Group options={[{ value: 'none', label: '빈 보드' }, { value: 'basic_kanban', label: '기본(할 일·진행 중·완료)' }, { value: 'bug_triage', label: '버그 분류' }]} />
+          <Form.Item name="title" label="Project name" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="description" label="Description"><Input.TextArea rows={3} /></Form.Item>
+          <Form.Item name="template_type" label="Template">
+            <Radio.Group options={[{ value: 'none', label: 'Empty board' }, { value: 'basic_kanban', label: 'Basic kanban (To do, In progress, Done)' }, { value: 'bug_triage', label: 'Bug triage' }]} />
           </Form.Item>
         </Form>
       </Modal>
@@ -73,7 +73,7 @@ function Board({ base, repoBase, project, canWrite, onBack }: { base: string; re
   const [name, setName] = useState('');
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
-      <Space><Button onClick={onBack}>← 목록</Button><Typography.Title level={4} style={{ margin: 0 }}>{project.title}</Typography.Title></Space>
+      <Space><Button onClick={onBack}>← Projects</Button><Typography.Title level={4} style={{ margin: 0 }}>{project.title}</Typography.Title></Space>
       {cols.isError && <Alert type="error" message={(cols.error as Error).message} />}
       <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 8 }}>
         {(cols.data ?? []).map((c) => (
@@ -82,12 +82,12 @@ function Board({ base, repoBase, project, canWrite, onBack }: { base: string; re
         {canWrite && (
           <Card size="small" style={{ minWidth: 240, background: gh.subtle }}>
             <Space.Compact style={{ width: '100%' }}>
-              <Input placeholder="새 칸 이름" value={name} onChange={(e) => setName(e.target.value)} />
-              <Button disabled={!name.trim()} onClick={() => { addCol.mutate(name.trim()); setName(''); }}>추가</Button>
+              <Input placeholder="New column name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Button disabled={!name.trim()} onClick={() => { addCol.mutate(name.trim()); setName(''); }}>Add column</Button>
             </Space.Compact>
           </Card>
         )}
-        {cols.data?.length === 0 && !canWrite && <Empty description="칸이 없습니다" />}
+        {cols.data?.length === 0 && !canWrite && <Empty description="No columns" />}
       </div>
     </Space>
   );
@@ -110,8 +110,8 @@ function ColumnCard({ pb, repoBase, col, cols, canWrite, onDelete }: { pb: strin
   });
   return (
     <Card size="small" style={{ minWidth: 280, maxWidth: 320, background: gh.subtle }}
-      title={<Space>{col.title}<Tag>{issues.data?.length ?? 0}</Tag>{col.default && <Tag>기본</Tag>}</Space>}
-      extra={canWrite && <Popconfirm title="칸을 지울까요? (이슈는 기본 칸으로)" onConfirm={onDelete}><a style={{ color: gh.danger }}>지우기</a></Popconfirm>}>
+      title={<Space>{col.title}<Tag>{issues.data?.length ?? 0}</Tag>{col.default && <Tag>Default</Tag>}</Space>}
+      extra={canWrite && <Popconfirm title="Delete this column? (Its issues move to the default column.)" onConfirm={onDelete}><a style={{ color: gh.danger }}>Delete</a></Popconfirm>}>
       <Space direction="vertical" style={{ width: '100%' }}>
         {(issues.data ?? []).map((i) => (
           <Card key={i.id} size="small">
@@ -124,7 +124,7 @@ function ColumnCard({ pb, repoBase, col, cols, canWrite, onDelete }: { pb: strin
           </Card>
         ))}
         {repoBase && canWrite && (
-          <Select size="small" style={{ width: '100%' }} placeholder="+ 이슈 넣기" value={null} showSearch optionFilterProp="label"
+          <Select size="small" style={{ width: '100%' }} placeholder="+ Add issue" value={null} showSearch optionFilterProp="label"
             onChange={(id) => id && add.mutate(id)}
             options={(open.data?.items ?? []).map((i) => ({ value: i.id, label: `#${i.number} ${i.title}` }))} />
         )}

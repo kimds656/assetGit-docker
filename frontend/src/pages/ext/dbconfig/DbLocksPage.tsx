@@ -25,30 +25,30 @@ export default function DbLocksPage() {
   const acquire = useMutation({
     mutationFn: (v: { schema: string; type: string; name: string; branch: string }) =>
       post<Lock>(url, { objectKey: `${v.schema}/${v.type}/${v.name}`, branch: v.branch }),
-    onSuccess: (l) => { message.success(`${l.objectKey} 를 선점했습니다.`); form.resetFields(['name']); qc.invalidateQueries({ queryKey: ['db-locks'] }); },
+    onSuccess: (l) => { message.success(`Locked ${l.objectKey}.`); form.resetFields(['name']); qc.invalidateQueries({ queryKey: ['db-locks'] }); },
     onError: (e: Error) => message.error(e.message),
   });
   const release = useMutation({
     mutationFn: (key: string) => del(`${url}?objectKey=${encodeURIComponent(key)}`),
-    onSuccess: () => { message.success('선점을 풀었습니다.'); qc.invalidateQueries({ queryKey: ['db-locks'] }); },
+    onSuccess: () => { message.success('Lock released.'); qc.invalidateQueries({ queryKey: ['db-locks'] }); },
     onError: (e: Error) => message.error(e.message),
   });
 
-  if (!systemId) return <Alert type="info" showIcon message="위쪽에서 시스템을 고르세요." />;
-  if (systems.data && !on) return <Alert type="info" showIcon message={`${sys?.name ?? systemId} 에는 DB 형상 기능이 켜져 있지 않습니다.`} />;
+  if (!systemId) return <Alert type="info" showIcon message="Choose a system at the top." />;
+  if (systems.data && !on) return <Alert type="info" showIcon message={`DB configuration management is not enabled for ${sys?.name ?? systemId}.`} />;
 
   return (
     <Space direction="vertical" style={{ width: '100%' }} size="middle">
-      <Card size="small" title="선점하기">
+      <Card size="small" title="Lock an object">
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          고칠 오브젝트(새로 만들 이름 포함)를 먼저 선점합니다. 다른 사람이 선점 중이면 그 사람과 브랜치가 보입니다. PR 이 병합되면 그 브랜치의 선점은 자동으로 풀립니다.
+          Lock the objects you are going to change (including names you are about to create) first. If someone else holds the lock, you will see who and on which branch. Locks held by a branch are released automatically when its pull request is merged.
         </Typography.Paragraph>
         <Form form={form} layout="inline" initialValues={{ type: 'procedure' }} onFinish={(v) => acquire.mutate(v)}>
-          <Form.Item name="schema" rules={[{ required: true }]}><Input style={{ width: 110 }} placeholder="스키마" /></Form.Item>
+          <Form.Item name="schema" rules={[{ required: true }]}><Input style={{ width: 110 }} placeholder="Schema" /></Form.Item>
           <Form.Item name="type" rules={[{ required: true }]}><Select style={{ width: 150 }} options={TYPES.map((t) => ({ value: t, label: t }))} /></Form.Item>
-          <Form.Item name="name" rules={[{ required: true, message: '이름' }]}><Input style={{ width: 220 }} placeholder="오브젝트 이름(예: SR_XXX)" /></Form.Item>
-          <Form.Item name="branch" rules={[{ required: true, message: '브랜치' }]}><Input style={{ width: 240 }} placeholder="작업 브랜치(예: feature/123-x)" /></Form.Item>
-          <Button type="primary" htmlType="submit" loading={acquire.isPending}>선점</Button>
+          <Form.Item name="name" rules={[{ required: true, message: 'Enter a name' }]}><Input style={{ width: 220 }} placeholder="Object name (e.g. SR_XXX)" /></Form.Item>
+          <Form.Item name="branch" rules={[{ required: true, message: 'Enter a branch' }]}><Input style={{ width: 240 }} placeholder="Working branch (e.g. feature/123-x)" /></Form.Item>
+          <Button type="primary" htmlType="submit" loading={acquire.isPending}>Lock</Button>
         </Form>
       </Card>
       {sys && <ColumnChangeCard org={sys.giteaOrg} />}
@@ -58,17 +58,17 @@ export default function DbLocksPage() {
         size="small"
         loading={locks.isLoading}
         dataSource={locks.data}
-        locale={{ emptyText: '선점된 오브젝트가 없습니다' }}
+        locale={{ emptyText: 'No locked objects' }}
         columns={[
-          { title: '오브젝트', dataIndex: 'objectKey' },
-          { title: '선점자', dataIndex: 'holder', width: 140 },
-          { title: '브랜치', dataIndex: 'branch', width: 260 },
-          { title: '시작', width: 160, render: (_, r) => fmtTime(r.lockedAt) },
+          { title: 'Object', dataIndex: 'objectKey' },
+          { title: 'Locked by', dataIndex: 'holder', width: 140 },
+          { title: 'Branch', dataIndex: 'branch', width: 260 },
+          { title: 'Since', width: 160, render: (_, r) => fmtTime(r.lockedAt) },
           {
             title: '', width: 90,
             render: (_, r) => (r.holder === user?.giteaUsername || isPortalAdmin(user)) && (
-              <Popconfirm title={r.holder === user?.giteaUsername ? '선점을 풀까요?' : `${r.holder} 님의 선점을 관리자로서 풀까요?`} onConfirm={() => release.mutate(r.objectKey)}>
-                <Button size="small">풀기</Button>
+              <Popconfirm title={r.holder === user?.giteaUsername ? 'Release this lock?' : `Release ${r.holder}'s lock as an administrator?`} onConfirm={() => release.mutate(r.objectKey)}>
+                <Button size="small">Release</Button>
               </Popconfirm>
             ),
           },

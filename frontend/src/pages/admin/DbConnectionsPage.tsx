@@ -36,12 +36,12 @@ interface DictReport {
 
 /** 용도: DB_형상관리방안_3단계.md 의 계정 분리(4A.4)와 같다. */
 const ENV_LABEL: Record<string, string> = {
-  WORK: '공용 작업 스키마',
-  CI: 'CI 스키마',
-  DEV: '기준 스키마(개발 배포)',
-  PROD: '운영 배포',
-  ADMIN: '관리 계정(db/admin)',
-  READONLY: 'asset-cms 조회용(읽기 전용)',
+  WORK: 'Shared work schema',
+  CI: 'CI schema',
+  DEV: 'Base schema (development deploy)',
+  PROD: 'Production deploy',
+  ADMIN: 'Admin account (db/admin)',
+  READONLY: 'asset-cms lookup (read-only)',
 };
 const DB_TYPES = ['TIBERO', 'ORACLE', 'POSTGRESQL', 'MYSQL', 'MSSQL', 'OTHER'];
 
@@ -64,14 +64,14 @@ export default function DbConnectionsPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'db-connections'] });
   const onErr = (e: Error) => message.error(e.message);
   const showProbe = (r: ProbeResult) =>
-    r.ok ? message.success(`연결 성공: ${r.product} ${r.version} / ${r.user}`) : message.error(`연결 실패: ${r.message}`);
+    r.ok ? message.success(`Connected: ${r.product} ${r.version} / ${r.user}`) : message.error(`Connection failed: ${r.message}`);
 
   const save = useMutation({
     mutationFn: (v: Input) =>
       editing === 'new' || editing === null
         ? post<DbConn>('/admin/db-connections', v)
         : put<DbConn>(`/admin/db-connections/${editing.connId}`, v),
-    onSuccess: () => { message.success('저장했습니다.'); setEditing(null); refresh(); },
+    onSuccess: () => { message.success('Saved.'); setEditing(null); refresh(); },
     onError: onErr,
   });
   const testSaved = useMutation({ mutationFn: (id: number) => post<ProbeResult>(`/admin/db-connections/${id}/test`), onSuccess: (r) => { showProbe(r); refresh(); }, onError: onErr });
@@ -83,7 +83,7 @@ export default function DbConnectionsPage() {
   });
   const sync = useMutation({
     mutationFn: (id: number) => post<{ target: string; names: string[] }>(`/admin/db-connections/${id}/sync`),
-    onSuccess: (r) => { message.success(`Actions 비밀값 반영(${r.target}): ${r.names.join(', ')}`); refresh(); },
+    onSuccess: (r) => { message.success(`Synced Actions secrets (${r.target}): ${r.names.join(', ')}`); refresh(); },
     onError: onErr,
   });
   const inspect = useMutation({
@@ -106,9 +106,9 @@ export default function DbConnectionsPage() {
   return (
     <>
       <Space style={{ marginBottom: 16 }}>
-        <Button type="primary" onClick={() => open('new')}>추가</Button>
+        <Button type="primary" onClick={() => open('new')}>Add connection</Button>
         <Typography.Text type="secondary">
-          비밀번호는 암호화해 저장하며 다시 보여 주지 않습니다. 파이프라인은 'Actions 비밀값 반영'으로 넣은 Gitea 비밀값만 읽습니다.
+          Passwords are stored encrypted and never shown again. Pipelines only read Gitea secrets pushed with 'Sync Actions secrets'.
         </Typography.Text>
       </Space>
       <ServerPlacement conns={list.data ?? []} />
@@ -118,36 +118,36 @@ export default function DbConnectionsPage() {
         dataSource={list.data}
         pagination={false}
         columns={[
-          { title: '시스템', dataIndex: 'systemId', width: 90 },
-          { title: '용도', dataIndex: 'envCode', render: (v: string) => ENV_LABEL[v] ?? v },
+          { title: 'System', dataIndex: 'systemId', width: 90 },
+          { title: 'Purpose', dataIndex: 'envCode', render: (v: string) => ENV_LABEL[v] ?? v },
           { title: 'DB', dataIndex: 'dbType', width: 110 },
-          { title: 'JDBC 주소', dataIndex: 'jdbcUrl', ellipsis: true },
-          { title: '계정', dataIndex: 'username', width: 120 },
-          { title: '사용', dataIndex: 'enabled', width: 70, render: (v: boolean) => (v ? <Tag color="green">사용</Tag> : <Tag>중지</Tag>) },
+          { title: 'JDBC URL', dataIndex: 'jdbcUrl', ellipsis: true },
+          { title: 'Account', dataIndex: 'username', width: 120 },
+          { title: 'Enabled', dataIndex: 'enabled', width: 70, render: (v: boolean) => (v ? <Tag color="green">On</Tag> : <Tag>Off</Tag>) },
           {
-            title: '마지막 시험', dataIndex: 'lastTestResult', width: 200, ellipsis: true,
+            title: 'Last test', dataIndex: 'lastTestResult', width: 200, ellipsis: true,
             render: (v: string | null) => (v ? <Tag color={v.startsWith('OK') ? 'green' : 'red'}>{v}</Tag> : '-'),
           },
           {
-            title: 'Actions 반영', key: 'sync', width: 170,
-            render: (_, r) => (r.syncTarget === 'NONE' ? '반영 안 함' : `${r.syncTarget}${r.lastSyncAt ? ' ✓' : ''}`),
+            title: 'Actions sync', key: 'sync', width: 170,
+            render: (_, r) => (r.syncTarget === 'NONE' ? 'Not synced' : `${r.syncTarget}${r.lastSyncAt ? ' ✓' : ''}`),
           },
           {
             title: '', key: 'act', width: 360,
             render: (_, r) => (
               <Space size="small">
-                <Button size="small" onClick={() => open(r)}>수정</Button>
-                <Button size="small" loading={testSaved.isPending && testSaved.variables === r.connId} onClick={() => testSaved.mutate(r.connId)}>시험</Button>
-                <Button size="small" onClick={() => { setInspecting(r); setOwner(''); inspect.reset(); }}>딕셔너리 점검</Button>
+                <Button size="small" onClick={() => open(r)}>Edit</Button>
+                <Button size="small" loading={testSaved.isPending && testSaved.variables === r.connId} onClick={() => testSaved.mutate(r.connId)}>Test</Button>
+                <Button size="small" onClick={() => { setInspecting(r); setOwner(''); inspect.reset(); }}>Dictionary check</Button>
                 <Popconfirm
-                  title={`Gitea ${r.syncTarget} 비밀값 ${r.secretPrefix}_JDBC_URL·_USER·_PASSWORD 를 덮어씁니다.`}
+                  title={`Overwrites Gitea ${r.syncTarget} secrets ${r.secretPrefix}_JDBC_URL·_USER·_PASSWORD.`}
                   disabled={r.syncTarget === 'NONE'}
                   onConfirm={() => sync.mutate(r.connId)}
                 >
-                  <Button size="small" disabled={r.syncTarget === 'NONE'}>반영</Button>
+                  <Button size="small" disabled={r.syncTarget === 'NONE'}>Sync</Button>
                 </Popconfirm>
-                <Popconfirm title="삭제할까요? Gitea 에 반영한 비밀값은 지우지 않습니다." onConfirm={() => remove.mutate(r.connId)}>
-                  <Button size="small" danger>삭제</Button>
+                <Popconfirm title="Delete this connection? Secrets already synced to Gitea are not removed." onConfirm={() => remove.mutate(r.connId)}>
+                  <Button size="small" danger>Delete</Button>
                 </Popconfirm>
               </Space>
             ),
@@ -156,20 +156,20 @@ export default function DbConnectionsPage() {
       />
 
       <Modal
-        title={inspecting ? `딕셔너리 점검 — ${inspecting.systemId} / ${ENV_LABEL[inspecting.envCode] ?? inspecting.envCode}` : ''}
+        title={inspecting ? `Dictionary check — ${inspecting.systemId} / ${ENV_LABEL[inspecting.envCode] ?? inspecting.envCode}` : ''}
         open={inspecting !== null}
         onCancel={() => setInspecting(null)}
         footer={null}
         width={900}
       >
         <Typography.Paragraph type="secondary">
-          읽기 전용 연결로 고정된 조회만 합니다. db 도구가 쓰는 딕셔너리 뷰·열이 이 DB 에 있는지, DDL 추출(DBMS_METADATA)이 되는지,
-          스키마의 오브젝트 수를 봅니다. 행 내용은 가져오지 않습니다.
+          Runs only fixed queries over a read-only connection: checks that the dictionary views and columns used by the db tool exist in this DB, that DDL extraction (DBMS_METADATA) works,
+          and counts the schema's objects. No row data is read.
         </Typography.Paragraph>
         <Space style={{ marginBottom: 12 }}>
-          <Input placeholder="기준 스키마(예: ICAM) — 비우면 뷰·열만" value={owner} onChange={(e) => setOwner(e.target.value)} style={{ width: 300 }} />
+          <Input placeholder="Base schema (e.g. MYAPP) — leave empty for views and columns only" value={owner} onChange={(e) => setOwner(e.target.value)} style={{ width: 300 }} />
           <Button type="primary" loading={inspect.isPending}
-            onClick={() => inspecting && inspect.mutate({ id: inspecting.connId, owner: owner.trim() })}>점검</Button>
+            onClick={() => inspecting && inspect.mutate({ id: inspecting.connId, owner: owner.trim() })}>Check</Button>
         </Space>
         {inspect.data && (inspect.data.ok === false ? (
           <Typography.Text type="danger">{inspect.data.message}</Typography.Text>
@@ -182,23 +182,23 @@ export default function DbConnectionsPage() {
             {!!inspect.data.views?.length && (
               <Table<DictView> size="small" rowKey="view" pagination={false} dataSource={inspect.data.views}
                 columns={[
-                  { title: '뷰', dataIndex: 'view', width: 190 },
-                  { title: '결과', dataIndex: 'ok', width: 70, render: (v: boolean) => (v ? <Tag color="green">OK</Tag> : <Tag color="red">부족</Tag>) },
-                  { title: '없는 열(A|B 는 둘 중 하나)', key: 'missing', render: (_, v) => v.error ?? (v.missing.join(', ') || '-') },
-                  { title: '있는 열', key: 'cols', ellipsis: true, render: (_, v) => v.columns.join(', ') },
+                  { title: 'View', dataIndex: 'view', width: 190 },
+                  { title: 'Result', dataIndex: 'ok', width: 70, render: (v: boolean) => (v ? <Tag color="green">OK</Tag> : <Tag color="red">Missing</Tag>) },
+                  { title: 'Missing columns (A|B means either)', key: 'missing', render: (_, v) => v.error ?? (v.missing.join(', ') || '-') },
+                  { title: 'Present columns', key: 'cols', ellipsis: true, render: (_, v) => v.columns.join(', ') },
                 ]} />
             )}
             {!!inspect.data.ddl?.length && (
               <Table size="small" rowKey="type" pagination={false} style={{ marginTop: 12 }} dataSource={inspect.data.ddl}
                 columns={[
-                  { title: 'DDL 추출', dataIndex: 'type', width: 120 },
-                  { title: '결과', dataIndex: 'ok', width: 70, render: (v: boolean) => (v ? <Tag color="green">OK</Tag> : <Tag color="red">실패</Tag>) },
-                  { title: '첫 줄 / 오류', dataIndex: 'head', ellipsis: true },
+                  { title: 'DDL extraction', dataIndex: 'type', width: 120 },
+                  { title: 'Result', dataIndex: 'ok', width: 70, render: (v: boolean) => (v ? <Tag color="green">OK</Tag> : <Tag color="red">Failed</Tag>) },
+                  { title: 'First line / error', dataIndex: 'head', ellipsis: true },
                 ]} />
             )}
             {inspect.data.objects && Object.keys(inspect.data.objects).length > 0 && (
               <Typography.Paragraph style={{ marginTop: 12 }}>
-                오브젝트 수: {Object.entries(inspect.data.objects).map(([k, n]) => `${k} ${n}`).join(' · ')}
+                Object counts: {Object.entries(inspect.data.objects).map(([k, n]) => `${k} ${n}`).join(' · ')}
               </Typography.Paragraph>
             )}
           </>
@@ -206,55 +206,55 @@ export default function DbConnectionsPage() {
       </Modal>
 
       <Modal
-        title={editing === 'new' ? 'DB 접속 정보 추가' : 'DB 접속 정보 수정'}
+        title={editing === 'new' ? 'Add DB connection' : 'Edit DB connection'}
         open={editing !== null}
         onCancel={() => setEditing(null)}
         width={640}
         footer={[
-          <Button key="test" onClick={() => form.validateFields().then((v) => testForm.mutate(v))} loading={testForm.isPending}>연결 시험</Button>,
-          <Button key="cancel" onClick={() => setEditing(null)}>취소</Button>,
-          <Button key="save" type="primary" onClick={() => form.submit()} loading={save.isPending}>저장</Button>,
+          <Button key="test" onClick={() => form.validateFields().then((v) => testForm.mutate(v))} loading={testForm.isPending}>Test connection</Button>,
+          <Button key="cancel" onClick={() => setEditing(null)}>Cancel</Button>,
+          <Button key="save" type="primary" onClick={() => form.submit()} loading={save.isPending}>Save</Button>,
         ]}
       >
         <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
           <Space style={{ display: 'flex' }} align="start">
-            <Form.Item name="systemId" label="시스템" rules={[{ required: true }]} style={{ width: 180 }}>
+            <Form.Item name="systemId" label="System" rules={[{ required: true }]} style={{ width: 180 }}>
               <Select disabled={editing !== 'new'} options={(systems.data ?? []).map((s) => ({ value: s.systemId, label: s.name }))} />
             </Form.Item>
-            <Form.Item name="envCode" label="용도" rules={[{ required: true }]} style={{ width: 230 }}>
+            <Form.Item name="envCode" label="Purpose" rules={[{ required: true }]} style={{ width: 230 }}>
               <Select options={Object.entries(ENV_LABEL).map(([value, label]) => ({ value, label }))} />
             </Form.Item>
-            <Form.Item name="dbType" label="DB 종류" rules={[{ required: true }]} style={{ width: 150 }}>
+            <Form.Item name="dbType" label="DB type" rules={[{ required: true }]} style={{ width: 150 }}>
               <Select options={DB_TYPES.map((v) => ({ value: v, label: v }))} />
             </Form.Item>
           </Space>
-          <Form.Item name="jdbcUrl" label="JDBC 주소" rules={[{ required: true }]} extra="예: jdbc:tibero:thin:@<host>:<port>:<db>. 비밀번호는 주소에 넣지 않습니다.">
+          <Form.Item name="jdbcUrl" label="JDBC URL" rules={[{ required: true }]} extra="e.g. jdbc:tibero:thin:@<host>:<port>:<db>. Do not put the password in the URL.">
             <Input />
           </Form.Item>
           <Space style={{ display: 'flex' }} align="start">
-            <Form.Item name="username" label="계정" rules={[{ required: true }]} style={{ width: 260 }}>
+            <Form.Item name="username" label="Account" rules={[{ required: true }]} style={{ width: 260 }}>
               <Input autoComplete="off" />
             </Form.Item>
             <Form.Item
               name="password"
-              label="비밀번호"
+              label="Password"
               rules={editing === 'new' ? [{ required: true }] : []}
               style={{ width: 300 }}
-              extra={editing !== 'new' && editing?.passwordSet ? '설정됨 — 바꿀 때만 입력' : undefined}
+              extra={editing !== 'new' && editing?.passwordSet ? 'Set — enter only to change' : undefined}
             >
               <Input.Password autoComplete="new-password" />
             </Form.Item>
           </Space>
-          <Form.Item name="description" label="설명">
+          <Form.Item name="description" label="Description">
             <Input />
           </Form.Item>
           <Space style={{ display: 'flex' }} align="start">
-            <Form.Item name="syncTarget" label="Actions 비밀값 반영 대상" style={{ width: 260 }}
-              extra="운영·관리 계정은 전용 저장소(REPO:…)만 가능">
+            <Form.Item name="syncTarget" label="Sync Actions secrets to" style={{ width: 260 }}
+              extra="Production and admin accounts can only sync to a dedicated repository (REPO:…)">
               <Select
                 options={[
-                  { value: 'NONE', label: '반영 안 함 (asset-cms만 사용)' },
-                  { value: 'ORG', label: '조직 전체 비밀값' },
+                  { value: 'NONE', label: 'Do not sync (asset-cms only)' },
+                  { value: 'ORG', label: 'Organization-wide secrets' },
                   ...(syncTarget?.startsWith('REPO:') ? [{ value: syncTarget, label: syncTarget }] : []),
                 ]}
                 dropdownRender={(menu) => (
@@ -262,7 +262,7 @@ export default function DbConnectionsPage() {
                     {menu}
                     <Input.Search
                       size="small"
-                      placeholder="전용 저장소 이름 입력 후 Enter"
+                      placeholder="Type a dedicated repository name and press Enter"
                       enterButton="REPO"
                       onSearch={(v) => v && form.setFieldValue('syncTarget', `REPO:${v.trim()}`)}
                       style={{ padding: 8 }}
@@ -271,12 +271,12 @@ export default function DbConnectionsPage() {
                 )}
               />
             </Form.Item>
-            <Form.Item name="secretPrefix" label="비밀값 이름 접두어" style={{ width: 200 }}
-              rules={[{ pattern: /^[A-Z][A-Z0-9_]{1,40}$/, message: '영문 대문자·숫자·_' }]}
-              extra="예: DB_WORK → DB_WORK_JDBC_URL">
+            <Form.Item name="secretPrefix" label="Secret name prefix" style={{ width: 200 }}
+              rules={[{ pattern: /^[A-Z][A-Z0-9_]{1,40}$/, message: 'Uppercase letters, digits and _' }]}
+              extra="e.g. DB_WORK → DB_WORK_JDBC_URL">
               <Input />
             </Form.Item>
-            <Form.Item name="enabled" label="사용" valuePropName="checked">
+            <Form.Item name="enabled" label="Enabled" valuePropName="checked">
               <Switch />
             </Form.Item>
           </Space>

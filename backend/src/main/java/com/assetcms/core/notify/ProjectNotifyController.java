@@ -62,12 +62,12 @@ public class ProjectNotifyController {
         try {
             emails = ProjectNotifyService.parseEmails(in.emails());
         } catch (IllegalArgumentException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "E_EMAIL", "이메일 형식이 올바르지 않습니다: " + e.getMessage());
+            throw new ApiException(HttpStatus.BAD_REQUEST, "E_EMAIL", "Invalid email address: " + e.getMessage());
         }
-        if (emails.size() > 30) throw new ApiException(HttpStatus.BAD_REQUEST, "E_EMAIL", "받는 주소는 30개까지입니다(그룹 메일을 쓰세요).");
+        if (emails.size() > 30) throw new ApiException(HttpStatus.BAD_REQUEST, "E_EMAIL", "Up to 30 recipients (use a group address).");
         List<String> events = new ArrayList<>();
         for (String e : in.events() == null ? List.<String>of() : in.events()) {
-            if (!ProjectNotifyService.EVENTS.contains(e)) throw new ApiException(HttpStatus.BAD_REQUEST, "E_EVENT", "모르는 이벤트: " + e);
+            if (!ProjectNotifyService.EVENTS.contains(e)) throw new ApiException(HttpStatus.BAD_REQUEST, "E_EVENT", "Unknown event: " + e);
             if (!events.contains(e)) events.add(e);
         }
         mapper.upsert(owner + "/" + repo, String.join(",", emails), String.join(",", events), in.enabled() == null || in.enabled(), u.loginName());
@@ -81,9 +81,9 @@ public class ProjectNotifyController {
         RepoNames.check(owner, repo);
         CurrentUser u = requireRepoAdmin(owner, repo);
         ProjectNotifyMapper.Row r = mapper.find(owner + "/" + repo);
-        if (r == null || r.emails().isBlank()) throw new ApiException(HttpStatus.BAD_REQUEST, "E_EMAIL", "받는 주소를 먼저 저장하세요.");
-        String result = mailer.send(ProjectNotifyService.parseEmails(r.emails()), "[" + owner + "/" + repo + "] asset-cms 알림 시험",
-                "프로젝트 알림 메일 시험입니다. 보낸 사람: " + u.loginName() + "\n");
+        if (r == null || r.emails().isBlank()) throw new ApiException(HttpStatus.BAD_REQUEST, "E_EMAIL", "Save the recipient addresses first.");
+        String result = mailer.send(ProjectNotifyService.parseEmails(r.emails()), "[" + owner + "/" + repo + "] asset-cms test notification",
+                "This is a test project notification email. Sent by: " + u.loginName() + "\n");
         mapper.markSent(owner + "/" + repo, result);
         return Map.of("result", result);
     }
@@ -92,7 +92,7 @@ public class ProjectNotifyController {
         CurrentUser u = current.get();
         if (u.roles().contains("PORTAL_ADMIN")) return u;
         boolean admin = current.gitea().get("/repos/{o}/{r}", owner, repo).path("permissions").path("admin").asBoolean();
-        if (!admin) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "저장소 관리자만 바꿀 수 있습니다.");
+        if (!admin) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "Only repository admins can change this.");
         return u;
     }
 }

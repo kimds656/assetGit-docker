@@ -32,8 +32,8 @@ public class NotifyMailer {
     /** 보낸 결과 한 줄(성공·실패 이유). 예외를 밖으로 던지지 않는다(웹훅 처리를 막지 않음). */
     public String send(List<String> to, String subject, String text) {
         JavaMailSender s = sender.getIfAvailable();
-        if (s == null) return "메일 서버 미설정(SPRING_MAIL_HOST)";
-        if (to.isEmpty()) return "받는 사람 없음";
+        if (s == null) return "Mail server not configured (SPRING_MAIL_HOST)";
+        if (to.isEmpty()) return "No recipients";
         try {
             SimpleMailMessage m = new SimpleMailMessage();
             m.setFrom(from);
@@ -41,11 +41,11 @@ public class NotifyMailer {
             m.setSubject(subject.length() > 200 ? subject.substring(0, 200) : subject);
             m.setText(text);
             s.send(m);
-            return "보냄(" + to.size() + "명)";
+            return "Sent (" + to.size() + " recipients)";
         } catch (Exception e) {
             log.warn("알림 메일 실패: {}", e.toString());
             String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            return "실패: " + (msg.length() > 200 ? msg.substring(0, 200) : msg);
+            return "Failed: " + (msg.length() > 200 ? msg.substring(0, 200) : msg);
         }
     }
 }

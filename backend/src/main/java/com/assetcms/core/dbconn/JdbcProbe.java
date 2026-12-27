@@ -40,7 +40,7 @@ public class JdbcProbe {
         try {
             return CompletableFuture.supplyAsync(() -> connect(url, user, password)).get(15, TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException e) {
-            return fail("15초 안에 응답이 없습니다(주소·방화벽 확인).");
+            return fail("No response within 15 seconds (check the URL and firewall).");
         } catch (Exception e) {
             Throwable c = e.getCause() != null ? e.getCause() : e;
             return fail(c.getClass().getSimpleName() + ": " + safe(c.getMessage(), password));
@@ -49,12 +49,12 @@ public class JdbcProbe {
 
     /** 딕셔너리 점검(읽기 전용, DictInspector). owner 는 오브젝트 수·DDL 추출을 볼 스키마(없으면 뷰·열만). */
     public Object inspect(String url, String user, String password, String owner) {
-        if (owner != null && !DictInspector.OWNER.matcher(owner).matches()) return Map.of("ok", false, "message", "스키마 이름 형식이 아닙니다.");
+        if (owner != null && !DictInspector.OWNER.matcher(owner).matches()) return Map.of("ok", false, "message", "Invalid schema name.");
         String own = owner == null ? null : owner.toUpperCase(java.util.Locale.ROOT);
         try {
             return CompletableFuture.supplyAsync(() -> {
                 Driver driver = findDriver(url);
-                if (driver == null) return Map.of("ok", false, "message", "이 주소를 받는 JDBC 드라이버가 없습니다. 드라이버 jar 를 " + driverDir + " 에 두세요.");
+                if (driver == null) return Map.of("ok", false, "message", "No JDBC driver accepts this URL. Put the driver jar in " + driverDir + ".");
                 Properties p = new Properties();
                 p.setProperty("user", user);
                 p.setProperty("password", password == null ? "" : password);
@@ -65,7 +65,7 @@ public class JdbcProbe {
                 }
             }).get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException e) {
-            return Map.of("ok", false, "message", "60초 안에 끝나지 않았습니다.");
+            return Map.of("ok", false, "message", "Did not finish within 60 seconds.");
         } catch (Exception e) {
             Throwable c = e.getCause() != null ? e.getCause() : e;
             return Map.of("ok", false, "message", c.getClass().getSimpleName() + ": " + safe(c.getMessage(), password));
@@ -74,14 +74,14 @@ public class JdbcProbe {
 
     private Result connect(String url, String user, String password) {
         Driver driver = findDriver(url);
-        if (driver == null) return fail("이 주소를 받는 JDBC 드라이버가 없습니다. 드라이버 jar 를 " + driverDir + " 에 두세요.");
+        if (driver == null) return fail("No JDBC driver accepts this URL. Put the driver jar in " + driverDir + ".");
         Properties p = new Properties();
         p.setProperty("user", user);
         p.setProperty("password", password == null ? "" : password);
         try (Connection c = driver.connect(url, p)) {
-            if (c == null || !c.isValid(5)) return fail("연결은 됐지만 유효하지 않습니다.");
+            if (c == null || !c.isValid(5)) return fail("Connected, but the connection is not valid.");
             DatabaseMetaData m = c.getMetaData();
-            return new Result(true, "연결 성공", m.getDatabaseProductName(), m.getDatabaseProductVersion(), m.getUserName());
+            return new Result(true, "Connection succeeded.", m.getDatabaseProductName(), m.getDatabaseProductVersion(), m.getUserName());
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

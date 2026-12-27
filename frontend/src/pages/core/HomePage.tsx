@@ -5,9 +5,9 @@ import { useSession } from '../../store/session';
 export default function HomePage() {
   const user = useSession((s) => s.user);
   return (
-    <Card title="내 작업">
+    <Card title="My work">
       <Typography.Paragraph>
-        {user?.displayName ?? user?.loginName}님, 리뷰 요청·내 PR·담당 이슈·실패한 실행이 여기에 모입니다.
+        Hi {user?.displayName ?? user?.loginName}, your review requests, pull requests, assigned issues and failed runs are collected here.
       </Typography.Paragraph>
     </Card>
   );

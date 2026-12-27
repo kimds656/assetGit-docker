@@ -9,6 +9,7 @@ import com.assetcms.core.dbconn.DbConnectionMapper;
 import com.assetcms.core.dbconn.DbConnectionRow;
 import com.assetcms.core.dbconn.DbConnectionService;
 import com.assetcms.core.gitea.GiteaClient;
+import com.assetcms.core.notice.NoticeService;
 import com.assetcms.core.system.SystemMapper;
 import com.assetcms.core.system.SystemRow;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -86,18 +87,18 @@ public class DbSchemaRequestController {
     public Map<String, Object> request(@RequestBody Input in) {
         String actor = admin.require();
         SystemRow sys = in.systemId() == null ? null : systems.find(in.systemId());
-        if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
+        if (sys == null) throw bad("E_SYSTEM", "Choose a registered target system.");
         String placeholder = PLACEHOLDER.get(in.envCode());
-        if (placeholder == null) throw bad("E_ENV", "만들 수 있는 것은 WORK(공용 작업 스키마)·CI(CI 스키마)·ME(개인 덧씌움 스키마)·SNAP(운용 데이터 적재용)·RO(개발자 조회 전용 계정)입니다.");
+        if (placeholder == null) throw bad("E_ENV", "You can create WORK (shared work schema), CI (CI schema), ME (personal overlay schema), SNAP (production data load schema) or RO (developer read-only account).");
         boolean personal = "ME".equals(in.envCode());
         String schema = in.schemaName() == null ? "" : in.schemaName().strip().toUpperCase(Locale.ROOT);
         if (!SCHEMA.matcher(schema).matches() || RESERVED.contains(schema)) {
-            throw bad("E_SCHEMA_NAME", "스키마 이름은 영문 대문자로 시작하고 대문자·숫자·_ 2~30자입니다(예: ICAM_WORK).");
+            throw bad("E_SCHEMA_NAME", "Schema name must be 2-30 characters, start with an uppercase letter, and contain only uppercase letters, digits and '_' (e.g. ICAM_WORK).");
         }
         List<DbConnectionRow> conns = connections.list(sys.systemId());
         for (DbConnectionRow c : conns) {
             if (Set.of("DEV", "PROD", "ADMIN").contains(c.envCode()) && schema.equalsIgnoreCase(c.username())) {
-                throw bad("E_SCHEMA_BASE", schema + " 은(는) " + c.envCode() + " 계정입니다. 기준·운영 스키마는 여기서 만들지 않습니다.");
+                throw bad("E_SCHEMA_BASE", schema + " is the " + c.envCode() + " account. Base and production schemas can't be created here.");
             }
         }
         String shared = null;
@@ -105,10 +106,10 @@ public class DbSchemaRequestController {
             DbConnectionRow work = conns.stream().filter(c -> "WORK".equals(c.envCode())).findFirst().orElse(null);
             shared = in.sharedSchema() != null && !in.sharedSchema().isBlank() ? in.sharedSchema().strip().toUpperCase(Locale.ROOT)
                     : work == null ? null : work.username().toUpperCase(Locale.ROOT);
-            if (shared == null || !SCHEMA.matcher(shared).matches()) throw bad("E_SHARED", "공용 작업 스키마 이름을 정하세요(예: ICAM_WORK). WORK 접속 정보가 있으면 그 계정을 씁니다.");
-            if (shared.equals(schema)) throw bad("E_SCHEMA_NAME", "개인 스키마는 공용 작업 스키마와 달라야 합니다.");
+            if (shared == null || !SCHEMA.matcher(shared).matches()) throw bad("E_SHARED", "Enter the shared work schema name (e.g. ICAM_WORK). If a WORK connection is registered, its account is used.");
+            if (shared.equals(schema)) throw bad("E_SCHEMA_NAME", "The personal schema must differ from the shared work schema.");
             for (DbConnectionRow c : conns) {
-                if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " 은(는) " + c.envCode() + " 계정입니다.");
+                if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " is the " + c.envCode() + " account.");
             }
         }
         List<String> readOwners = null;
@@ -116,15 +117,15 @@ public class DbSchemaRequestController {
             // 조회 전용: 기준 스키마(DEV 계정)·공용 작업 스키마(WORK 계정)의 표·뷰 SELECT 만
             readOwners = conns.stream().filter(c -> Set.of("DEV", "WORK").contains(c.envCode()))
                     .map(c -> c.username().toUpperCase(Locale.ROOT)).filter(u -> SCHEMA.matcher(u).matches()).distinct().sorted().toList();
-            if (readOwners.isEmpty()) throw bad("E_RO_OWNERS", "조회할 스키마를 알 수 없습니다. 먼저 DEV(기준)·WORK(공용) 접속 정보를 등록하세요.");
+            if (readOwners.isEmpty()) throw bad("E_RO_OWNERS", "Can't tell which schemas to grant read access to. Register the DEV (base) and WORK (shared) connections first.");
             for (DbConnectionRow c : conns) {
-                if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " 은(는) " + c.envCode() + " 계정입니다.");
+                if (schema.equalsIgnoreCase(c.username())) throw bad("E_SCHEMA_NAME", schema + " is the " + c.envCode() + " account.");
             }
         }
         String ts = in.tablespace() == null || in.tablespace().isBlank() ? null : in.tablespace().strip().toUpperCase(Locale.ROOT);
-        if (ts != null && !TABLESPACE.matcher(ts).matches()) throw bad("E_TABLESPACE", "테이블스페이스 이름이 올바르지 않습니다.");
+        if (ts != null && !TABLESPACE.matcher(ts).matches()) throw bad("E_TABLESPACE", "Invalid tablespace name.");
         if (in.password() == null || !PASSWORD.matcher(in.password()).matches()) {
-            throw bad("E_PASSWORD", "비밀번호는 영문으로 시작하고 영문·숫자·_ 10~30자입니다(따옴표 없이 쓰기 위해).");
+            throw bad("E_PASSWORD", "Password must be 10-30 characters, start with a letter, and contain only letters, digits and '_' (so it works without quotes).");
         }
         String repo = in.repo();
         RepoNames.check(sys.giteaOrg(), repo == null ? "" : repo);
@@ -134,13 +135,13 @@ public class DbSchemaRequestController {
 
         GiteaClient.Calls me = current.gitea();
         if (me.exists(repoBase + "/branches/" + branch)) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_EXISTS", "이미 요청 브랜치(" + branch + ")가 있습니다. 그 PR 을 마무리하거나 브랜치를 지우세요.");
+            throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_EXISTS", "Request branch " + branch + " already exists. Finish that pull request or delete the branch.");
         }
         // 비밀값 자리(<용도>_SCHEMA_PW)는 용도마다 하나다. 같은 용도 요청이 열려 있으면 비밀번호가 덮이므로 막는다.
         for (JsonNode pr : me.page(repoBase + "/pulls", Map.of("state", "open", "limit", 50)).items()) {
             String title = pr.path("title").asText("");
-            if (title.startsWith("[DB 관리]") && title.endsWith("(" + in.envCode() + ")")) {
-                throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_OPEN", "같은 용도의 스키마 만들기 PR #" + pr.path("number").asInt() + " 이 열려 있습니다. 그것을 병합·닫은 뒤 요청하세요.");
+            if ((title.startsWith(NoticeService.DB_OPS_PREFIX) || title.startsWith(NoticeService.LEGACY_DB_OPS_PREFIX)) && title.endsWith("(" + in.envCode() + ")")) {
+                throw new ApiException(HttpStatus.CONFLICT, "E_REQUEST_OPEN", "Schema request PR #" + pr.path("number").asInt() + " for the same environment is already open. Merge or close it first.");
             }
         }
 
@@ -156,7 +157,7 @@ public class DbSchemaRequestController {
         Map<String, Object> commit = new LinkedHashMap<>();
         commit.put("branch", baseBranch);
         commit.put("new_branch", branch);
-        commit.put("message", "DB 관리: " + schema + " 스키마 만들기(" + in.envCode() + ")");
+        commit.put("message", "DB admin: create schema " + schema + " (" + in.envCode() + ")");
         commit.put("files", List.of(Map.of("operation", "create", "path", path,
                 "content", Base64.getEncoder().encodeToString(sql.getBytes(StandardCharsets.UTF_8)))));
         me.post(repoBase + "/contents", commit);
@@ -164,7 +165,7 @@ public class DbSchemaRequestController {
         Map<String, Object> pr = new LinkedHashMap<>();
         pr.put("base", baseBranch);
         pr.put("head", branch);
-        pr.put("title", "[DB 관리] " + schema + " 스키마 만들기 (" + in.envCode() + ")");
+        pr.put("title", NoticeService.DB_OPS_PREFIX + " Create schema " + schema + " (" + in.envCode() + ")");
         boolean register = !personal && !"SNAP".equals(in.envCode()) && !"RO".equals(in.envCode()) && in.jdbcUrl() != null && !in.jdbcUrl().isBlank();
         pr.put("body", personal ? personalPrBody(schema, shared, path, placeholder)
                 : readOwners != null ? readOnlyPrBody(schema, readOwners, path, placeholder)
@@ -177,7 +178,7 @@ public class DbSchemaRequestController {
             DbConnectionRow existing = conns.stream().filter(c -> c.envCode().equals(in.envCode())).findFirst().orElse(null);
             DbConnectionService.Input ci = new DbConnectionService.Input(sys.systemId(), in.envCode(),
                     in.dbType() == null || in.dbType().isBlank() ? "TIBERO" : in.dbType(), in.jdbcUrl(), schema, in.password(),
-                    "스키마 만들기 요청 PR #" + created.path("number").asInt(), "DB_" + in.envCode(),
+                    "Schema request PR #" + created.path("number").asInt(), "DB_" + in.envCode(),
                     existing == null ? "NONE" : existing.syncTarget(), true);
             connId = existing == null ? connectionService.create(ci, actor).connId() : connectionService.update(existing.connId(), ci, actor).connId();
         }
@@ -257,59 +258,59 @@ public class DbSchemaRequestController {
     }
 
     static String readOnlyPrBody(String schema, List<String> owners, String path, String placeholder) {
-        return "asset-cms 의 **개발자 조회 전용 계정 만들기 요청**입니다.\n\n"
-                + "| 항목 | 값 |\n|---|---|\n"
-                + "| 계정 | `" + schema + "` |\n"
-                + "| 볼 수 있는 것 | `" + String.join("`, `", owners) + "` 의 표·뷰 (SELECT 만) |\n"
-                + "| 관리 스크립트 | `" + path + "` |\n"
-                + "| 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n\n"
-                + "### 쓰는 곳\n"
-                + "개발자가 SQL 도구에서 데이터·실행계획을 볼 때. 기준·공용 스키마를 바꿀 수 없으므로 직접 수정 사고를 막습니다. "
-                + "코드 수정은 지금처럼 브랜치 push(개인 스키마, `db-me`)로 합니다.\n\n"
-                + "### 병합\n"
-                + "`db/admin/**` 은 보호 파일이라 `dba` 승인 뒤 `admins` 만 병합할 수 있습니다.\n\n"
-                + "### 검토할 것 (DBA)\n"
-                + "- [ ] 운영 데이터를 가림 처리한 뒤의 개발 DB 인지(조회 계정은 여러 사람이 함께 씁니다)\n"
-                + "- [ ] 실행계획을 보려면 PLAN_TABLE·딕셔너리 조회 권한이 따로 필요한지(Tibero 확인)\n"
-                + "- [ ] 나중에 생기는 표는 권한이 없습니다. 필요하면 같은 요청을 다시 하거나 A 스크립트로 줍니다.\n";
+        return "asset-cms **developer read-only account request**.\n\n"
+                + "| Item | Value |\n|---|---|\n"
+                + "| Account | `" + schema + "` |\n"
+                + "| Can read | Tables and views in `" + String.join("`, `", owners) + "` (SELECT only) |\n"
+                + "| Admin script | `" + path + "` |\n"
+                + "| Password | Repository Actions secret `" + placeholder + "` (the file only has a placeholder) |\n\n"
+                + "### Purpose\n"
+                + "For developers to view data and execution plans in a SQL tool. It can't change the base or shared schemas, which prevents accidental direct edits. "
+                + "Code changes still go through branch pushes (personal schema, `db-me`).\n\n"
+                + "### Merge\n"
+                + "`db/admin/**` is protected: after `dba` approves, only `admins` can merge.\n\n"
+                + "### Review (DBA)\n"
+                + "- [ ] Production data in the dev DB is masked (the read-only account is shared by several people)\n"
+                + "- [ ] Whether execution plans need separate PLAN_TABLE or dictionary privileges (check on Tibero)\n"
+                + "- [ ] Tables created later are not covered. Repeat this request or grant them with an A script if needed.\n";
     }
 
     static String personalPrBody(String schema, String shared, String path, String placeholder) {
-        return "asset-cms 의 **개인 덧씌움 스키마 만들기 요청**으로 만든 PR 입니다(③ 공용 + 개인 덧씌움).\n\n"
-                + "| 항목 | 값 |\n|---|---|\n"
-                + "| 개인 스키마 | `" + schema + "` |\n"
-                + "| 공용 작업 스키마 | `" + shared + "` |\n"
-                + "| 관리 스크립트 | `" + path + "` |\n"
-                + "| 첫 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n\n"
-                + "### 병합\n"
-                + "`db/admin/**` 은 보호 파일이라 `dba` 승인(코드 소유자) 뒤 `admins`(저장소 관리자)만 병합할 수 있습니다.\n\n"
-                + "### 병합 뒤 (개발자)\n"
-                + "1. 첫 비밀번호(SQL 도구·로컬 웹 접속용)를 받아 접속한 뒤 바로 바꿉니다: `ALTER USER " + schema + " IDENTIFIED BY <새 비밀번호>`\n"
-                + "2. 작업 브랜치를 push 하면 `db-me` 가 개인 동의어를 만들고 고친 코드를 넣습니다(사용자 PC 에 db 도구·접속 파일 없음). "
-                + "처음 한 번 맞추려면 파이프라인 → `db-me` → 실행(action=sync).\n"
-                + "3. 로컬 웹은 `CURRENT_SCHEMA=" + schema + "` 로 붙습니다.\n\n"
-                + "### 검토할 것 (DBA)\n"
-                + "- [ ] 관리 계정에 다른 스키마 오브젝트 권한을 줄 권한(GRANT ANY OBJECT PRIVILEGE 또는 DBA)이 있는지\n"
-                + "- [ ] 공용 표 DML 권한(SELECT·INSERT·UPDATE·DELETE)이 개발 서버에서 허용되는 범위인지\n"
-                + "- [ ] 테이블스페이스(개인 스키마에는 코드만 두므로 작아도 됨)\n";
+        return "Pull request created by an asset-cms **personal overlay schema request** (③ shared + personal overlay).\n\n"
+                + "| Item | Value |\n|---|---|\n"
+                + "| Personal schema | `" + schema + "` |\n"
+                + "| Shared work schema | `" + shared + "` |\n"
+                + "| Admin script | `" + path + "` |\n"
+                + "| Initial password | Repository Actions secret `" + placeholder + "` (the file only has a placeholder) |\n\n"
+                + "### Merge\n"
+                + "`db/admin/**` is protected: after `dba` (code owners) approves, only `admins` (repository admins) can merge.\n\n"
+                + "### After merge (developer)\n"
+                + "1. Get the initial password (for SQL tools and the local web app), sign in, and change it right away: `ALTER USER " + schema + " IDENTIFIED BY <new password>`\n"
+                + "2. When you push a working branch, `db-me` creates personal synonyms and applies your changed code (no db tool or connection file on your PC). "
+                + "To align it once at the start, run Pipelines → `db-me` (action=sync).\n"
+                + "3. The local web app connects with `CURRENT_SCHEMA=" + schema + "`.\n\n"
+                + "### Review (DBA)\n"
+                + "- [ ] The admin account can grant privileges on other schemas' objects (GRANT ANY OBJECT PRIVILEGE or DBA)\n"
+                + "- [ ] DML privileges on shared tables (SELECT, INSERT, UPDATE, DELETE) are acceptable on the dev server\n"
+                + "- [ ] Tablespace (personal schemas only hold code, so it can be small)\n";
     }
 
     static String prBody(String env, String schema, String path, String placeholder, boolean connRegistered) {
-        return "asset-cms 의 **스키마 만들기 요청**으로 만든 PR 입니다.\n\n"
-                + "| 항목 | 값 |\n|---|---|\n"
-                + "| 용도 | " + env + " |\n"
-                + "| 스키마 | `" + schema + "` |\n"
-                + "| 관리 스크립트 | `" + path + "` |\n"
-                + "| 비밀번호 | 저장소 Actions 비밀값 `" + placeholder + "` (파일에는 자리표시자만) |\n"
-                + "| 접속 정보 | " + (connRegistered ? "asset-cms 에 등록함(연결 시험은 스키마가 생긴 뒤)" : "등록 안 함") + " |\n\n"
-                + "### 병합\n"
-                + "`db/admin/**` 은 보호 파일이라 `dba` 승인(코드 소유자) 뒤 `admins`(저장소 관리자)만 병합할 수 있습니다.\n\n"
-                + "### 병합 뒤\n"
-                + "1. `db-admin` 워크플로가 관리 계정(`DB_ADMIN_*`)으로 스크립트를 실행합니다.\n"
-                + "2. asset-cms → 관리 → DB 환경에서 " + env + " 연결 시험 → Actions 비밀값으로 반영(`DB_" + env + "_*`).\n\n"
-                + "### 검토할 것 (DBA)\n"
-                + "- [ ] 테이블스페이스·용량\n"
-                + "- [ ] 부여 권한(CONNECT, RESOURCE, CREATE VIEW, CREATE SYNONYM)이 충분하고 과하지 않은지\n";
+        return "Pull request created by an asset-cms **schema request**.\n\n"
+                + "| Item | Value |\n|---|---|\n"
+                + "| Environment | " + env + " |\n"
+                + "| Schema | `" + schema + "` |\n"
+                + "| Admin script | `" + path + "` |\n"
+                + "| Password | Repository Actions secret `" + placeholder + "` (the file only has a placeholder) |\n"
+                + "| Connection | " + (connRegistered ? "Registered in asset-cms (test it after the schema is created)" : "Not registered") + " |\n\n"
+                + "### Merge\n"
+                + "`db/admin/**` is protected: after `dba` (code owners) approves, only `admins` (repository admins) can merge.\n\n"
+                + "### After merge\n"
+                + "1. The `db-admin` workflow runs the script with the admin account (`DB_ADMIN_*`).\n"
+                + "2. In asset-cms → Admin → DB environments, test the " + env + " connection, then sync it to Actions secrets (`DB_" + env + "_*`).\n\n"
+                + "### Review (DBA)\n"
+                + "- [ ] Tablespace and size\n"
+                + "- [ ] Granted privileges (CONNECT, RESOURCE, CREATE VIEW, CREATE SYNONYM) are sufficient but not excessive\n";
     }
 
     private static ApiException bad(String code, String msg) {

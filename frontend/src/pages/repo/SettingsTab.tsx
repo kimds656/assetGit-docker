@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Divider, Form, Input, InputNumber, List, Menu, Modal, Popconfirm, Space, Switch, Typography } from 'antd';
+import { ApiOutlined, BranchesOutlined, KeyOutlined, LockOutlined, MailOutlined, SettingOutlined, TagOutlined, TeamOutlined, WarningOutlined } from '@ant-design/icons';
+import { SideItem, SideNav } from '../../layout/GhNav';
+import { Alert, App, Button, Checkbox, Divider, Form, Input, InputNumber, List, Modal, Popconfirm, Space, Switch, Typography } from 'antd';
 import { useState } from 'react';
 import { ApiError, api, del, post, put } from '../../api/client';
 import { Box, GreenButton, Label, gh } from '../../theme';
@@ -31,21 +33,26 @@ interface Step { step: string; ok: boolean; message: string }
  */
 export default function SettingsTab({ owner, repo, isPortalAdmin, branches, archived }: { owner: string; repo: string; isPortalAdmin: boolean; branches: string[]; archived?: boolean }) {
   const [sec, setSec] = useState('general');
-  const items = [
-    { key: 'general', label: '일반' },
-    { key: 'access', label: '협업자·팀(관리자)' },
-    { key: 'branches', label: '브랜치' },
-    { key: 'tags', label: '태그 보호' },
-    { key: 'hooks', label: '웹훅' },
-    { key: 'keys', label: '배포 키' },
-    { key: 'actions', label: 'Actions 비밀값·변수' },
-    { key: 'notify', label: '알림 메일' },
-    { key: 'danger', label: '위험 영역' },
+  // GitHub 저장소 Settings 왼쪽 메뉴 순서·묶음.
+  const items: SideItem[] = [
+    { key: 'general', label: 'General', icon: <SettingOutlined /> },
+    { group: 'Access' },
+    { key: 'access', label: 'Collaborators and teams', icon: <TeamOutlined /> },
+    { group: 'Code and automation' },
+    { key: 'branches', label: 'Branches', icon: <BranchesOutlined /> },
+    { key: 'tags', label: 'Tags', icon: <TagOutlined /> },
+    { key: 'hooks', label: 'Webhooks', icon: <ApiOutlined /> },
+    { key: 'notify', label: 'Notification mail', icon: <MailOutlined /> },
+    { group: 'Security' },
+    { key: 'keys', label: 'Deploy keys', icon: <KeyOutlined /> },
+    { key: 'actions', label: 'Secrets and variables', icon: <LockOutlined /> },
+    { divider: true },
+    { key: 'danger', label: <span style={{ color: '#d1242f' }}>Danger zone</span>, icon: <WarningOutlined /> },
   ];
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   return (
-    <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-      <Menu mode="inline" selectedKeys={[sec]} onClick={(e) => setSec(e.key)} items={items} style={{ width: 200, flex: 'none', borderInlineEnd: 'none' }} />
+    <div style={{ display: 'flex', gap: 32, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div style={{ width: 240, flex: 'none' }}><SideNav items={items} active={sec} onSelect={setSec} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         {sec === 'general' && <GeneralSettings owner={owner} repo={repo} branches={branches} />}
         {sec === 'access' && <AccessSettings owner={owner} repo={repo} />}
@@ -77,17 +84,17 @@ function InitialSetup({ owner, repo }: { owner: string; repo: string }) {
   });
   const s = setup.data;
   const checks: [string, boolean | undefined][] = s ? [
-    ['최초 원본을 올림', !s.empty],
-    ['main 브랜치', s.hasMain],
-    ['dev 브랜치', s.hasDev],
-    ['기본 브랜치가 dev', s.defaultBranch === 'dev'],
-    ['dev 보호 규칙', s.protections.includes('dev')],
-    ['main 보호 규칙', s.protections.includes('main')],
+    ['Initial source pushed', !s.empty],
+    ['main branch', s.hasMain],
+    ['dev branch', s.hasDev],
+    ['Default branch is dev', s.defaultBranch === 'dev'],
+    ['dev protection rule', s.protections.includes('dev')],
+    ['main protection rule', s.protections.includes('main')],
   ] : [];
   const done = checks.length > 0 && checks.every(([, v]) => v);
 
   return (
-    <Box title="초기 설정" extra={done ? <Label color={gh.success}>완료</Label> : <Label color={gh.attention}>할 일 있음</Label>}>
+    <Box title="Initial setup" extra={done ? <Label color={gh.success}>Done</Label> : <Label color={gh.attention}>To do</Label>}>
       {setup.isError && <Alert type="error" message={(setup.error as Error).message} />}
       <List size="small" loading={setup.isLoading} dataSource={checks}
         renderItem={([label, ok]) => (
@@ -99,15 +106,15 @@ function InitialSetup({ owner, repo }: { owner: string; repo: string }) {
         <>
           <Divider style={{ margin: '12px 0' }} />
           {s.empty ? (
-            <Alert type="info" showIcon message="먼저 코드 탭의 빠른 설정으로 최초 원본을 main 에 올리세요." />
+            <Alert type="info" showIcon message="First push the initial source to main using Quick setup on the Code tab." />
           ) : (
             <Space direction="vertical">
-              <Checkbox checked={opts.createDev} onChange={(e) => setOpts({ ...opts, createDev: e.target.checked })}>main 에서 dev 만들기 (없을 때)</Checkbox>
-              <Checkbox checked={opts.defaultDev} onChange={(e) => setOpts({ ...opts, defaultDev: e.target.checked })}>기본 브랜치를 dev 로</Checkbox>
+              <Checkbox checked={opts.createDev} onChange={(e) => setOpts({ ...opts, createDev: e.target.checked })}>Create dev from main (if missing)</Checkbox>
+              <Checkbox checked={opts.defaultDev} onChange={(e) => setOpts({ ...opts, defaultDev: e.target.checked })}>Set default branch to dev</Checkbox>
               <Checkbox checked={opts.protect} onChange={(e) => setOpts({ ...opts, protect: e.target.checked })}>
-                dev·main 보호 규칙 걸기 <Typography.Text type="secondary">(ops/payloads/protect-dev.json·protect-main.json 과 같은 값)</Typography.Text>
+                Add dev and main protection rules <Typography.Text type="secondary">(same values as ops/payloads/protect-dev.json and protect-main.json)</Typography.Text>
               </Checkbox>
-              <GreenButton loading={run.isPending} onClick={() => run.mutate()}>초기 설정 마무리</GreenButton>
+              <GreenButton loading={run.isPending} onClick={() => run.mutate()}>Finish initial setup</GreenButton>
             </Space>
           )}
         </>
@@ -127,15 +134,15 @@ function InitialSetup({ owner, repo }: { owner: string; repo: string }) {
 
 const summary = (r: Rule) => {
   const out: string[] = [];
-  if (!r.enable_push) out.push('직접 push 금지');
-  if (r.enable_force_push) out.push('강제 push 허용');
-  if (r.required_approvals > 0) out.push(`승인 ${r.required_approvals}명`);
-  if (r.block_on_codeowner_reviews) out.push('코드 소유자 승인');
-  if (r.enable_approvals_whitelist && r.approvals_whitelist_teams?.length) out.push(`승인 팀: ${r.approvals_whitelist_teams.join(', ')}`);
-  if (r.dismiss_stale_approvals) out.push('새 커밋 시 승인 무효');
-  if (r.block_on_outdated_branch) out.push('최신 기준 필요');
-  if (r.enable_status_check) out.push(`검사 통과: ${(r.status_check_contexts ?? []).join(', ') || '(지정 안 함)'}`);
-  if (r.protected_file_patterns) out.push(`보호 파일: ${r.protected_file_patterns}`);
+  if (!r.enable_push) out.push('No direct push');
+  if (r.enable_force_push) out.push('Force push allowed');
+  if (r.required_approvals > 0) out.push(`${r.required_approvals} approval(s) required`);
+  if (r.block_on_codeowner_reviews) out.push('Code owner review');
+  if (r.enable_approvals_whitelist && r.approvals_whitelist_teams?.length) out.push(`Approving teams: ${r.approvals_whitelist_teams.join(', ')}`);
+  if (r.dismiss_stale_approvals) out.push('Dismiss stale approvals');
+  if (r.block_on_outdated_branch) out.push('Branch must be up to date');
+  if (r.enable_status_check) out.push(`Status checks: ${(r.status_check_contexts ?? []).join(', ') || '(none specified)'}`);
+  if (r.protected_file_patterns) out.push(`Protected files: ${r.protected_file_patterns}`);
   return out;
 };
 
@@ -148,25 +155,25 @@ function ProtectionRules({ owner, repo }: { owner: string; repo: string }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['protections', owner, repo] });
   const remove = useMutation({
     mutationFn: (rule: string) => del(`${base}/branch-protections?rule=${encodeURIComponent(rule)}`),
-    onSuccess: () => { message.success('규칙을 지웠습니다.'); refresh(); },
+    onSuccess: () => { message.success('Rule deleted.'); refresh(); },
     onError: (e: Error) => message.error(e.message),
   });
   const forbidden = rules.error instanceof ApiError && rules.error.status === 403;
 
   return (
-    <Box title="브랜치 보호 규칙" extra={!forbidden && <Button size="small" onClick={() => setEditing({ rule_name: '', required_approvals: 1, enable_push: false, block_on_rejected_reviews: true, block_on_codeowner_reviews: true, dismiss_stale_approvals: true })}>규칙 추가</Button>}>
+    <Box title="Branch protection rules" extra={!forbidden && <Button size="small" onClick={() => setEditing({ rule_name: '', required_approvals: 1, enable_push: false, block_on_rejected_reviews: true, block_on_codeowner_reviews: true, dismiss_stale_approvals: true })}>Add rule</Button>}>
       <Typography.Paragraph type="secondary">
-        보호 브랜치에는 직접 push 하지 못하고, PR 과 승인으로만 병합합니다. 규칙 이름은 브랜치 이름이나 <Typography.Text code>release/*</Typography.Text> 같은 패턴입니다.
+        Protected branches cannot be pushed to directly; changes are merged only through approved pull requests. A rule name is a branch name or a pattern such as <Typography.Text code>release/*</Typography.Text>.
       </Typography.Paragraph>
-      {forbidden && <Alert type="warning" showIcon message="저장소 관리 권한이 있어야 보호 규칙을 보고 고칠 수 있습니다." />}
+      {forbidden && <Alert type="warning" showIcon message="You need admin access to this repository to view and edit protection rules." />}
       {rules.isError && !forbidden && <Alert type="error" message={(rules.error as Error).message} />}
       {!forbidden && (
-        <List loading={rules.isLoading} dataSource={rules.data ?? []} locale={{ emptyText: '보호 규칙이 없습니다. 이 저장소의 모든 브랜치에 직접 push 할 수 있습니다.' }}
+        <List loading={rules.isLoading} dataSource={rules.data ?? []} locale={{ emptyText: 'No branch protection rules. Every branch in this repository can be pushed to directly.' }}
           renderItem={(r) => (
             <List.Item actions={[
-              <Button key="e" size="small" onClick={() => setEditing(r)}>고치기</Button>,
+              <Button key="e" size="small" onClick={() => setEditing(r)}>Edit</Button>,
               r.rule_name !== 'dev' && r.rule_name !== 'main'
-                ? <Popconfirm key="d" title={`${r.rule_name} 규칙을 지울까요?`} okButtonProps={{ danger: true }} okText="지우기" onConfirm={() => remove.mutate(r.rule_name)}><Button size="small" danger type="text">지우기</Button></Popconfirm>
+                ? <Popconfirm key="d" title={`Delete the ${r.rule_name} rule?`} okButtonProps={{ danger: true }} okText="Delete" onConfirm={() => remove.mutate(r.rule_name)}><Button size="small" danger type="text">Delete</Button></Popconfirm>
                 : <span key="d" />,
             ]}>
               <List.Item.Meta
@@ -175,7 +182,7 @@ function ProtectionRules({ owner, repo }: { owner: string; repo: string }) {
             </List.Item>
           )} />
       )}
-      <RuleModal base={base} rule={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); message.success('규칙을 저장했습니다.'); }} />
+      <RuleModal base={base} rule={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); message.success('Rule saved.'); }} />
     </Box>
   );
 }
@@ -194,8 +201,8 @@ function RuleModal({ base, rule, onClose, onSaved }: { base: string; rule: Parti
     onSuccess: onSaved,
   });
   return (
-    <Modal title={isNew ? '보호 규칙 추가' : `보호 규칙: ${rule?.rule_name}`} open={!!rule} onCancel={onClose} width={640} destroyOnClose
-      footer={[<Button key="c" onClick={onClose}>취소</Button>, <GreenButton key="s" loading={save.isPending} onClick={() => form.submit()}>저장</GreenButton>]}>
+    <Modal title={isNew ? 'Add branch protection rule' : `Branch protection rule: ${rule?.rule_name}`} open={!!rule} onCancel={onClose} width={640} destroyOnClose
+      footer={[<Button key="c" onClick={onClose}>Cancel</Button>, <GreenButton key="s" loading={save.isPending} onClick={() => form.submit()}>Save changes</GreenButton>]}>
       {save.isError && <Alert type="error" message={(save.error as Error).message} style={{ marginBottom: 12 }} />}
       {rule && (
         <Form form={form} layout="vertical" requiredMark={false} onFinish={(v) => save.mutate(v)}
@@ -207,29 +214,29 @@ function RuleModal({ base, rule, onClose, onSaved }: { base: string; rule: Parti
             approvals_whitelist_teams: (rule.approvals_whitelist_teams ?? []).join(', '),
             status_check_contexts: (rule.status_check_contexts ?? []).join(', '),
           }}>
-          <Form.Item name="rule_name" label="규칙 이름 (브랜치 이름 또는 패턴)" rules={[{ required: true }, { pattern: /^[A-Za-z0-9._/*-]{1,100}$/, message: '영문·숫자·. _ / * - 만' }]}>
+          <Form.Item name="rule_name" label="Branch name pattern" rules={[{ required: true }, { pattern: /^[A-Za-z0-9._/*-]{1,100}$/, message: 'Letters, digits and . _ / * - only' }]}>
             <Input disabled={!isNew} placeholder="release/*" style={{ fontFamily: gh.mono }} />
           </Form.Item>
-          <Typography.Text strong>병합 전에 PR 필요</Typography.Text>
+          <Typography.Text strong>Require a pull request before merging</Typography.Text>
           <Space wrap style={{ display: 'flex', margin: '8px 0 16px' }}>
-            <Form.Item name="required_approvals" label="필요한 승인 수" style={{ marginBottom: 0 }}><InputNumber min={0} max={10} /></Form.Item>
-            <Form.Item name="block_on_codeowner_reviews" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>코드 소유자 승인 필요(CODEOWNERS)</Checkbox></Form.Item>
-            <Form.Item name="dismiss_stale_approvals" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>새 커밋이 오면 승인 무효</Checkbox></Form.Item>
-            <Form.Item name="block_on_rejected_reviews" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>변경 요청이 있으면 막기</Checkbox></Form.Item>
-            <Form.Item name="block_on_outdated_branch" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>기준 브랜치 최신 반영 필요</Checkbox></Form.Item>
+            <Form.Item name="required_approvals" label="Required number of approvals" style={{ marginBottom: 0 }}><InputNumber min={0} max={10} /></Form.Item>
+            <Form.Item name="block_on_codeowner_reviews" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Require review from Code Owners (CODEOWNERS)</Checkbox></Form.Item>
+            <Form.Item name="dismiss_stale_approvals" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Dismiss stale approvals when new commits are pushed</Checkbox></Form.Item>
+            <Form.Item name="block_on_rejected_reviews" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Block merge on requested changes</Checkbox></Form.Item>
+            <Form.Item name="block_on_outdated_branch" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Require branches to be up to date before merging</Checkbox></Form.Item>
           </Space>
-          <Form.Item name="enable_approvals_whitelist" valuePropName="checked" style={{ marginBottom: 4 }}><Checkbox>정해진 팀의 승인만 셈</Checkbox></Form.Item>
-          <Form.Item name="approvals_whitelist_teams" extra="팀 이름, 쉼표로 구분. 예: db-approvers"><Input /></Form.Item>
-          <Typography.Text strong>병합 전에 검사 통과 필요</Typography.Text>
+          <Form.Item name="enable_approvals_whitelist" valuePropName="checked" style={{ marginBottom: 4 }}><Checkbox>Count approvals only from specified teams</Checkbox></Form.Item>
+          <Form.Item name="approvals_whitelist_teams" extra="Team names, comma-separated. e.g. db-approvers"><Input /></Form.Item>
+          <Typography.Text strong>Require status checks to pass before merging</Typography.Text>
           <Form.Item name="enable_status_check" valuePropName="checked" style={{ margin: '8px 0 4px' }}><Switch size="small" /></Form.Item>
-          <Form.Item name="status_check_contexts" extra="검사 이름(워크플로 작업), 쉼표로 구분. 예: db-pr / verify (pull_request)"><Input /></Form.Item>
+          <Form.Item name="status_check_contexts" extra="Status check names (workflow jobs), comma-separated. e.g. db-pr / verify (pull_request)"><Input /></Form.Item>
           <Typography.Text strong>push</Typography.Text>
           <Space wrap style={{ display: 'flex', margin: '8px 0 16px' }}>
-            <Form.Item name="enable_push" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>직접 push 허용</Checkbox></Form.Item>
-            <Form.Item name="enable_force_push" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>강제 push 허용</Checkbox></Form.Item>
-            <Form.Item name="require_signed_commits" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>서명된 커밋만</Checkbox></Form.Item>
+            <Form.Item name="enable_push" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Allow direct pushes</Checkbox></Form.Item>
+            <Form.Item name="enable_force_push" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Allow force pushes</Checkbox></Form.Item>
+            <Form.Item name="require_signed_commits" valuePropName="checked" style={{ marginBottom: 0 }}><Checkbox>Require signed commits</Checkbox></Form.Item>
           </Space>
-          <Form.Item name="protected_file_patterns" label="보호 파일 (관리자 승인 없이는 못 바꿈)" extra="세미콜론으로 구분. 예: .gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**">
+          <Form.Item name="protected_file_patterns" label="Protected file patterns (cannot be changed without admin approval)" extra="Semicolon-separated. e.g. .gitea/workflows/**;.gitea/CODEOWNERS;db/tools/**;db/admin/**">
             <Input.TextArea rows={2} style={{ fontFamily: gh.mono, fontSize: 12 }} />
           </Form.Item>
         </Form>

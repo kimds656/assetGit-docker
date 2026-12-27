@@ -19,15 +19,15 @@ final class ReleaseGate {
     static String tag(String in) {
         String t = in == null ? "" : in.strip();
         if (!TAG.matcher(t).matches() || t.contains("..") || t.endsWith(".") || t.endsWith(".lock")) {
-            throw bad("E_TAG", "태그는 v 로 시작하고 영문·숫자·. _ - 만 씁니다(예: v2026.12.27-1).");
+            throw bad("E_TAG", "Tag must start with v and contain only letters, digits, '.', '_', '-' (e.g. v2026.12.27-1).");
         }
         return t;
     }
 
     static String notes(String in) {
         String n = in == null ? "" : in.strip();
-        if (n.isEmpty()) throw bad("E_NOTES", "반영 내용(무엇이 운영에 나가는지)을 적어 주세요.");
-        if (n.length() > 4000) throw bad("E_NOTES", "반영 내용은 4000자까지입니다.");
+        if (n.isEmpty()) throw bad("E_NOTES", "Describe what is going to production.");
+        if (n.length() > 4000) throw bad("E_NOTES", "Release notes can be up to 4000 characters.");
         return n;
     }
 
@@ -39,19 +39,19 @@ final class ReleaseGate {
     /** 요청자 ≠ 승인자. 대소문자만 다른 아이디도 같은 사람으로 본다. */
     static void notSelf(String requester, String approver) {
         if (requester != null && approver != null && requester.toLowerCase(Locale.ROOT).equals(approver.toLowerCase(Locale.ROOT))) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "E_SELF_APPROVAL", "요청한 사람은 승인할 수 없습니다. 다른 승인자(release·admins 팀)가 승인해야 합니다.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "E_SELF_APPROVAL", "You can't approve your own production release request. Another approver (release or admins team) must approve it.");
         }
     }
 
     static void status(ReleaseRequestRow r, String expected) {
         if (!expected.equals(r.status())) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "이미 처리된 요청입니다(" + r.status() + ").");
+            throw new ApiException(HttpStatus.CONFLICT, "E_STATUS", "This request has already been processed (" + r.status() + ").");
         }
     }
 
     /** 태그 주석: 누가 요청·승인했는지 태그에도 남긴다. */
     static String tagMessage(ReleaseRequestRow r, String approver) {
-        return "운영 반영 #" + r.requestId() + "\n요청: " + r.requestedBy() + "\n승인: " + approver + "\n\n" + r.notes();
+        return "Production release #" + r.requestId() + "\nRequested by: " + r.requestedBy() + "\nApproved by: " + approver + "\n\n" + r.notes();
     }
 
     private static ApiException bad(String code, String msg) {

@@ -18,16 +18,16 @@ export default function CommitPage() {
   const c = q.data?.commit;
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
-      <Link to={`/repos/${owner}/${repo}?tab=commits`}>← {owner}/{repo} 커밋 목록</Link>
+      <Link to={`/repos/${owner}/${repo}?tab=commits`}>← {owner}/{repo} commits</Link>
       <Card loading={q.isLoading} size="small">
         {c && (
           <>
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', fontWeight: 500 }}>{c.commit.message}</Typography.Paragraph>
             <Descriptions size="small" column={3}
               items={[
-                { label: '작성자', children: c.author?.login ?? c.commit.author.name },
-                { label: '시각', children: fmtTime(c.commit.author.date) },
-                { label: '커밋', children: <Typography.Text code copyable>{c.sha}</Typography.Text> },
+                { label: 'Author', children: c.author?.login ?? c.commit.author.name },
+                { label: 'Date', children: fmtTime(c.commit.author.date) },
+                { label: 'Commit', children: <Typography.Text code copyable>{c.sha}</Typography.Text> },
               ]}
             />
           </>

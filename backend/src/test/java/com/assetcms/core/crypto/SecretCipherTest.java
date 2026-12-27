@@ -34,7 +34,7 @@ class SecretCipherTest {
         String enc = SecretCipher.ofKey(key(7)).encrypt("x");
         assertThatThrownBy(() -> SecretCipher.ofKey(key(8)).decrypt(enc))
                 .isInstanceOf(ApiException.class)
-                .hasMessageContaining("마스터 키");
+                .hasMessageContaining("master key");
     }
 
     @Test

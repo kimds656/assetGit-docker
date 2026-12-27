@@ -24,7 +24,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, body.code ?? `HTTP_${res.status}`, body.message ?? '요청을 처리하지 못했습니다.');
+    throw new ApiError(res.status, body.code ?? `HTTP_${res.status}`, body.message ?? 'The request could not be completed.');
   }
   return body as T;
 }
@@ -47,9 +47,9 @@ export function uploadForm<T>(path: string, form: FormData, onProgress?: (percen
       let body: { code?: string; message?: string } = {};
       try { body = JSON.parse(xhr.responseText); } catch { /* 본문 없음 */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
-      else reject(new ApiError(xhr.status, body.code ?? `HTTP_${xhr.status}`, body.message ?? (xhr.status === 413 ? '파일이 너무 큽니다(2GB 한도).' : '올리지 못했습니다.')));
+      else reject(new ApiError(xhr.status, body.code ?? `HTTP_${xhr.status}`, body.message ?? (xhr.status === 413 ? 'File is too large (2 GB limit).' : 'Upload failed.')));
     };
-    xhr.onerror = () => reject(new ApiError(0, 'E_NETWORK', '서버에 연결하지 못했습니다.'));
+    xhr.onerror = () => reject(new ApiError(0, 'E_NETWORK', 'Could not connect to the server.'));
     xhr.send(form);
   });
 }

@@ -74,11 +74,11 @@ public class WebhookAdminController {
         String o = RepoNames.org(org);
         String url = in.url() == null || in.url().isBlank() ? DEFAULT_URL : in.url().strip();
         if (!url.matches("^https?://[A-Za-z0-9.-]+(:\\d+)?/api/hooks/gitea$")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "E_URL", "주소는 http(s)://<asset-cms 서버>/api/hooks/gitea 형태입니다.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "E_URL", "The URL must look like http(s)://<asset-cms server>/api/hooks/gitea.");
         }
         String secret = settings.webhookSecretOrNull();
         if (secret == null) secret = SecretFiles.read(props.webhook() == null ? null : props.webhook().secretFile()).orElse(null);
-        if (secret == null) throw new ApiException(HttpStatus.CONFLICT, "E_NO_SECRET", "웹훅 비밀값이 없습니다. 관리 → Gitea 서버에서 먼저 정하세요.");
+        if (secret == null) throw new ApiException(HttpStatus.CONFLICT, "E_NO_SECRET", "No webhook secret is set. Set one first in Admin → Gitea server.");
 
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("url", url);

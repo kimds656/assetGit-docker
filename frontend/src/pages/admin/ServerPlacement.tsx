@@ -4,7 +4,7 @@ interface Conn { systemId: string; envCode: string; jdbcUrl: string; enabled: bo
 
 const ORDER = ['ADMIN', 'WORK', 'DEV', 'CI', 'PROD', 'READONLY'];
 const LABEL: Record<string, string> = {
-  ADMIN: '관리 계정·개인 스키마', WORK: '공용 작업 스키마', DEV: '개발 DB(기준 스키마)', CI: 'CI 스키마', PROD: '운영 DB', READONLY: '조회용',
+  ADMIN: 'Admin account & personal schemas', WORK: 'Shared work schema', DEV: 'Development DB (base schema)', CI: 'CI schema', PROD: 'Production DB', READONLY: 'Read-only',
 };
 
 /** db 도구(Config.serverKey)와 같은 규칙: 매개변수(? ; 뒤)를 뺀 JDBC 주소가 같으면 같은 서버. */
@@ -29,33 +29,33 @@ export default function ServerPlacement({ conns }: { conns: Conn[] }) {
         const names = new Map<string, string>();
         for (const e of ORDER) {
           const k = env.get(e);
-          if (k && !names.has(k)) names.set(k, `서버 ${String.fromCharCode(65 + names.size)}`);
+          if (k && !names.has(k)) names.set(k, `Server ${String.fromCharCode(65 + names.size)}`);
         }
         const admin = env.get('ADMIN');
         const differs = (e: string) => admin !== undefined && env.get(e) !== undefined && env.get(e) !== admin;
         return (
-          <Card key={systemId} size="small" title={`서버 배치 — ${systemId}`}>
+          <Card key={systemId} size="small" title={`Server placement — ${systemId}`}>
             <Space wrap>
               {ORDER.filter((e) => env.has(e)).map((e) => (
                 <Tag key={e} color={env.get(e) === admin ? 'blue' : 'default'}>{LABEL[e]}: {names.get(env.get(e)!)}</Tag>
               ))}
             </Space>
             {admin === undefined && (
-              <Alert style={{ marginTop: 8 }} type="info" showIcon message="관리 계정 접속이 없어 서버 배치를 판단하지 않습니다." />
+              <Alert style={{ marginTop: 8 }} type="info" showIcon message="No admin account connection, so server placement is not evaluated." />
             )}
             {differs('WORK') && (
               <Alert style={{ marginTop: 8 }} type="error" showIcon
-                message="공용 작업 스키마가 관리 계정과 다른 서버입니다."
-                description="개인 스키마는 공용 스키마의 것을 동의어로 빌려 쓰므로, 공용·개인 스키마와 관리 계정은 같은 서버여야 합니다. 같은 서버를 다른 이름(IP·호스트명)으로 적었다면 주소를 똑같이 맞추세요." />
+                message="The shared work schema is on a different server from the admin account."
+                description="Personal schemas use shared schema objects through synonyms, so the shared and personal schemas and the admin account must be on the same server. If the same server is written with different names (IP vs. hostname), make the URLs identical." />
             )}
             {(differs('DEV') || differs('CI')) && (
               <Alert style={{ marginTop: 8 }} type="info" showIcon
-                message={`${[differs('DEV') && '개발 DB', differs('CI') && 'CI 스키마'].filter(Boolean).join('·')}가 작업 서버와 다른 서버입니다.`}
-                description={'처음 복제·다시 채우기·맞추기는 db 도구가 원본에서 읽어 대상에 넣습니다(같은 서버보다 느림). 이 접속들의 Actions 비밀값을 db-admin 이 읽을 수 있게 반영하세요.'
-                  + (differs('DEV') ? ' 운용 데이터 적재(운영 → 개발)는 이 구성에서 아직 준비 중입니다.' : '')} />
+                message={`On a different server from the work server: ${[differs('DEV') && 'development DB', differs('CI') && 'CI schema'].filter(Boolean).join(', ')}.`}
+                description={'Initial clone, rebuild and sync are done by the db tool reading from the source and writing to the target (slower than on the same server). Sync the Actions secrets for these connections so db-admin can read them.'
+                  + (differs('DEV') ? ' Production data load (production → development) is not yet supported in this setup.' : '')} />
             )}
             <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-              서버 배치는 용도별 JDBC 주소로 정해집니다(매개변수를 뺀 주소가 같으면 같은 서버).
+              Server placement is determined by each purpose's JDBC URL (same URL without parameters = same server).
             </Typography.Text>
           </Card>
         );

@@ -68,7 +68,7 @@ class RepoUploadServiceTest {
         assertThatThrownBy(() -> svc.place(List.of(item("../etc/passwd", "")), "", false, new ArrayList<>()))
                 .isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> svc.place(List.of(item("a\\b.txt", ""), item("a/b.txt", "")), "", false, new ArrayList<>()))
-                .isInstanceOf(ApiException.class).hasMessageContaining("두 번");
+                .isInstanceOf(ApiException.class).hasMessageContaining("Duplicate path");
     }
 
     @Test

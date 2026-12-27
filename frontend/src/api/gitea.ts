@@ -23,7 +23,7 @@ export const g = {
   async list<T>(path: string, opts?: GOpts): Promise<{ items: T[]; total: number }> {
     const res = await fetch(`/api${url(path, opts)}`, { credentials: 'same-origin' });
     const b = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(res.status, b.code ?? `HTTP_${res.status}`, b.message ?? '요청을 처리하지 못했습니다.');
+    if (!res.ok) throw new ApiError(res.status, b.code ?? `HTTP_${res.status}`, b.message ?? 'The request could not be completed.');
     const items: T[] = Array.isArray(b) ? b : (b.data ?? b.workflow_runs ?? b.workflows ?? b.runners ?? b.jobs ?? b.secrets ?? b.variables ?? []);
     const t = res.headers.get('X-Total-Count');
     return { items, total: t ? Number(t) : (b.total_count ?? items.length) };

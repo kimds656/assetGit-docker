@@ -19,7 +19,7 @@ public class CurrentUserService {
     public CurrentUser get() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         if (a != null && a.getPrincipal() instanceof CurrentUser u) return u;
-        throw new ApiException(HttpStatus.UNAUTHORIZED, "E_LOGIN", "로그인이 필요합니다.");
+        throw new ApiException(HttpStatus.UNAUTHORIZED, "E_LOGIN", "You must sign in.");
     }
 
     public GiteaClient.Calls gitea() {

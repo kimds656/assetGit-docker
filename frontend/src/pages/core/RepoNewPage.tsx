@@ -26,9 +26,9 @@ export default function RepoNewPage() {
   if (opts.isError) return <Alert type="error" message={(opts.error as Error).message} />;
   return (
     <div style={{ maxWidth: 720, margin: '0 auto' }}>
-      <Typography.Title level={3} style={{ marginBottom: 4 }}>새 저장소 만들기</Typography.Title>
+      <Typography.Title level={3} style={{ marginBottom: 4 }}>Create a new repository</Typography.Title>
       <Typography.Text type="secondary">
-        저장소에는 프로젝트의 파일과 변경 이력이 모두 들어갑니다. 이미 다른 곳에 있는 원본은 만든 뒤 <b>git push</b> 또는 <b>파일 올리기</b>로 넣습니다.
+        A repository contains all project files, including the revision history. If your source already lives elsewhere, add it after creating the repository with <b>git push</b> or <b>Upload files</b>.
       </Typography.Text>
       <Divider />
       {create.isError && <Alert type="error" message={(create.error as Error).message} style={{ marginBottom: 16 }} />}
@@ -36,43 +36,43 @@ export default function RepoNewPage() {
         initialValues={{ systemId: systemId ?? undefined, visibility: 'private', useTemplate: false }}
         onFinish={(v) => create.mutate(v)}>
         <Space align="start" size={8}>
-          <Form.Item name="systemId" label="소유자 (시스템)" rules={[{ required: true, message: '시스템을 고르세요' }]}>
+          <Form.Item name="systemId" label="Owner (system)" rules={[{ required: true, message: 'Choose a system' }]}>
             <Select style={{ width: 220 }} loading={opts.isLoading}
               options={(opts.data ?? []).map((o) => ({ value: o.systemId, label: `${o.giteaOrg} — ${o.name}` }))} />
           </Form.Item>
           <div style={{ paddingTop: 34, fontSize: 18, color: gh.muted }}>/</div>
-          <Form.Item name="name" label="저장소 이름"
-            rules={[{ required: true, message: '이름을 넣으세요' }, { pattern: /^[a-z0-9][a-z0-9._-]{0,99}$/, message: '영문 소문자·숫자·. _ - 만 씁니다' }]}>
-            <Input style={{ width: 300 }} placeholder="예: my-app" />
+          <Form.Item name="name" label="Repository name"
+            rules={[{ required: true, message: 'Enter a name' }, { pattern: /^[a-z0-9][a-z0-9._-]{0,99}$/, message: 'Use lowercase letters, digits, . _ - only' }]}>
+            <Input style={{ width: 300 }} placeholder="e.g. my-app" />
           </Form.Item>
         </Space>
-        {sel && name && <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>만들 저장소: <b>{sel.giteaOrg}/{name}</b></Typography.Paragraph>}
-        <Form.Item name="description" label={<span>설명 <Typography.Text type="secondary">(선택)</Typography.Text></span>}>
+        {sel && name && <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>Your new repository will be created as <b>{sel.giteaOrg}/{name}</b></Typography.Paragraph>}
+        <Form.Item name="description" label={<span>Description <Typography.Text type="secondary">(optional)</Typography.Text></span>}>
           <Input maxLength={255} />
         </Form.Item>
         <Divider />
-        <Form.Item name="visibility" label="공개 범위">
+        <Form.Item name="visibility" label="Visibility">
           <Radio.Group>
             <Space direction="vertical">
-              <Radio value="private"><b>Private</b> — 시스템 팀과 권한을 받은 사람만 봅니다.</Radio>
-              <Radio value="internal"><b>Internal</b> — asset-cms 로그인 사용자 모두가 봅니다(쓰기는 권한이 있어야).</Radio>
+              <Radio value="private"><b>Private</b> — Only the system team and people you grant access can see this repository.</Radio>
+              <Radio value="internal"><b>Internal</b> — Everyone signed in to asset-cms can see this repository (writing requires permission).</Radio>
             </Space>
           </Radio.Group>
         </Form.Item>
         <Divider />
-        <Typography.Text strong>초기화</Typography.Text>
+        <Typography.Text strong>Initialize this repository</Typography.Text>
         <Form.Item name="useTemplate" valuePropName="checked" style={{ marginTop: 8 }}
           extra={sel?.templateRepo
-            ? `켜면 ${sel.giteaOrg}/${sel.templateRepo} 의 워크플로·CODEOWNERS·db/ 폴더와 dev·main 보호 규칙을 복사합니다. 이때 원본은 PR 로 올립니다.`
-            : '이 시스템에는 템플릿 저장소가 없습니다.'}>
-          <Checkbox disabled={!sel?.templateRepo}>템플릿으로 시작 {sel?.templateRepo && <Typography.Text code>{sel.templateRepo}</Typography.Text>}</Checkbox>
+            ? `Copies the workflows, CODEOWNERS, db/ folder and dev/main protection rules from ${sel.giteaOrg}/${sel.templateRepo}. Your source is then added through a pull request.`
+            : 'This system has no template repository.'}>
+          <Checkbox disabled={!sel?.templateRepo}>Start with a template {sel?.templateRepo && <Typography.Text code>{sel.templateRepo}</Typography.Text>}</Checkbox>
         </Form.Item>
         <Alert type="info" showIcon style={{ marginBottom: 16 }}
-          message="빈 저장소로 만들면"
-          description="① 최초 원본을 main 에 올리고(git push 또는 파일 올리기) ② 설정 탭에서 '초기 설정 마무리'를 누르면 dev 를 만들고, 기본 브랜치를 dev 로 바꾸고, dev·main 보호 규칙을 겁니다." />
+          message="If you create an empty repository"
+          description="1. Push the initial source to main (git push or Upload files). 2. Click 'Finish initial setup' on the Settings tab to create dev, make dev the default branch, and apply the dev/main protection rules." />
         <Divider />
         <div style={{ textAlign: 'right' }}>
-          <GreenButton htmlType="submit" loading={create.isPending}>저장소 만들기</GreenButton>
+          <GreenButton htmlType="submit" loading={create.isPending}>Create repository</GreenButton>
         </div>
       </Form>
     </div>

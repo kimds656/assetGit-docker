@@ -20,12 +20,12 @@ public final class GatewayPolicy {
 
     private static final List<Rule> RULES = List.of(
             // 전용 API 로만(규칙 검사·DB 선점·감사)
-            rule(WRITE, R + "/branches(/.*)?$", Mode.DENY, "브랜치 만들기·지우기는 브랜치 화면(/api/repos/.../branches)을 씁니다."),
-            rule(WRITE, R + "/branch_protections(/.*)?$", Mode.DENY, "보호 규칙은 설정 → 브랜치 화면을 씁니다."),
-            rule(WRITE, R + "/pulls/\\d+/merge$", Mode.DENY, "병합은 PR 화면(승인·DB 검사 확인)을 씁니다."),
-            rule(ANY, R + "/hooks/git(/.*)?$", Mode.DENY, "서버 git 훅은 열지 않습니다."),
-            rule(ANY, "^/user/applications(/.*)?$", Mode.DENY, "OAuth 앱은 열지 않습니다."),
-            rule(ANY, "^/users/[^/]+/tokens(/.*)?$", Mode.DENY, "개인 토큰은 본인이 Gitea 에서 만듭니다."),
+            rule(WRITE, R + "/branches(/.*)?$", Mode.DENY, "Create and delete branches from the Branches page (/api/repos/.../branches)."),
+            rule(WRITE, R + "/branch_protections(/.*)?$", Mode.DENY, "Manage protection rules in Settings → Branches."),
+            rule(WRITE, R + "/pulls/\\d+/merge$", Mode.DENY, "Merge from the pull request page (it checks approvals and DB checks)."),
+            rule(ANY, R + "/hooks/git(/.*)?$", Mode.DENY, "Server-side git hooks are not available."),
+            rule(ANY, "^/user/applications(/.*)?$", Mode.DENY, "OAuth apps are not available."),
+            rule(ANY, "^/users/[^/]+/tokens(/.*)?$", Mode.DENY, "Create personal access tokens yourself in Gitea."),
             // 포털 관리자만
             rule(ANY, "^/admin(/.*)?$", Mode.ADMIN, null),
             rule("DELETE", R + "$", Mode.ADMIN, null),
@@ -60,6 +60,6 @@ public final class GatewayPolicy {
         for (Rule r : RULES) {
             if (r.methods().matcher(method).matches() && r.path().matcher(path).matches()) return new Decision(r.mode(), r.reason());
         }
-        return new Decision(Mode.DENY, "열지 않은 Gitea 기능입니다.");
+        return new Decision(Mode.DENY, "This Gitea feature is not available.");
     }
 }

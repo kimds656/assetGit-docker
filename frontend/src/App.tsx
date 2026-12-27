@@ -7,6 +7,7 @@ import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/core/LoginPage';
 import HomePage from './pages/core/HomePage';
 import ReposPage from './pages/core/ReposPage';
+import MyIssuesPage from './pages/core/MyIssuesPage';
 import RepoPage from './pages/repo/RepoPage';
 import CommitPage from './pages/repo/CommitPage';
 import PullPage from './pages/repo/PullPage';
@@ -46,6 +47,8 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route path="repos" element={<ReposPage />} />
+        <Route path="issues" element={<MyIssuesPage key="issues" kind="issues" />} />
+        <Route path="pulls" element={<MyIssuesPage key="pulls" kind="pulls" />} />
         <Route path="repos/:owner/:repo" element={<RepoPage />} />
         <Route path="repos/:owner/:repo/upload" element={<UploadPage />} />
         <Route path="repos/:owner/:repo/commits/:sha" element={<CommitPage />} />

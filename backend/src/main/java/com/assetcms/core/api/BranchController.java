@@ -60,10 +60,10 @@ public class BranchController {
     public JsonNode create(@PathVariable String owner, @PathVariable String repo, @RequestBody NewBranch in) {
         RepoNames.check(owner, repo);
         if (in.name() == null || !NEW_BRANCH.matcher(in.name()).matches() || in.name().contains("..")) {
-            throw bad("E_BRANCH_NAME", "브랜치 이름은 feature/·fix/·hotfix/·release/ 로 시작하고 영문·숫자·. _ - 만 씁니다. 예: feature/SR-1234-acct-inquiry");
+            throw bad("E_BRANCH_NAME", "Branch name must start with feature/, fix/, hotfix/ or release/ and contain only letters, digits, '.', '_', '-'. Example: feature/SR-1234-acct-inquiry");
         }
         String from = RepoNames.ref(in.from());
-        if (from == null) throw bad("E_BRANCH_FROM", "어디서 갈라질지(원본 브랜치)를 고르세요.");
+        if (from == null) throw bad("E_BRANCH_FROM", "Choose a source branch to branch from.");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("new_branch_name", in.name());
         body.put("old_ref_name", from);
@@ -78,10 +78,10 @@ public class BranchController {
     public void delete(@PathVariable String owner, @PathVariable String repo, @RequestParam String name) {
         RepoNames.check(owner, repo);
         String b = RepoNames.ref(name);
-        if (b == null || FIXED.contains(b)) throw bad("E_BRANCH_FIXED", "dev·main 은 지울 수 없습니다.");
+        if (b == null || FIXED.contains(b)) throw bad("E_BRANCH_FIXED", "dev and main can't be deleted.");
         GiteaClient.Calls g = current.gitea();
         String base = "/repos/" + owner + "/" + repo;
-        if (b.equals(g.get(base).path("default_branch").asText())) throw bad("E_BRANCH_DEFAULT", "기본 브랜치는 지울 수 없습니다.");
+        if (b.equals(g.get(base).path("default_branch").asText())) throw bad("E_BRANCH_DEFAULT", "The default branch can't be deleted.");
         g.delete(base + "/branches/" + b);
         audit.record(current.get().loginName(), "BRANCH_DELETE", null, owner + "/" + repo + "@" + b, Map.of());
     }
@@ -99,7 +99,7 @@ public class BranchController {
     public JsonNode saveProtection(@PathVariable String owner, @PathVariable String repo, @RequestBody Map<String, Object> in) {
         RepoNames.check(owner, repo);
         String rule = String.valueOf(in.get("rule_name"));
-        if (!RULE.matcher(rule).matches() || rule.contains("..")) throw bad("E_RULE_NAME", "규칙 이름(브랜치 이름 또는 release/* 같은 패턴)이 올바르지 않습니다.");
+        if (!RULE.matcher(rule).matches() || rule.contains("..")) throw bad("E_RULE_NAME", "Invalid rule name (use a branch name or a pattern such as release/*).");
         Map<String, Object> body = new LinkedHashMap<>();
         in.forEach((k, v) -> { if (RULE_FIELDS.contains(k)) body.put(k, v); });
         GiteaClient.Calls g = current.gitea();
@@ -121,8 +121,8 @@ public class BranchController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProtection(@PathVariable String owner, @PathVariable String repo, @RequestParam String rule) {
         RepoNames.check(owner, repo);
-        if (!RULE.matcher(rule).matches() || rule.contains("..")) throw bad("E_RULE_NAME", "규칙 이름이 올바르지 않습니다.");
-        if (FIXED.contains(rule)) throw bad("E_RULE_FIXED", "dev·main 규칙은 지우지 않습니다. 값만 고치세요.");
+        if (!RULE.matcher(rule).matches() || rule.contains("..")) throw bad("E_RULE_NAME", "Invalid rule name.");
+        if (FIXED.contains(rule)) throw bad("E_RULE_FIXED", "dev and main rules can't be deleted. Edit their settings instead.");
         current.gitea().delete("/repos/" + owner + "/" + repo + "/branch_protections/" + rule);
         audit.record(current.get().loginName(), "BRANCH_PROTECTION_DELETE", null, owner + "/" + repo + "@" + rule, Map.of());
     }

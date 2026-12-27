@@ -57,7 +57,7 @@ export default function UploadPage() {
     picked.forEach((p) => { form.append('files', p.file, p.file.name); form.append('paths', p.path); });
     if (!empty) form.append('branch', branch);
     if (effectiveMode === 'branch') form.append('newBranch', newBranch.trim());
-    form.append('message', msg || (empty ? '최초 원본 올리기' : `파일 올리기 ${picked.length}개`));
+    form.append('message', msg || (empty ? 'Initial upload' : `Add ${picked.length} files via upload`));
     if (desc) form.append('description', desc);
     if (dir) form.append('dir', dir);
     form.append('extractZip', String(singleZip && extractZip));
@@ -66,7 +66,7 @@ export default function UploadPage() {
     try {
       const r = await uploadForm<UploadResult>(`${base}/upload`, form, setProgress);
       setDone(r);
-      message.success(r.files ? `${r.files}개 파일을 커밋했습니다.` : '바뀐 파일이 없습니다.');
+      message.success(r.files ? `Committed ${r.files} files.` : 'No files changed.');
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -76,16 +76,16 @@ export default function UploadPage() {
 
   if (info.isError) return <Alert type="error" message={(info.error as Error).message} />;
   if (done) {
-    const pr = `${base}/pulls/new?head=${encodeURIComponent(done.branch)}&title=${encodeURIComponent(msg || '파일 올리기')}`;
+    const pr = `${base}/pulls/new?head=${encodeURIComponent(done.branch)}&title=${encodeURIComponent(msg || 'Add files via upload')}`;
     return (
-      <Result status="success" title={done.initialCommit ? '최초 원본을 올렸습니다' : done.files ? '파일을 올렸습니다' : '바뀐 파일이 없습니다'}
-        subTitle={`${done.branch} · 커밋 ${done.commits.length}개 · 파일 ${done.files}개${done.unchanged ? ` · 같은 내용이라 건너뜀 ${done.unchanged}개` : ''}${done.zipSha256 ? ` · zip SHA-256 ${done.zipSha256.slice(0, 16)}…` : ''}`}
+      <Result status="success" title={done.initialCommit ? 'Initial files uploaded' : done.files ? 'Files uploaded' : 'No files changed'}
+        subTitle={`${done.branch} · ${done.commits.length} commits · ${done.files} files${done.unchanged ? ` · ${done.unchanged} unchanged files skipped` : ''}${done.zipSha256 ? ` · zip SHA-256 ${done.zipSha256.slice(0, 16)}…` : ''}`}
         extra={[
-          done.createdBranch && <GreenButton key="pr" onClick={() => nav(pr)}>PR 만들기</GreenButton>,
-          done.initialCommit && <GreenButton key="setup" onClick={() => nav(`${base}?tab=settings`)}>초기 설정 마무리로</GreenButton>,
-          <Button key="code" onClick={() => nav(`${base}?ref=${encodeURIComponent(done.branch)}`)}>코드 보기</Button>,
+          done.createdBranch && <GreenButton key="pr" onClick={() => nav(pr)}>Create pull request</GreenButton>,
+          done.initialCommit && <GreenButton key="setup" onClick={() => nav(`${base}?tab=settings`)}>Finish initial setup</GreenButton>,
+          <Button key="code" onClick={() => nav(`${base}?ref=${encodeURIComponent(done.branch)}`)}>View code</Button>,
         ]}>
-        {done.warnings.length > 0 && <Alert type="warning" showIcon message="알림" description={<ul style={{ margin: 0, paddingLeft: 18 }}>{done.warnings.map((w) => <li key={w}>{w}</li>)}</ul>} />}
+        {done.warnings.length > 0 && <Alert type="warning" showIcon message="Notice" description={<ul style={{ margin: 0, paddingLeft: 18 }}>{done.warnings.map((w) => <li key={w}>{w}</li>)}</ul>} />}
       </Result>
     );
   }
@@ -95,55 +95,55 @@ export default function UploadPage() {
       <Space size={4} style={{ fontSize: 18 }}>
         <Link to={base}>{owner}/{repo}</Link>
         <span style={{ color: gh.muted }}>/</span>
-        <Input size="small" placeholder="폴더(빈 칸 = 최상위)" value={dir} onChange={(e) => setDir(e.target.value.replace(/^\/+/, ''))} style={{ width: 260, fontFamily: gh.mono }} />
+        <Input size="small" placeholder="Folder (blank = root)" value={dir} onChange={(e) => setDir(e.target.value.replace(/^\/+/, ''))} style={{ width: 260, fontFamily: gh.mono }} />
         <span style={{ color: gh.muted }}>/</span>
       </Space>
-      {empty && <Alert type="info" showIcon message={`빈 저장소입니다. 올린 파일이 ${info.data?.default_branch} 브랜치의 첫 커밋(최초 원본)이 됩니다.`} />}
+      {empty && <Alert type="info" showIcon message={`This repository is empty. The uploaded files become the first commit (initial upload) on the ${info.data?.default_branch} branch.`} />}
 
       <Upload.Dragger multiple beforeUpload={add} showUploadList={false} style={{ padding: 24 }}>
-        <Typography.Title level={5} style={{ margin: 0 }}>파일을 끌어다 놓거나 눌러서 고르세요</Typography.Title>
-        <Typography.Text type="secondary">zip 하나를 올리면 서버에서 풀어서 커밋합니다(한도 2GB, 파일 하나 50MB).</Typography.Text>
+        <Typography.Title level={5} style={{ margin: 0 }}>Drag files here to add them to your repository, or click to choose files</Typography.Title>
+        <Typography.Text type="secondary">Upload a single zip and the server extracts and commits it (limit 2 GB, 50 MB per file).</Typography.Text>
       </Upload.Dragger>
       <Upload directory beforeUpload={add} showUploadList={false}>
-        <Button>폴더째 고르기</Button>
+        <Button>Choose a folder</Button>
       </Upload>
 
       {picked.length > 0 && (
-        <Box title={`${picked.length}개 · ${fmtBytes(total)}`} extra={<Button size="small" onClick={() => setPicked([])}>모두 빼기</Button>}>
+        <Box title={`${picked.length} files · ${fmtBytes(total)}`} extra={<Button size="small" onClick={() => setPicked([])}>Remove all</Button>}>
           {singleZip && (
             <Space direction="vertical" style={{ marginBottom: 12 }}>
-              <Checkbox checked={extractZip} onChange={(e) => setExtractZip(e.target.checked)}>zip 을 풀어서 안의 파일을 올리기</Checkbox>
-              {extractZip && <Checkbox checked={stripTop} onChange={(e) => setStripTop(e.target.checked)}>압축 안 최상위 폴더가 하나뿐이면 벗기기</Checkbox>}
+              <Checkbox checked={extractZip} onChange={(e) => setExtractZip(e.target.checked)}>Extract the zip and upload the files inside</Checkbox>
+              {extractZip && <Checkbox checked={stripTop} onChange={(e) => setStripTop(e.target.checked)}>Strip the top-level folder if the archive has only one</Checkbox>}
             </Space>
           )}
           {!singleZip && picked.some((p) => p.path.includes('/')) && (
-            <Checkbox checked={stripTop} onChange={(e) => setStripTop(e.target.checked)} style={{ marginBottom: 12 }}>고른 폴더 이름은 빼고 그 안의 파일만 올리기</Checkbox>
+            <Checkbox checked={stripTop} onChange={(e) => setStripTop(e.target.checked)} style={{ marginBottom: 12 }}>Upload only the files inside the chosen folder, without the folder name</Checkbox>
           )}
           <Table<Picked> rowKey="path" size="small" showHeader={false} dataSource={picked.slice(0, 200)} pagination={false}
-            footer={picked.length > 200 ? () => `…외 ${picked.length - 200}개` : undefined}
+            footer={picked.length > 200 ? () => `…and ${picked.length - 200} more` : undefined}
             columns={[
               { render: (_, p) => <Typography.Text style={{ fontFamily: gh.mono, fontSize: 12 }}>{p.path}</Typography.Text> },
               { width: 100, align: 'right', render: (_, p) => fmtBytes(p.file.size) },
-              { width: 60, render: (_, p) => <a onClick={() => setPicked((c) => c.filter((x) => x.path !== p.path))}>빼기</a> },
+              { width: 60, render: (_, p) => <a onClick={() => setPicked((c) => c.filter((x) => x.path !== p.path))}>Remove</a> },
             ]} />
         </Box>
       )}
 
-      <Box title="변경 커밋">
+      <Box title="Commit changes">
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={empty ? '최초 원본 올리기' : `파일 올리기 ${picked.length || ''}개`} />
-          <Input.TextArea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder={empty ? '출처·기준일 등(예: 운영 반영본 2026-12-20, PB 최종본)' : '설명 (선택)'} />
+          <Input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={empty ? 'Initial upload' : `Add ${picked.length || ''} files via upload`} />
+          <Input.TextArea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder={empty ? 'Source, as-of date, etc. (e.g. production release 2026-12-20, PB final)' : 'Add an optional extended description...'} />
           <Divider style={{ margin: '8px 0' }} />
           {empty ? (
-            <Typography.Text>최초 원본으로 <Typography.Text code>{branch}</Typography.Text> 에 바로 커밋합니다.</Typography.Text>
+            <Typography.Text>The initial upload is committed directly to <Typography.Text code>{branch}</Typography.Text>.</Typography.Text>
           ) : (
             <Radio.Group value={effectiveMode} onChange={(e) => setMode(e.target.value)}>
               <Space direction="vertical">
                 <Radio value="direct" disabled={isProtected}>
-                  <Typography.Text code>{branch}</Typography.Text> 브랜치에 바로 커밋
-                  {isProtected && <Typography.Text type="secondary"> — 보호 브랜치라 바로 커밋할 수 없습니다</Typography.Text>}
+                  Commit directly to the <Typography.Text code>{branch}</Typography.Text> branch
+                  {isProtected && <Typography.Text type="secondary"> — this branch is protected, so you cannot commit directly</Typography.Text>}
                 </Radio>
-                <Radio value="branch">이 커밋으로 <b>새 브랜치</b>를 만들고 PR 시작</Radio>
+                <Radio value="branch">Create a <b>new branch</b> for this commit and start a pull request</Radio>
               </Space>
             </Radio.Group>
           )}
@@ -151,11 +151,11 @@ export default function UploadPage() {
             <Input value={newBranch} onChange={(e) => setNewBranch(e.target.value)} style={{ width: 360, fontFamily: gh.mono }} addonBefore={`${branch} →`} />
           )}
           {err && <Alert type="error" showIcon message={err} />}
-          {progress !== null && <Progress percent={progress} status="active" format={(p) => (p === 100 ? '서버에서 커밋 중…' : `${p}%`)} />}
+          {progress !== null && <Progress percent={progress} status="active" format={(p) => (p === 100 ? 'Committing on the server…' : `${p}%`)} />}
           <Space>
-            <GreenButton disabled={!picked.length || !branch || progress !== null} loading={progress !== null} onClick={submit}>변경 커밋</GreenButton>
-            <Button onClick={() => nav(base)}>취소</Button>
-            <Typography.Text type="secondary">커밋은 {me} 이름으로 남습니다.</Typography.Text>
+            <GreenButton disabled={!picked.length || !branch || progress !== null} loading={progress !== null} onClick={submit}>Commit changes</GreenButton>
+            <Button onClick={() => nav(base)}>Cancel</Button>
+            <Typography.Text type="secondary">The commit will be authored as {me}.</Typography.Text>
           </Space>
         </Space>
       </Box>

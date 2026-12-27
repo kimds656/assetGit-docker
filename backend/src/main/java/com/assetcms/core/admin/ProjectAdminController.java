@@ -86,14 +86,14 @@ public class ProjectAdminController {
     public Created create(@RequestBody Input in) {
         String actor = admin.require();
         SystemRow sys = in.systemId() == null ? null : systems.find(in.systemId());
-        if (sys == null) throw bad("E_SYSTEM", "등록된 시스템을 고르세요.");
+        if (sys == null) throw bad("E_SYSTEM", "Choose a registered target system.");
         if (in.name() == null || !NAME.matcher(in.name()).matches() || in.name().contains("..")) {
-            throw bad("E_REPO_NAME", "저장소 이름은 영문 소문자·숫자·. _ - 만 씁니다(예: my-app).");
+            throw bad("E_REPO_NAME", "Repository name may only contain lowercase letters, digits, '.', '_', '-' (e.g. my-app).");
         }
         String org = sys.giteaOrg();
         GiteaClient.Calls g = gitea.admin();
         if (g.exists("/repos/" + org + "/" + in.name())) {
-            throw new ApiException(HttpStatus.CONFLICT, "E_REPO_EXISTS", org + "/" + in.name() + " 이(가) 이미 있습니다.");
+            throw new ApiException(HttpStatus.CONFLICT, "E_REPO_EXISTS", org + "/" + in.name() + " already exists.");
         }
         String tpl = systems.templateRepo(sys.systemId());
         boolean fromTemplate = !Boolean.FALSE.equals(in.useTemplate()) && tpl != null;
@@ -155,34 +155,34 @@ public class ProjectAdminController {
         String actor = admin.require();
         String base = repoBase(owner, repo);
         GiteaClient.Calls g = gitea.admin();
-        if (g.get(base).path("empty").asBoolean(false)) throw bad("E_EMPTY_REPO", "먼저 최초 원본을 올리세요(빈 저장소).");
+        if (g.get(base).path("empty").asBoolean(false)) throw bad("E_EMPTY_REPO", "The repository is empty. Upload the initial source first.");
         List<Step> steps = new ArrayList<>();
         boolean hasMain = g.exists(base + "/branches/main");
         boolean hasDev = g.exists(base + "/branches/dev");
         if (!Boolean.FALSE.equals(in.createDev())) {
-            steps.add(run("dev·main 브랜치", () -> {
-                if (hasMain && hasDev) return "이미 있음";
-                if (!hasMain && !hasDev) throw bad("E_NO_BASE", "main·dev 가 모두 없습니다. 최초 원본을 main 에 올리세요.");
+            steps.add(run("dev and main branches", () -> {
+                if (hasMain && hasDev) return "Already exists";
+                if (!hasMain && !hasDev) throw bad("E_NO_BASE", "Neither main nor dev exists. Upload the initial source to main.");
                 String from = hasMain ? "main" : "dev";
                 String to = hasMain ? "dev" : "main";
                 g.post(base + "/branches", Map.of("new_branch_name", to, "old_ref_name", from));
-                return to + " 만듦(" + from + " 에서)";
+                return to + " created (from " + from + ")";
             }));
         }
         if (!Boolean.FALSE.equals(in.defaultDev())) {
-            steps.add(run("기본 브랜치", () -> { g.patch(base, Map.of("default_branch", "dev")); return "dev"; }));
+            steps.add(run("Default branch", () -> { g.patch(base, Map.of("default_branch", "dev")); return "dev"; }));
         }
         if (!Boolean.FALSE.equals(in.protect())) {
             for (String rule : List.of("dev", "main")) {
-                steps.add(run(rule + " 보호 규칙", () -> {
+                steps.add(run(rule + " protection rule", () -> {
                     Map<String, Object> payload = payload(rule);
                     if (g.exists(base + "/branch_protections/" + rule)) {
                         payload.remove("rule_name");
                         g.patch(base + "/branch_protections/" + rule, payload);
-                        return "고침";
+                        return "Updated";
                     }
                     g.post(base + "/branch_protections", payload);
-                    return "만듦";
+                    return "Created";
                 }));
             }
         }
@@ -208,7 +208,7 @@ public class ProjectAdminController {
         try (InputStream in = new ClassPathResource("gitea/protect-" + rule + ".json").getInputStream()) {
             return json.readValue(in, new TypeReference<LinkedHashMap<String, Object>>() {});
         } catch (IOException e) {
-            throw new IllegalStateException("보호 규칙 기본값을 읽지 못했습니다: " + rule, e);
+            throw new IllegalStateException("Could not read the default protection rule: " + rule, e);
         }
     }
 
@@ -220,7 +220,7 @@ public class ProjectAdminController {
 
     private SystemRow systemOf(String org) {
         SystemRow s = systems.findByOrg(org);
-        if (s == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "등록된 시스템의 저장소가 아닙니다.");
+        if (s == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "This repository doesn't belong to a registered target system.");
         return s;
     }
 

@@ -21,8 +21,8 @@ export default function MySettingsPage() {
     <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
       <Menu mode="inline" selectedKeys={[sec]} onClick={(e) => setSec(e.key)} style={{ width: 200, flex: 'none', borderInlineEnd: 'none' }}
         items={[
-          { key: 'profile', label: '프로필' }, { key: 'emails', label: '이메일' }, { key: 'ssh', label: 'SSH 키' }, { key: 'gpg', label: 'GPG 키' },
-          { key: 'token', label: 'git 토큰' }, { key: 'teams', label: '내 조직·팀' }, { key: 'stars', label: '별표한 저장소' }, { key: 'watching', label: '지켜보는 저장소' },
+          { key: 'profile', label: 'Public profile' }, { key: 'emails', label: 'Emails' }, { key: 'ssh', label: 'SSH keys' }, { key: 'gpg', label: 'GPG keys' },
+          { key: 'token', label: 'Access tokens' }, { key: 'teams', label: 'Organizations and teams' }, { key: 'stars', label: 'Starred repositories' }, { key: 'watching', label: 'Watched repositories' },
         ]} />
       <div style={{ flex: 1, minWidth: 0, maxWidth: 960 }}>
         {sec === 'profile' && <Profile />}
@@ -31,8 +31,8 @@ export default function MySettingsPage() {
         {sec === 'gpg' && <GpgKeys />}
         {sec === 'token' && <TokenHelp />}
         {sec === 'teams' && <MyTeams />}
-        {sec === 'stars' && <RepoList path="/user/starred" title="별표한 저장소" />}
-        {sec === 'watching' && <RepoList path="/user/subscriptions" title="지켜보는 저장소(알림 받음)" />}
+        {sec === 'stars' && <RepoList path="/user/starred" title="Starred repositories" />}
+        {sec === 'watching' && <RepoList path="/user/subscriptions" title="Watched repositories (notifications on)" />}
       </div>
     </div>
   );
@@ -43,19 +43,19 @@ function Profile() {
   const s = useG<Settings>('/user/settings');
   const qc = useQueryClient();
   const { message } = App.useApp();
-  const save = useMutation({ mutationFn: (v: Partial<Settings>) => g.patch('/user/settings', v), onSuccess: () => { qc.invalidateQueries(); message.success('저장했습니다'); }, onError: (e: Error) => message.error(e.message) });
+  const save = useMutation({ mutationFn: (v: Partial<Settings>) => g.patch('/user/settings', v), onSuccess: () => { qc.invalidateQueries(); message.success('Saved'); }, onError: (e: Error) => message.error(e.message) });
   if (!s.data) return null;
   return (
-    <Box title={`프로필 · ${me.data?.login ?? ''}`}>
+    <Box title={`Public profile · ${me.data?.login ?? ''}`}>
       <Form layout="vertical" initialValues={s.data} onFinish={save.mutate}>
-        <Form.Item name="full_name" label="이름"><Input /></Form.Item>
-        <Form.Item name="description" label="소개"><Input.TextArea rows={2} /></Form.Item>
-        <Form.Item name="location" label="위치"><Input /></Form.Item>
-        <Form.Item name="website" label="웹사이트"><Input /></Form.Item>
-        <Form.Item name="diff_view_style" label="차이 보기"><Select options={[{ value: 'unified', label: '한 줄로' }, { value: 'split', label: '나란히' }]} /></Form.Item>
-        <Form.Item name="hide_email" label="이메일 숨기기"><Select options={[{ value: true, label: '숨김' }, { value: false, label: '보임' }]} /></Form.Item>
-        <Form.Item name="hide_activity" label="활동 숨기기"><Select options={[{ value: true, label: '숨김' }, { value: false, label: '보임' }]} /></Form.Item>
-        <GreenButton htmlType="submit" loading={save.isPending}>저장</GreenButton>
+        <Form.Item name="full_name" label="Name"><Input /></Form.Item>
+        <Form.Item name="description" label="Bio"><Input.TextArea rows={2} /></Form.Item>
+        <Form.Item name="location" label="Location"><Input /></Form.Item>
+        <Form.Item name="website" label="Website"><Input /></Form.Item>
+        <Form.Item name="diff_view_style" label="Diff view"><Select options={[{ value: 'unified', label: 'Unified' }, { value: 'split', label: 'Split' }]} /></Form.Item>
+        <Form.Item name="hide_email" label="Hide email"><Select options={[{ value: true, label: 'Hidden' }, { value: false, label: 'Visible' }]} /></Form.Item>
+        <Form.Item name="hide_activity" label="Hide activity"><Select options={[{ value: true, label: 'Hidden' }, { value: false, label: 'Visible' }]} /></Form.Item>
+        <GreenButton htmlType="submit" loading={save.isPending}>Save</GreenButton>
       </Form>
     </Box>
   );
@@ -70,19 +70,19 @@ function Emails() {
   const addM = useMutation({ mutationFn: () => g.post('/user/emails', { emails: [add] }), onSuccess: () => { setAdd(''); refresh(); }, onError: (e: Error) => message.error(e.message) });
   const del = useMutation({ mutationFn: (e: string) => g.del('/user/emails', { emails: [e] }), onSuccess: refresh, onError: (e: Error) => message.error(e.message) });
   return (
-    <Box title="이메일">
+    <Box title="Emails">
       <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-        대표 이메일은 관리자가 정합니다(관리 → 사용자). 커밋 작성자 이메일이 다르면 여기 덧붙여야 커밋이 내 것으로 보입니다.
+        Your primary email is set by an administrator (Admin → Users). If your commit author email is different, add it here so your commits are attributed to you.
       </Typography.Paragraph>
       <Table<Email> rowKey="email" size="small" dataSource={emails.data} pagination={false}
         columns={[
-          { title: '이메일', dataIndex: 'email' },
-          { title: '', width: 160, render: (_, e) => <Space>{e.primary && <Tag color="blue">대표</Tag>}{e.verified ? <Tag color="green">확인</Tag> : <Tag>미확인</Tag>}</Space> },
-          { title: '', width: 80, render: (_, e) => !e.primary && <Popconfirm title="뺄까요?" onConfirm={() => del.mutate(e.email)}><Button size="small" danger>빼기</Button></Popconfirm> },
+          { title: 'Email', dataIndex: 'email' },
+          { title: '', width: 160, render: (_, e) => <Space>{e.primary && <Tag color="blue">Primary</Tag>}{e.verified ? <Tag color="green">Verified</Tag> : <Tag>Unverified</Tag>}</Space> },
+          { title: '', width: 80, render: (_, e) => !e.primary && <Popconfirm title="Remove this email?" onConfirm={() => del.mutate(e.email)}><Button size="small" danger>Remove</Button></Popconfirm> },
         ]} />
       <Space.Compact style={{ marginTop: 12, width: 420 }}>
-        <Input placeholder="덧붙일 이메일(커밋용)" value={add} onChange={(e) => setAdd(e.target.value)} />
-        <Button disabled={!/^\S+@\S+\.\S+$/.test(add)} loading={addM.isPending} onClick={() => addM.mutate()}>추가</Button>
+        <Input placeholder="Email address to add (for commits)" value={add} onChange={(e) => setAdd(e.target.value)} />
+        <Button disabled={!/^\S+@\S+\.\S+$/.test(add)} loading={addM.isPending} onClick={() => addM.mutate()}>Add</Button>
       </Space.Compact>
     </Box>
   );
@@ -98,20 +98,20 @@ function SshKeys() {
   const add = useMutation({ mutationFn: (v: unknown) => g.post('/user/keys', v), onSuccess: () => { setOpen(false); refresh(); }, onError: (e: Error) => message.error(e.message) });
   const del = useMutation({ mutationFn: (id: number) => g.del(`/user/keys/${id}`), onSuccess: refresh, onError: (e: Error) => message.error(e.message) });
   return (
-    <Box title="SSH 키" extra={<GreenButton size="small" onClick={() => { form.resetFields(); setOpen(true); }}>새 SSH 키</GreenButton>}>
-      <CommandBlock lines={['ssh-keygen -t ed25519 -C "내이메일@회사"', 'cat ~/.ssh/id_ed25519.pub   # 이 내용을 붙여 넣기']} />
-      <Table<Key> rowKey="id" size="small" dataSource={keys.data} pagination={false} style={{ marginTop: 12 }} locale={{ emptyText: 'SSH 키가 없습니다' }}
+    <Box title="SSH keys" extra={<GreenButton size="small" onClick={() => { form.resetFields(); setOpen(true); }}>New SSH key</GreenButton>}>
+      <CommandBlock lines={['ssh-keygen -t ed25519 -C "you@example.com"', 'cat ~/.ssh/id_ed25519.pub   # paste this output']} />
+      <Table<Key> rowKey="id" size="small" dataSource={keys.data} pagination={false} style={{ marginTop: 12 }} locale={{ emptyText: 'There are no SSH keys' }}
         columns={[
-          { title: '이름', dataIndex: 'title' },
-          { title: '지문', dataIndex: 'fingerprint', render: (v) => <Typography.Text code>{v}</Typography.Text> },
-          { title: '추가', width: 110, render: (_, k) => ago(k.created_at) },
-          { title: '마지막 사용', width: 110, render: (_, k) => ago(k.last_used_at && !k.last_used_at.startsWith('0001') ? k.last_used_at : null) },
-          { title: '', width: 80, render: (_, k) => <Popconfirm title="지울까요?" onConfirm={() => del.mutate(k.id)}><Button size="small" danger>지우기</Button></Popconfirm> },
+          { title: 'Title', dataIndex: 'title' },
+          { title: 'Fingerprint', dataIndex: 'fingerprint', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+          { title: 'Added', width: 110, render: (_, k) => ago(k.created_at) },
+          { title: 'Last used', width: 110, render: (_, k) => ago(k.last_used_at && !k.last_used_at.startsWith('0001') ? k.last_used_at : null) },
+          { title: '', width: 80, render: (_, k) => <Popconfirm title="Delete this key?" onConfirm={() => del.mutate(k.id)}><Button size="small" danger>Delete</Button></Popconfirm> },
         ]} />
-      <Modal open={open} title="새 SSH 키" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={add.isPending}>
+      <Modal open={open} title="New SSH key" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={add.isPending}>
         <Form form={form} layout="vertical" onFinish={add.mutate}>
-          <Form.Item name="title" label="이름" rules={[{ required: true }]}><Input placeholder="회사 노트북" /></Form.Item>
-          <Form.Item name="key" label="공개 키" rules={[{ required: true }]}><Input.TextArea rows={4} placeholder="ssh-ed25519 AAAA..." /></Form.Item>
+          <Form.Item name="title" label="Title" rules={[{ required: true }]}><Input placeholder="e.g. Work laptop" /></Form.Item>
+          <Form.Item name="key" label="Key" rules={[{ required: true }]}><Input.TextArea rows={4} placeholder="ssh-ed25519 AAAA..." /></Form.Item>
         </Form>
       </Modal>
     </Box>
@@ -128,17 +128,17 @@ function GpgKeys() {
   const add = useMutation({ mutationFn: () => g.post('/user/gpg_keys', { armored_public_key: armored }), onSuccess: () => { setOpen(false); setArmored(''); refresh(); }, onError: (e: Error) => message.error(e.message) });
   const del = useMutation({ mutationFn: (id: number) => g.del(`/user/gpg_keys/${id}`), onSuccess: refresh, onError: (e: Error) => message.error(e.message) });
   return (
-    <Box title="GPG 키(커밋 서명)" extra={<GreenButton size="small" onClick={() => setOpen(true)}>새 GPG 키</GreenButton>}>
-      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>보호 규칙에서 "서명된 커밋만"을 켠 브랜치에 올리려면 필요합니다.</Typography.Paragraph>
-      <Table<Gpg> rowKey="id" size="small" dataSource={keys.data} pagination={false} locale={{ emptyText: 'GPG 키가 없습니다' }}
+    <Box title="GPG keys (commit signing)" extra={<GreenButton size="small" onClick={() => setOpen(true)}>New GPG key</GreenButton>}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>Required to push to branches whose protection rule requires signed commits.</Typography.Paragraph>
+      <Table<Gpg> rowKey="id" size="small" dataSource={keys.data} pagination={false} locale={{ emptyText: 'There are no GPG keys' }}
         columns={[
-          { title: '키 ID', dataIndex: 'key_id', render: (v) => <Typography.Text code>{v}</Typography.Text> },
-          { title: '이메일', render: (_, k) => k.emails.map((e) => <Tag key={e.email} color={e.verified ? 'green' : 'default'}>{e.email}</Tag>) },
-          { title: '추가', width: 160, render: (_, k) => fmtTime(k.created_at) },
-          { title: '', width: 80, render: (_, k) => <Popconfirm title="지울까요?" onConfirm={() => del.mutate(k.id)}><Button size="small" danger>지우기</Button></Popconfirm> },
+          { title: 'Key ID', dataIndex: 'key_id', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+          { title: 'Email', render: (_, k) => k.emails.map((e) => <Tag key={e.email} color={e.verified ? 'green' : 'default'}>{e.email}</Tag>) },
+          { title: 'Added', width: 160, render: (_, k) => fmtTime(k.created_at) },
+          { title: '', width: 80, render: (_, k) => <Popconfirm title="Delete this key?" onConfirm={() => del.mutate(k.id)}><Button size="small" danger>Delete</Button></Popconfirm> },
         ]} />
-      <Modal open={open} title="새 GPG 키" onCancel={() => setOpen(false)} onOk={() => add.mutate()} confirmLoading={add.isPending}>
-        <CommandBlock lines={['gpg --armor --export 내이메일@회사']} />
+      <Modal open={open} title="New GPG key" onCancel={() => setOpen(false)} onOk={() => add.mutate()} confirmLoading={add.isPending}>
+        <CommandBlock lines={['gpg --armor --export you@example.com']} />
         <Input.TextArea rows={8} style={{ marginTop: 12 }} value={armored} onChange={(e) => setArmored(e.target.value)} placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" />
       </Modal>
     </Box>
@@ -149,18 +149,18 @@ function TokenHelp() {
   const user = useSession((s) => s.user);
   const server = useG<{ version: string }>('/version');
   return (
-    <Box title="git 토큰(개인 액세스 토큰)">
+    <Box title="Access tokens (personal access tokens)">
       <Typography.Paragraph>
-        git clone·push 를 https 로 할 때 비밀번호 대신 씁니다. 토큰은 본인만 볼 수 있어 asset-cms 가 대신 만들지 않습니다.
-        Gitea 화면(설정 → 애플리케이션)에서 만들고, 권한은 <Typography.Text code>write:repository</Typography.Text> 하나면 됩니다.
+        Use a token instead of a password for git clone and push over HTTPS. Only you can see your token, so asset-cms does not create one for you.
+        Create one in Gitea (Settings → Applications); the <Typography.Text code>write:repository</Typography.Text> scope is all you need.
       </Typography.Paragraph>
-      <Alert type="info" showIcon message="Gitea 화면 로그인이 필요하면 관리자에게 Gitea 비밀번호 재설정을 요청하세요(asset-cms 로그인과 별개)." />
+      <Alert type="info" showIcon message="If you need to sign in to Gitea, ask an administrator to reset your Gitea password (separate from your asset-cms sign-in)." />
       <div style={{ marginTop: 12 }}>
         <CommandBlock lines={[
           `git config --global user.name "${user?.displayName ?? user?.giteaUsername ?? ''}"`,
-          'git config --global user.email "대표이메일"',
-          'git config --global credential.helper manager   # Windows: 처음 한 번 토큰을 넣으면 기억',
-          `# 아이디: ${user?.giteaUsername ?? ''}   비밀번호 칸: 토큰`,
+          'git config --global user.email "you@example.com"',
+          'git config --global credential.helper manager   # Windows: remembers the token after the first use',
+          `# Username: ${user?.giteaUsername ?? ''}   Password: your token`,
         ]} />
       </div>
       <div style={{ color: gh.muted, fontSize: 12, marginTop: 8 }}>Gitea {server.data?.version}</div>
@@ -174,13 +174,13 @@ function MyTeams() {
   const nav = useNavigate();
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Box title="내 조직">
+      <Box title="Organizations">
         <Table<Org> rowKey="id" size="small" dataSource={orgs.data} pagination={false} onRow={(o) => ({ onClick: () => nav(`/orgs/${o.username}`), style: { cursor: 'pointer' } })}
-          columns={[{ title: '조직', dataIndex: 'username' }, { title: '이름', dataIndex: 'full_name' }, { title: '설명', dataIndex: 'description' }]} />
+          columns={[{ title: 'Organization', dataIndex: 'username' }, { title: 'Name', dataIndex: 'full_name' }, { title: 'Description', dataIndex: 'description' }]} />
       </Box>
-      <Box title="내 팀">
+      <Box title="Teams">
         <Table rowKey="id" size="small" dataSource={teams.data} pagination={false}
-          columns={[{ title: '조직', render: (_, t) => t.organization?.username }, { title: '팀', dataIndex: 'name' }, { title: '권한', dataIndex: 'permission' }]} />
+          columns={[{ title: 'Organization', render: (_, t) => t.organization?.username }, { title: 'Team', dataIndex: 'name' }, { title: 'Permission', dataIndex: 'permission' }]} />
       </Box>
     </Space>
   );
@@ -192,10 +192,10 @@ function RepoList({ path, title }: { path: string; title: string }) {
   const nav = useNavigate();
   return (
     <Box title={title}>
-      <Table<Repo> rowKey="id" size="small" loading={list.isLoading} dataSource={list.data?.items} locale={{ emptyText: '없습니다' }}
+      <Table<Repo> rowKey="id" size="small" loading={list.isLoading} dataSource={list.data?.items} locale={{ emptyText: 'No repositories' }}
         pagination={{ current: page, pageSize: 20, total: list.data?.total, onChange: setPage }}
         onRow={(r) => ({ onClick: () => nav(`/repos/${r.full_name}`), style: { cursor: 'pointer' } })}
-        columns={[{ title: '저장소', dataIndex: 'full_name' }, { title: '설명', dataIndex: 'description' }, { title: '바뀜', width: 120, render: (_, r) => ago(r.updated_at) }]} />
+        columns={[{ title: 'Repository', dataIndex: 'full_name' }, { title: 'Description', dataIndex: 'description' }, { title: 'Updated', width: 120, render: (_, r) => ago(r.updated_at) }]} />
     </Box>
   );
 }

@@ -74,7 +74,7 @@ public class UserAdminController {
                 if (p.items().size() < 50) break;
             }
         } catch (GiteaException e) {
-            giteaError = e.getMessage() == null ? "Gitea 를 읽지 못했습니다(" + e.status() + ")" : e.getMessage();
+            giteaError = e.getMessage() == null ? "Could not read from Gitea (" + e.status() + ")" : e.getMessage();
         }
         List<UserView> out = new ArrayList<>();
         for (UserAdminMapper.Row r : users.list()) {
@@ -99,8 +99,8 @@ public class UserAdminController {
     public UserView create(@RequestBody CreateRequest in) {
         String actor = admin.require();
         String login = in.loginName() == null ? "" : in.loginName().strip().toLowerCase();
-        if (!LOGIN.matcher(login).matches()) throw bad("E_LOGIN_NAME", "로그인 아이디는 영문 소문자·숫자·. _ - @ 로 2~100자입니다.");
-        if (users.loginTaken(login) > 0) throw bad("E_LOGIN_TAKEN", "이미 있는 로그인 아이디입니다.");
+        if (!LOGIN.matcher(login).matches()) throw bad("E_LOGIN_NAME", "Login ID must be 2-100 characters: lowercase letters, digits, '.', '_', '-', '@'.");
+        if (users.loginTaken(login) > 0) throw bad("E_LOGIN_TAKEN", "This login ID is already taken.");
         String source = "LOCAL".equals(in.source()) ? "LOCAL" : "AD";
         String giteaName = checkGitea(in.giteaUsername(), -1);
         String email = checkEmail(in.email());
@@ -150,22 +150,22 @@ public class UserAdminController {
         }
         if (in.roles() != null) {
             if (self && roles(r.roles()).contains("PORTAL_ADMIN") && !in.roles().contains("PORTAL_ADMIN")) {
-                throw bad("E_SELF", "자기 자신의 포털 관리자 역할은 뺄 수 없습니다.");
+                throw bad("E_SELF", "You can't remove your own portal admin role.");
             }
             setRoles(id, in.roles());
             changed.add("roles");
         }
         Boolean prohibit = null;
         if (in.status() != null && !in.status().equals(r.status())) {
-            if (!Set.of("ACTIVE", "INACTIVE").contains(in.status())) throw bad("E_STATUS", "상태는 ACTIVE 또는 INACTIVE 입니다.");
-            if (self) throw bad("E_SELF", "자기 자신은 사용 중지할 수 없습니다.");
-            if (r.giteaUsername() == null) throw bad("E_NO_GITEA", "가입 대기 사용자는 먼저 승인하세요.");
+            if (!Set.of("ACTIVE", "INACTIVE").contains(in.status())) throw bad("E_STATUS", "Status must be ACTIVE or INACTIVE.");
+            if (self) throw bad("E_SELF", "You can't deactivate yourself.");
+            if (r.giteaUsername() == null) throw bad("E_NO_GITEA", "Approve this pending user first.");
             users.setStatus(id, in.status());
             prohibit = "INACTIVE".equals(in.status());
             changed.add("status");
         }
         if (in.password() != null && !in.password().isEmpty()) {
-            if (!"LOCAL".equals(r.source())) throw bad("E_NOT_LOCAL", "AD 사용자의 비밀번호는 AD 에서 바꿉니다.");
+            if (!"LOCAL".equals(r.source())) throw bad("E_NOT_LOCAL", "AD users change their password in AD.");
             users.setPassword(id, encoder.encode(checkPassword(in.password())));
             changed.add("password");
         }
@@ -210,7 +210,7 @@ public class UserAdminController {
     private void setRoles(long id, List<String> roles) {
         users.clearRoles(id);
         for (String r : nn(roles)) {
-            if (!ROLES.contains(r)) throw bad("E_ROLE", "모르는 역할: " + r);
+            if (!ROLES.contains(r)) throw bad("E_ROLE", "Unknown role: " + r);
             users.addRole(id, r);
         }
     }
@@ -218,21 +218,21 @@ public class UserAdminController {
     private String checkGitea(String name, long exceptId) {
         String n = name == null ? "" : name.strip();
         if (!GITEA.matcher(n).matches() || n.contains("..") || RESERVED.contains(n.toLowerCase())) {
-            throw bad("E_GITEA_NAME", "Gitea 아이디는 영문·숫자·. _ - 로 2~40자이고 예약어(admin 등)가 아니어야 합니다.");
+            throw bad("E_GITEA_NAME", "Gitea username must be 2-40 characters of letters, digits, '.', '_', '-' and can't be a reserved name (such as admin).");
         }
-        if (users.giteaTaken(n, exceptId) > 0) throw bad("E_GITEA_TAKEN", "다른 사용자가 쓰는 Gitea 아이디입니다.");
+        if (users.giteaTaken(n, exceptId) > 0) throw bad("E_GITEA_TAKEN", "This Gitea username is already used by another user.");
         return n;
     }
 
     private static String checkEmail(String email) {
         String e = email == null ? "" : email.strip();
-        if (!EMAIL.matcher(e).matches() || e.length() > 200) throw bad("E_EMAIL", "이메일 형식이 올바르지 않습니다.");
+        if (!EMAIL.matcher(e).matches() || e.length() > 200) throw bad("E_EMAIL", "Invalid email address.");
         return e;
     }
 
     private static String checkPassword(String pw) {
         if (pw == null || pw.length() < 10 || pw.length() > 72 || !pw.matches(".*[A-Za-z].*") || !pw.matches(".*[0-9].*")) {
-            throw bad("E_PASSWORD", "비밀번호는 영문·숫자를 섞어 10~72자로 정하세요.");
+            throw bad("E_PASSWORD", "Password must be 10-72 characters and include both letters and digits.");
         }
         return pw;
     }
@@ -248,7 +248,7 @@ public class UserAdminController {
 
     private UserAdminMapper.Row must(long id) {
         UserAdminMapper.Row r = users.find(id);
-        if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "사용자가 없습니다.");
+        if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "User not found.");
         return r;
     }
 

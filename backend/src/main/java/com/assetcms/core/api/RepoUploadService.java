@@ -79,7 +79,7 @@ public class RepoUploadService {
     }
 
     public Result upload(GiteaClient.Calls g, String owner, String repo, List<MultipartFile> files, List<String> paths, Options o) {
-        if (files == null || files.isEmpty()) throw bad("E_NO_FILES", "올릴 파일을 고르세요.");
+        if (files == null || files.isEmpty()) throw bad("E_NO_FILES", "Choose files to upload.");
         String base = "/repos/" + owner + "/" + repo;
         JsonNode info = g.get(base);
         boolean empty = info.path("empty").asBoolean(false);
@@ -87,13 +87,13 @@ public class RepoUploadService {
         String branch;
         String newBranch = blank(o.newBranch()) ? null : o.newBranch().strip();
         if (empty) {
-            if (newBranch != null) throw bad("E_EMPTY_REPO", "빈 저장소에는 기본 브랜치(" + defaultBranch + ")에 최초 원본으로 올립니다.");
+            if (newBranch != null) throw bad("E_EMPTY_REPO", "An empty repository only accepts the initial upload on the default branch (" + defaultBranch + ").");
             branch = defaultBranch;
         } else {
             branch = RepoNames.ref(o.branch());
-            if (branch == null) throw bad("E_BRANCH", "올릴 브랜치를 고르세요.");
+            if (branch == null) throw bad("E_BRANCH", "Choose a branch to upload to.");
             if (newBranch != null && (!BranchController.NEW_BRANCH.matcher(newBranch).matches() || newBranch.contains(".."))) {
-                throw bad("E_BRANCH_NAME", "새 브랜치 이름은 feature/·fix/·hotfix/·release/ 로 시작하고 영문·숫자·. _ - 만 씁니다.");
+                throw bad("E_BRANCH_NAME", "New branch name must start with feature/, fix/, hotfix/ or release/ and contain only letters, digits, '.', '_', '-'.");
             }
         }
         String dir = RepoNames.path(o.dir());
@@ -125,7 +125,7 @@ public class RepoUploadService {
                 }
             }
             items = place(items, dir, o.stripTop(), warnings);
-            if (items.isEmpty()) throw bad("E_NO_FILES", "올릴 파일이 없습니다." + (warnings.isEmpty() ? "" : " " + String.join(" / ", warnings)));
+            if (items.isEmpty()) throw bad("E_NO_FILES", "No files to upload." + (warnings.isEmpty() ? "" : " " + String.join(" / ", warnings)));
 
             Map<String, String> existing = empty ? Map.of() : tree(g, base, branch);
             String algo = existing.values().stream().findFirst().filter(s -> s.length() == 64).isPresent() ? "SHA-256" : "SHA-1";
@@ -139,7 +139,7 @@ public class RepoUploadService {
                 else changed.add(it);
             }
             if (changed.isEmpty()) {
-                return new Result(branch, false, false, 0, unchanged, List.of(), add(warnings, "바뀐 파일이 없어 커밋하지 않았습니다."), zipSha);
+                return new Result(branch, false, false, 0, unchanged, List.of(), add(warnings, "No files changed, so nothing was committed."), zipSha);
             }
 
             // 2회차: 약 24MB 씩 커밋
@@ -153,7 +153,7 @@ public class RepoUploadService {
             }
             chunks.add(cur);
 
-            String msg = blank(o.message()) ? (empty ? "최초 원본 올리기" : "파일 올리기") : o.message().strip();
+            String msg = blank(o.message()) ? (empty ? "Initial upload" : "Upload files") : o.message().strip();
             List<String> commits = new ArrayList<>();
             String target = newBranch != null ? newBranch : branch;
             for (int i = 0; i < chunks.size(); i++) {
@@ -182,7 +182,7 @@ public class RepoUploadService {
             }
             return new Result(target, newBranch != null, empty, changed.size(), unchanged, commits, warnings, zipSha);
         } catch (IOException e) {
-            throw bad("E_UPLOAD_READ", "올린 파일을 읽지 못했습니다: " + e.getMessage());
+            throw bad("E_UPLOAD_READ", "Could not read the uploaded file: " + e.getMessage());
         } finally {
             for (int i = closers.size() - 1; i >= 0; i--) {
                 try { closers.get(i).close(); } catch (Exception ignored) { /* 임시 파일 정리 실패는 무시 */ }
@@ -205,16 +205,16 @@ public class RepoUploadService {
             String fileName = p.substring(p.lastIndexOf('/') + 1);
             if (p.startsWith("__MACOSX/") || JUNK.contains(fileName)) continue;
             for (String seg : p.split("/")) {
-                if (seg.equals(".git")) throw bad("E_UPLOAD_GIT", ".git 폴더는 올릴 수 없습니다. 이력까지 옮기려면 git push 를 쓰세요: " + p);
+                if (seg.equals(".git")) throw bad("E_UPLOAD_GIT", "The .git folder can't be uploaded. Use git push to bring history along: " + p);
             }
-            if (p.startsWith("/") || p.matches("^[A-Za-z]:.*")) throw bad("E_UPLOAD_PATH", "절대 경로는 올릴 수 없습니다: " + p);
+            if (p.startsWith("/") || p.matches("^[A-Za-z]:.*")) throw bad("E_UPLOAD_PATH", "Absolute paths can't be uploaded: " + p);
             String full = dir.isEmpty() ? p : dir + "/" + p;
             full = RepoNames.path(full);
-            if (SECRET_LIKE.matcher(full).find()) { skippedSecret++; warnings.add("비밀값으로 보여 올리지 않음: " + full); continue; }
-            if (!seen.add(full)) throw bad("E_UPLOAD_DUP", "같은 경로가 두 번 있습니다: " + full);
+            if (SECRET_LIKE.matcher(full).find()) { skippedSecret++; warnings.add("Skipped (looks like a secret): " + full); continue; }
+            if (!seen.add(full)) throw bad("E_UPLOAD_DUP", "Duplicate path: " + full);
             Item src = in.get(i);
             if (src.size() > maxFileBytes) {
-                throw bad("E_UPLOAD_FILE_TOO_BIG", full + " 이(가) " + (maxFileBytes >> 20) + "MB 를 넘습니다. 큰 바이너리는 저장소에 넣지 않습니다.");
+                throw bad("E_UPLOAD_FILE_TOO_BIG", full + " is larger than " + (maxFileBytes >> 20) + " MB. Don't put large binaries in the repository.");
             }
             total += src.size();
             String fp = full;
@@ -224,10 +224,10 @@ public class RepoUploadService {
                 public InputStream open() throws IOException { return src.open(); }
             });
         }
-        if (out.size() > maxFiles) throw bad("E_UPLOAD_TOO_MANY", "파일이 " + maxFiles + "개를 넘습니다(" + out.size() + "개).");
-        if (total > maxBytes) throw bad("E_UPLOAD_TOO_BIG", "풀린 크기가 " + (maxBytes >> 20) + "MB 를 넘습니다.");
-        if (top != null) warnings.add(0, "압축 안 최상위 폴더 '" + top + "/' 를 벗기고 올렸습니다.");
-        if (skippedSecret > 0) warnings.add("비밀값으로 보이는 파일 " + skippedSecret + "개는 올리지 않았습니다. 필요하면 비밀값 관리로 넣으세요.");
+        if (out.size() > maxFiles) throw bad("E_UPLOAD_TOO_MANY", "Too many files: " + out.size() + " (limit " + maxFiles + ").");
+        if (total > maxBytes) throw bad("E_UPLOAD_TOO_BIG", "Extracted size exceeds " + (maxBytes >> 20) + " MB.");
+        if (top != null) warnings.add(0, "Removed the top-level folder '" + top + "/' from the archive paths.");
+        if (skippedSecret > 0) warnings.add("Skipped " + skippedSecret + " file(s) that look like secrets. Store them as secrets if needed.");
         return out;
     }
 
@@ -251,9 +251,9 @@ public class RepoUploadService {
         while (en.hasMoreElements()) {
             ZipEntry e = en.nextElement();
             if (e.isDirectory()) continue;
-            if (items.size() >= maxFiles) throw bad("E_UPLOAD_TOO_MANY", "압축 안 파일이 " + maxFiles + "개를 넘습니다.");
+            if (items.size() >= maxFiles) throw bad("E_UPLOAD_TOO_MANY", "The archive has more than " + maxFiles + " files.");
             long size = e.getSize();
-            if (size < 0) throw bad("E_UPLOAD_ZIP", "압축 항목 크기를 알 수 없습니다: " + e.getName());
+            if (size < 0) throw bad("E_UPLOAD_ZIP", "Unknown archive entry size: " + e.getName());
             items.add(new Item() {
                 public String path() { return e.getName(); }
                 public long size() { return size; }
@@ -275,7 +275,7 @@ public class RepoUploadService {
                 if (z != null) z.close();
             }
         }
-        throw bad("E_UPLOAD_ZIP", "zip 파일이 아니거나 깨졌습니다(파일 이름은 UTF-8 또는 CP949 만 읽습니다).");
+        throw bad("E_UPLOAD_ZIP", "Not a valid zip file, or it is corrupted (file names must be UTF-8 or CP949).");
     }
 
     /** 대상 브랜치의 파일 경로 → blob sha. 트리가 크면 쪽으로 나눠 읽는다. */
@@ -300,14 +300,14 @@ public class RepoUploadService {
             for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
             return HexFormat.of().formatHex(md.digest());
         } catch (IOException | NoSuchAlgorithmException e) {
-            throw bad("E_UPLOAD_READ", "파일을 읽지 못했습니다: " + it.path());
+            throw bad("E_UPLOAD_READ", "Could not read file: " + it.path());
         }
     }
 
     private static byte[] readAll(Item it) throws IOException {
         try (InputStream in = it.open()) {
             byte[] b = in.readAllBytes();
-            if (b.length != it.size()) throw new IOException("크기가 맞지 않습니다: " + it.path());
+            if (b.length != it.size()) throw new IOException("Size mismatch: " + it.path());
             return b;
         }
     }
@@ -334,13 +334,13 @@ public class RepoUploadService {
 
         @Override public int read() throws IOException {
             int b = in.read();
-            if (b >= 0 && ++read > limit) throw new IOException("선언 크기보다 큽니다: " + name);
+            if (b >= 0 && ++read > limit) throw new IOException("Larger than the declared size: " + name);
             return b;
         }
 
         @Override public int read(byte[] b, int off, int len) throws IOException {
             int n = in.read(b, off, len);
-            if (n > 0 && (read += n) > limit) throw new IOException("선언 크기보다 큽니다: " + name);
+            if (n > 0 && (read += n) > limit) throw new IOException("Larger than the declared size: " + name);
             return n;
         }
 

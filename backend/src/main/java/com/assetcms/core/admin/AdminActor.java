@@ -20,7 +20,7 @@ public class AdminActor {
 
     public String require() {
         CurrentUser u = current.get();
-        if (!u.roles().contains("PORTAL_ADMIN")) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "권한이 없습니다.");
+        if (!u.roles().contains("PORTAL_ADMIN")) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "You don't have permission to do this.");
         return u.loginName();
     }
 }

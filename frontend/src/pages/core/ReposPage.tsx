@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Input, Space, Table } from 'antd';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { isPortalAdmin, useSession } from '../../store/session';
 import { GreenButton } from '../../theme';
@@ -21,7 +21,9 @@ export default function ReposPage() {
   const { systemId, user } = useSession();
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<{ systemId: string; giteaOrg: string }[]>('/systems') });
   const org = systems.data?.find((s) => s.systemId === systemId)?.giteaOrg;
-  const [q, setQ] = useState('');
+  const [sp] = useSearchParams();
+  const [q, setQ] = useState(sp.get('q') ?? '');
+  useEffect(() => { setQ(sp.get('q') ?? ''); setPage(1); }, [sp]);
   const [page, setPage] = useState(1);
   const params = new URLSearchParams({ page: String(page), limit: '20' });
   if (q) params.set('q', q);
@@ -32,8 +34,8 @@ export default function ReposPage() {
   return (
     <>
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Input.Search placeholder="저장소 검색" allowClear onSearch={(v) => { setQ(v); setPage(1); }} style={{ width: 320 }} />
-        {isPortalAdmin(user) && <GreenButton onClick={() => nav('/repos/new')}>새 저장소</GreenButton>}
+        <Input.Search key={q} defaultValue={q} placeholder="Find a repository…" allowClear onSearch={(v) => { setQ(v); setPage(1); }} style={{ width: 320 }} />
+        {isPortalAdmin(user) && <GreenButton onClick={() => nav('/repos/new')}>New</GreenButton>}
       </Space>
       {repos.isError && <Alert type="error" message={(repos.error as Error).message} style={{ marginBottom: 16 }} />}
       <Table<Repo>
@@ -43,10 +45,10 @@ export default function ReposPage() {
         pagination={{ current: page, pageSize: 20, total: repos.data?.total, onChange: setPage }}
         onRow={(r) => ({ onClick: () => nav(`/repos/${r.full_name}`), style: { cursor: 'pointer' } })}
         columns={[
-          { title: '저장소', dataIndex: 'full_name' },
-          { title: '설명', dataIndex: 'description' },
-          { title: '기본 브랜치', dataIndex: 'default_branch', width: 120 },
-          { title: '바뀐 시각', dataIndex: 'updated_at', width: 200, render: (v: string) => fmtTime(v) },
+          { title: 'Repository', dataIndex: 'full_name' },
+          { title: 'Description', dataIndex: 'description' },
+          { title: 'Default branch', dataIndex: 'default_branch', width: 120 },
+          { title: 'Updated', dataIndex: 'updated_at', width: 200, render: (v: string) => fmtTime(v) },
         ]}
       />
     </>
