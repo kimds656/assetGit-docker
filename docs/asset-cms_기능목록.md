@@ -167,7 +167,7 @@
 |---|---|---|---|---|
 | 7-1 | `db-pr` | PR 마다 | 구현 | CI 스키마: 적용 → INVALID → 되돌리기 → 재적용 → 원상복구, 공용 원문 대조 |
 | 7-2 | `db-deploy-dev` | `dev` 병합 | 구현 | 기준 스키마 적용(저장소 밖 변경이면 멈춤) → 공용 반영 → 개인 계정 권한 |
-| 7-3 | `db-admin` | `db/admin` 병합 | 구현 | 관리 스크립트 + `@work-op sync·reload·rebuild` |
+| 7-3 | `db-admin` | `db/admin` 병합 | 구현 | 관리 스크립트 + `@work-op sync·reload·rebuild·clone`(처음 복제, `db/config/data-rules.txt`) |
 | 7-4 | `db-work-compare` | 화면 "원본과 비교" | 구현 | 기준 ↔ 공용 표·열·코드 차이 |
 | 7-5 | `db-prod-snapshot` | 운용 재적재 요청 병합 | 구현 | 운용 반출(가림) → 적재용 → 기준 → 공용, 시퀀스 맞춤 |
 | 7-6 | 가림 규칙 `db/config/masking.txt` (FIXED·PARTIAL·PHONE·EMAIL·NULL) | 반출 때 | 구현 | 대상 열 목록은 개인정보 담당 확정 필요 |

@@ -62,7 +62,8 @@ public class DbWorkRequestController {
     /**
      * op: SYNC(원본에만 있는 표·열 추가, 코드 원문 맞춤) | RELOAD(데이터 재적재, tables 가 비면 제외 목록을 뺀 전체)
      * | SNAPSHOT(운용 DB → 개발 DB → 공용 전체 재적재, 결정 R1~R5)
-     * | REBUILD(공용 다시 채우기: 동기화 + 전체 재적재) | REBUILD_CI(CI 스키마 다시 채우기: 구조·코드만).
+     * | REBUILD(공용 다시 채우기: 동기화 + 전체 재적재) | REBUILD_CI(CI 스키마 다시 채우기: 구조·코드만)
+     * | CLONE(공용 처음 복제: 빈 스키마에 기준 스키마 통째로, 데이터는 db/config/data-rules.txt) | CLONE_CI(CI 처음 복제: 구조·코드만).
      */
     public record WorkInput(String systemId, String repo, String baseBranch, String op, List<String> tables, String reason) {}
 
@@ -72,7 +73,7 @@ public class DbWorkRequestController {
         String actor = admin.require();
         SystemRow sys = system(in.systemId());
         String op = in.op() == null ? "" : in.op().toUpperCase(Locale.ROOT);
-        if (!OPS.contains(op)) throw bad("E_OP", "SYNC(동기화)·RELOAD(데이터 재적재)·SNAPSHOT(운용 데이터 재적재)·REBUILD(공용 다시 채우기)·REBUILD_CI(CI 다시 채우기) 중 고르세요.");
+        if (!OPS.contains(op)) throw bad("E_OP", "SYNC(동기화)·RELOAD(데이터 재적재)·SNAPSHOT(운용 데이터 재적재)·REBUILD(공용 다시 채우기)·REBUILD_CI(CI 다시 채우기)·CLONE(공용 처음 복제)·CLONE_CI(CI 처음 복제) 중 고르세요.");
         List<String> tables = tables(in.tables());
         if (!op.equals("RELOAD") && !tables.isEmpty()) throw bad("E_TABLES", "표를 고를 수 있는 것은 데이터 재적재뿐입니다(나머지는 제외 목록을 뺀 전체).");
         String reason = oneLine(in.reason());
@@ -84,6 +85,7 @@ public class DbWorkRequestController {
         String kind = switch (op) {
             case "SYNC" -> "work_sync"; case "RELOAD" -> "work_reload";
             case "REBUILD" -> "work_rebuild"; case "REBUILD_CI" -> "ci_rebuild";
+            case "CLONE" -> "work_clone"; case "CLONE_CI" -> "ci_clone";
             default -> "prod_snapshot";
         };
         String path = "db/admin/A" + stamp + "__" + kind + ".sql";
@@ -94,8 +96,10 @@ public class DbWorkRequestController {
             case "RELOAD" -> "공용 작업 스키마 데이터 재적재" + (tables.isEmpty() ? "(전체)" : "(" + tables.size() + "개 표)");
             case "REBUILD" -> "공용 작업 스키마 다시 채우기: 동기화 + 전체 재적재";
             case "REBUILD_CI" -> "CI 스키마 다시 채우기: 구조·코드";
+            case "CLONE" -> "공용 작업 스키마 처음 복제: 구조·코드 + 데이터 규칙";
+            case "CLONE_CI" -> "CI 스키마 처음 복제: 구조·코드";
             default -> "운용 데이터 재적재: 운용 → 기준 → 공용";
-        } + " (" + (op.startsWith("REBUILD") ? "REBUILD" : op) + ")";
+        } + " (" + (op.startsWith("REBUILD") ? "REBUILD" : op.startsWith("CLONE") ? "CLONE" : op) + ")";
         Map<String, Object> out = commitAndPr(sys, repo, base, branch, title, workPrBody(op, tables, reason, path),
                 List.of(file(path, body)), "DB 관리: 공용 작업 스키마 " + op);
         audit.record(actor, "DB_WORK_REQUEST", sys.systemId(), sys.giteaOrg() + "/" + repo + "#" + out.get("pullNumber"),
@@ -107,12 +111,14 @@ public class DbWorkRequestController {
         return out;
     }
 
-    static final java.util.Set<String> OPS = java.util.Set.of("SYNC", "RELOAD", "SNAPSHOT", "REBUILD", "REBUILD_CI");
+    static final java.util.Set<String> OPS = java.util.Set.of("SYNC", "RELOAD", "SNAPSHOT", "REBUILD", "REBUILD_CI", "CLONE", "CLONE_CI");
 
     static String impact(String op) {
         return switch (op) {
             case "REBUILD" -> "영향: 공용 작업 스키마에 원본의 표·열·코드를 맞춘 뒤 시험 데이터를 모두 지우고 기준 스키마 데이터로 다시 채웁니다.";
             case "REBUILD_CI" -> "영향: PR 검증(db-pr)용 CI 스키마의 구조·코드를 원본에 맞춥니다. 실행 중에는 PR 검증이 실패할 수 있습니다.";
+            case "CLONE" -> "영향: 빈 공용 작업 스키마에 기준 스키마의 표·인덱스·시퀀스·뷰·코드·동의어를 만들고 데이터 규칙(db/config/data-rules.txt)대로 데이터를 넣습니다. 오래 걸릴 수 있습니다.";
+            case "CLONE_CI" -> "영향: 빈 CI 스키마에 기준 스키마의 구조·코드를 만듭니다(데이터 없음). 끝나기 전에는 PR 검증(db-pr)이 실패합니다.";
             case "SYNC" -> "영향: 공용 작업 스키마에 원본의 표·열이 더해지고, 원문이 다른 공용 코드가 원본 것으로 바뀝니다.";
             case "RELOAD" -> "영향: 공용 작업 스키마의 시험 데이터가 지워지고 기준 스키마 데이터로 바뀝니다.";
             default -> "영향: 기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 운용 데이터(가림 처리)로 바뀝니다. 업무 외 시간에 실행하세요.";
@@ -120,6 +126,16 @@ public class DbWorkRequestController {
     }
 
     static String workScript(String op, List<String> tables, String reason, String actor) {
+        if (op.startsWith("CLONE")) {
+            boolean ci = op.equals("CLONE_CI");
+            return "-- " + (ci ? "CI 스키마" : "공용 작업 스키마") + " 처음 복제 요청 (asset-cms, 요청자 " + actor + ")\n"
+                    + "-- 사유: " + reason + "\n"
+                    + "-- 이 파일에는 실행할 SQL 이 없다. 아래 지시를 db-admin 워크플로의 db 도구가 읽어 관리 계정으로 실행한다.\n"
+                    + "--   대상 스키마에 표가 있으면 하지 않는다(맞추기는 다시 채우기).\n"
+                    + "--   시퀀스 → 표(제약) → " + (ci ? "" : "데이터(db/config/data-rules.txt: ALL·WHERE 만) → ") + "인덱스 → 외래키 → 뷰 → 코드 → 동의어 → 다시 컴파일.\n"
+                    + "--   DB 링크·라이브러리·권한은 복제하지 않는다(실행 결과에 목록).\n"
+                    + "-- @work-op clone " + (ci ? "CI" : "WORK") + "\n";
+        }
         if (op.equals("SNAPSHOT")) {
             return "-- 운용 데이터 재적재 요청 (asset-cms, 요청자 " + actor + ")\n"
                     + "-- 사유: " + reason + "\n"
@@ -151,6 +167,21 @@ public class DbWorkRequestController {
 
     static String workPrBody(String op, List<String> tables, String reason, String path) {
         if (op.equals("SNAPSHOT")) return snapshotPrBody(reason, path);
+        if (op.startsWith("CLONE")) {
+            boolean ci = op.equals("CLONE_CI");
+            return "asset-cms 의 **" + (ci ? "CI 스키마" : "공용 작업 스키마") + " 처음 복제 요청**입니다.\n\n"
+                    + "| 항목 | 값 |\n|---|---|\n| 사유 | " + reason + " |\n| 요청 파일 | `" + path + "` |\n"
+                    + (ci ? "| 데이터 | 넣지 않음(구조·코드만) |\n\n" : "| 데이터 규칙 | `db/config/data-rules.txt` (없으면 실행하지 않음) |\n\n")
+                    + "### 병합 뒤\n`db-admin` 워크플로가 관리 계정으로 실행합니다: 시퀀스 → 표(제약) → "
+                    + (ci ? "" : "데이터 → ") + "인덱스 → 외래키 → 뷰 → 코드(원문) → 동의어 → 다시 컴파일. 실패한 오브젝트는 모아서 실행 기록에 남깁니다.\n\n"
+                    + "### 영향\n" + impact(op).replace("영향: ", "- ") + "\n"
+                    + "- 대상 스키마에 표가 하나라도 있으면 실행하지 않습니다(맞추기는 '다시 채우기').\n"
+                    + "- 테이블스페이스 절은 빼고 대상 계정의 기본 테이블스페이스에 만듭니다(DB 가 변형 설정을 지원하지 않으면 원본 절 그대로).\n"
+                    + "- DB 링크·라이브러리·권한(GRANT)은 복제하지 않습니다. 실행 결과의 목록을 보고 db/admin 요청으로 만듭니다.\n\n"
+                    + "### 검토할 것 (DBA)\n- [ ] 실행 시각(업무 시간 피하기)\n"
+                    + (ci ? "" : "- [ ] `db/config/data-rules.txt`: 큰 표·LOB 표는 NONE 또는 WHERE, 백업 표는 SKIP\n- [ ] 대상 테이블스페이스 여유(실행 기록 첫머리에 데이터 크기 추정)\n- [ ] 원본 데이터에 개인정보가 있으면 가림 처리 여부\n")
+                    + "- [ ] 관리 계정 권한: 원본 읽기, 대상에 CREATE ANY TABLE·INDEX·SEQUENCE·VIEW·PROCEDURE·SYNONYM, SELECT_CATALOG_ROLE(DBMS_METADATA)\n";
+        }
         if (op.startsWith("REBUILD")) {
             boolean ci = op.equals("REBUILD_CI");
             return "asset-cms 의 **" + (ci ? "CI 스키마" : "공용 작업 스키마") + " 다시 채우기 요청**입니다.\n\n"

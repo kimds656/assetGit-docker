@@ -38,9 +38,10 @@ public final class Main {
                       병합된 변경을 기준 스키마·운영에 넣는다. 적용 전 대조(저장소 밖 변경이면 멈춤).
               admin   --from <커밋> [--to <커밋>] --target DB_ADMIN [--dry-run]
                       db/admin/A… 실행. ${이름} 자리는 환경변수에서 채운다.
-                      파일에 "-- @work-op sync" / "-- @work-op reload ALL|표,표" / "-- @work-op rebuild WORK|CI" 가 있으면
+                      파일에 "-- @work-op sync" / "-- @work-op reload ALL|표,표" / "-- @work-op rebuild WORK|CI" / "-- @work-op clone WORK|CI" 가 있으면
                       공용 작업 스키마 동기화(원본에만 있는 표·열 추가, 코드 원문 맞춤) / 데이터 재적재(원본 → 공용) /
-                      다시 채우기(동기화 + 전체 재적재, CI 는 동기화만 — DB_CI_SCHEMA_MAP)를 이어서 한다.
+                      다시 채우기(동기화 + 전체 재적재, CI 는 동기화만 — DB_CI_SCHEMA_MAP) /
+                      처음 복제(빈 스키마에 통째로, 데이터는 db/config/data-rules.txt — Oracle 계열)를 이어서 한다.
               schema-diff [--target DB_ADMIN]
                       원본(DB_DEV_SCHEMA_MAP, 없으면 ICAM=ICAM) ↔ 공용(DB_WORK_SCHEMA_MAP) 표·열·코드 비교(읽기만).
               snapshot-export --target DB_PROD --dir <폴더>

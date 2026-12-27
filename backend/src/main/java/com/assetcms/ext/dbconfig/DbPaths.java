@@ -52,7 +52,7 @@ public final class DbPaths {
         if (path.startsWith("db/seed/")) return new DbFile(path, Kind.SEED, null, null, false, path.matches("^db/seed/R__[A-Za-z0-9_]+\\.sql$"));
         if (path.startsWith("db/tests/")) return new DbFile(path, Kind.TEST, null, null, false, TEST.matcher(path).matches());
         if (path.startsWith("db/meta/")) return new DbFile(path, Kind.META, null, null, false, true);
-        if (path.startsWith("db/config/")) return new DbFile(path, Kind.CONFIG, null, null, false, path.matches("^db/config/(masking|reload-exclude)\\.txt$"));
+        if (path.startsWith("db/config/")) return new DbFile(path, Kind.CONFIG, null, null, false, path.matches("^db/config/(masking|reload-exclude|data-rules)\\.txt$"));
         if (path.equals("db/README.md")) return null;
         return new DbFile(path, Kind.OTHER, null, null, false, false);
     }

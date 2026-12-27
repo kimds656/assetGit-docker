@@ -30,7 +30,9 @@ final class DictInspector {
         NEEDED.put("ALL_OBJECTS", List.of("OWNER", "OBJECT_NAME", "OBJECT_TYPE", "STATUS", "LAST_DDL_TIME"));
         NEEDED.put("ALL_SOURCE", List.of("OWNER", "NAME", "TYPE", "LINE", "TEXT"));
         NEEDED.put("ALL_ERRORS", List.of("OWNER", "NAME", "TYPE", "LINE", "POSITION", "TEXT", "SEQUENCE"));
-        NEEDED.put("ALL_TABLES", List.of("OWNER", "TABLE_NAME"));
+        NEEDED.put("ALL_TABLES", List.of("OWNER", "TABLE_NAME", "TEMPORARY"));
+        NEEDED.put("ALL_INDEXES", List.of("OWNER", "INDEX_NAME", "TABLE_NAME", "INDEX_TYPE"));
+        NEEDED.put("ALL_VIEWS", List.of("OWNER", "VIEW_NAME"));
         NEEDED.put("ALL_TAB_COLUMNS", List.of("OWNER", "TABLE_NAME", "COLUMN_NAME", "DATA_TYPE", "DATA_LENGTH", "DATA_PRECISION", "DATA_SCALE", "NULLABLE", "COLUMN_ID"));
         NEEDED.put("ALL_CONSTRAINTS", List.of("OWNER", "TABLE_NAME", "CONSTRAINT_NAME", "CONSTRAINT_TYPE", "STATUS"));
         NEEDED.put("ALL_SEQUENCES", List.of("SEQUENCE_OWNER", "SEQUENCE_NAME", "INCREMENT_BY", "LAST_NUMBER"));
@@ -39,7 +41,7 @@ final class DictInspector {
         NEEDED.put("ALL_USERS", List.of("USERNAME"));
         NEEDED.put("USER_TAB_PRIVS_MADE", List.of("GRANTEE", "TABLE_NAME", "PRIVILEGE"));
     }
-    static final List<String> DDL_TYPES = List.of("TABLE", "INDEX", "SEQUENCE", "VIEW");
+    static final List<String> DDL_TYPES = List.of("TABLE", "INDEX", "SEQUENCE", "VIEW", "SYNONYM");
 
     record View(String view, boolean ok, List<String> missing, List<String> columns, String error) {}
     record Ddl(String type, boolean ok, String head) {}
@@ -100,6 +102,7 @@ final class DictInspector {
             case "TABLE" -> "SELECT TABLE_NAME FROM ALL_TABLES WHERE OWNER = ? AND ROWNUM = 1";
             case "INDEX" -> "SELECT INDEX_NAME FROM ALL_INDEXES WHERE OWNER = ? AND INDEX_TYPE = 'NORMAL' AND ROWNUM = 1";
             case "SEQUENCE" -> "SELECT SEQUENCE_NAME FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = ? AND ROWNUM = 1";
+            case "SYNONYM" -> "SELECT OBJECT_NAME FROM ALL_OBJECTS WHERE OWNER = ? AND OBJECT_TYPE = 'SYNONYM' AND ROWNUM = 1";
             default -> "SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = ? AND ROWNUM = 1";
         };
         try {

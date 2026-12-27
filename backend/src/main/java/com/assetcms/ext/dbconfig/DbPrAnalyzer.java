@@ -97,7 +97,7 @@ public final class DbPrAnalyzer {
                         : new Finding(Level.ERROR, "이름 형식이 틀렸습니다: db/tests/<스키마>/<오브젝트 이름>.sql"));
                 case CONFIG -> {
                     dba = true;
-                    if (!d.wellFormed()) out.add(new Finding(Level.ERROR, "db/config 에는 masking.txt(가림 규칙)·reload-exclude.txt(재적재 제외 표)만 둡니다."));
+                    if (!d.wellFormed()) out.add(new Finding(Level.ERROR, "db/config 에는 masking.txt(가림 규칙)·reload-exclude.txt(재적재 제외 표)·data-rules.txt(처음 복제 데이터 규칙)만 둡니다."));
                     else out.add(new Finding(Level.INFO, "재적재 설정 변경(가림 규칙·제외 표): dba 팀 승인이 필요합니다."));
                 }
                 case META -> out.add(new Finding(Level.WARN, "db/meta 는 자동으로 만드는 폴더입니다. 손으로 고치지 않습니다."));

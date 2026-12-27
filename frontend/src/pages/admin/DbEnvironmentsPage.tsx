@@ -274,13 +274,15 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
   );
 }
 
-type WorkOp = 'SYNC' | 'RELOAD' | 'SNAPSHOT' | 'REBUILD' | 'REBUILD_CI';
+type WorkOp = 'SYNC' | 'RELOAD' | 'SNAPSHOT' | 'REBUILD' | 'REBUILD_CI' | 'CLONE' | 'CLONE_CI';
 const WORK_TITLE: Record<WorkOp, string> = {
   SYNC: '공용 작업 스키마 원본 동기화 요청',
   RELOAD: '공용 작업 스키마 데이터 재적재 요청',
   SNAPSHOT: '운용 데이터 재적재 요청 (운용 → 기준 → 공용)',
   REBUILD: '공용 작업 스키마 다시 채우기 요청 (동기화 + 전체 재적재)',
   REBUILD_CI: 'CI 스키마 다시 채우기 요청 (구조·코드)',
+  CLONE: '공용 작업 스키마 처음 복제 요청 (빈 스키마)',
+  CLONE_CI: 'CI 스키마 처음 복제 요청 (빈 스키마, 구조·코드)',
 };
 interface WorkReq { repo: string; op: WorkOp; tables: string[]; reason: string; baseBranch: string }
 interface WorkCreated { repo: string; pullNumber: number; branch: string }
@@ -323,6 +325,8 @@ function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
           <Button danger type="dashed" disabled={!repo} onClick={() => { setOpen('SNAPSHOT'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>운용 데이터 재적재 요청</Button>
           <Button danger disabled={!repo} onClick={() => { setOpen('REBUILD'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>공용 다시 채우기 요청</Button>
           <Button disabled={!repo} onClick={() => { setOpen('REBUILD_CI'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>CI 다시 채우기 요청</Button>
+          <Button type="dashed" disabled={!repo} onClick={() => { setOpen('CLONE'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>공용 처음 복제 요청</Button>
+          <Button type="dashed" disabled={!repo} onClick={() => { setOpen('CLONE_CI'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>CI 처음 복제 요청</Button>
         </Space>
       </Space>
       <Modal open={!!open} onCancel={close} destroyOnClose width={620}
@@ -338,6 +342,12 @@ function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
               <Alert type="error" showIcon style={{ marginBottom: 12 }} message="기준 스키마(개발 서버 웹)와 공용 작업 스키마의 데이터가 모두 운용 데이터로 바뀝니다."
                 description={<>운영 전용 실행기가 운용 DB 에서 <b>데이터만</b> 반출하고(구조는 옮기지 않음), 가림 규칙 <Typography.Text code>db/config/masking.txt</Typography.Text> 를 운영 서버 안에서 적용합니다.
                   제외 표는 <Typography.Text code>db/config/reload-exclude.txt</Typography.Text>. 시퀀스는 운용 값 이상으로 올립니다. 요청·병합·완료 때 형상관리 공지와 assetTalk 로 알립니다. 업무 외 시간에 병합하세요.</>} />
+            ) : open === 'CLONE' || open === 'CLONE_CI' ? (
+              <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+                message={open === 'CLONE' ? '빈 공용 작업 스키마에 기준 스키마를 통째로 만들고 데이터 규칙대로 데이터를 넣습니다.' : '빈 CI 스키마에 기준 스키마의 구조·코드를 만듭니다(데이터 없음).'}
+                description={<>스키마 만들기 요청으로 빈 스키마를 먼저 만든 뒤 한 번만 씁니다(표가 있으면 실행하지 않음 — 맞추기는 '다시 채우기').
+                  순서: 시퀀스 → 표(제약) → {open === 'CLONE' && <>데이터(<Typography.Text code>db/config/data-rules.txt</Typography.Text>, 없으면 실행 안 함) → </>}인덱스 → 외래키 → 뷰 → 코드 → 동의어 → 다시 컴파일.
+                  DB 링크·라이브러리·권한은 복제하지 않습니다. 먼저 관리 → DB 접속 정보 → 딕셔너리 점검으로 DDL 추출이 되는지 확인하세요.</>} />
             ) : open === 'REBUILD' || open === 'REBUILD_CI' ? (
               <Alert type={open === 'REBUILD' ? 'warning' : 'info'} showIcon style={{ marginBottom: 12 }}
                 message={open === 'REBUILD' ? '공용 작업 스키마를 원본에 맞추고 시험 데이터를 모두 원본 데이터로 다시 채웁니다.' : 'PR 검증용 CI 스키마의 구조·코드를 원본에 맞춥니다(데이터는 넣지 않음).'}

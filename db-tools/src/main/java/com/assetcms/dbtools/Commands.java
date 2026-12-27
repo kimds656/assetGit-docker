@@ -559,11 +559,22 @@ public final class Commands {
         }
     }
 
-    /** 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild). */
+    /** 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild·clone). */
     private boolean workOp(Connection c, WorkOps.Directive d) throws SQLException {
-        boolean ci = d.op().equals("rebuild") && d.tables().contains("CI");
+        boolean ci = (d.op().equals("rebuild") || d.op().equals("clone")) && d.tables().contains("CI");
         SchemaMap work = cfg.schemaMap(ci ? "DB_CI" : "DB_WORK");
         SchemaMap base = baseMap(work);
+        if (d.op().equals("clone")) {
+            DataRules rules = ci ? DataRules.structureOnly() : dataRules();
+            Clone cl = new Clone(c, report);
+            boolean ok = true;
+            for (String src : work.sources()) {
+                String from = base.target(src), to = work.target(src);
+                if (from == null || from.equals(to)) throw new ToolException("원본·" + (ci ? "CI" : "공용") + " 스키마 대응이 올바르지 않습니다.");
+                ok &= cl.run(from, to, base, work, rules, reloadExcludes());
+            }
+            return ok;
+        }
         WorkOps w = new WorkOps(c, report);
         boolean ok = true;
         for (String src : work.sources()) {
@@ -623,6 +634,13 @@ public final class Commands {
             report.info(null, "4/4 기준 → 공용 데이터 재적재");
             w.reload(baseSchema, workSchema, List.of(), exclude);
         }
+    }
+
+    /** 처음 복제 데이터 규칙. 없으면 하지 않는다(큰 DB 를 통째로 복사하지 않게). */
+    private DataRules dataRules() {
+        Path p = o.repo().resolve("db/config/data-rules.txt");
+        if (!Files.isRegularFile(p)) throw new ToolException("데이터 규칙 파일 db/config/data-rules.txt 가 없어 처음 복제를 하지 않습니다. 모두 구조만이면 \"* NONE\" 한 줄을 두세요.");
+        return DataRules.parse(str(Files.readAllBytesUnchecked(p)));
     }
 
     private Set<String> reloadExcludes() {

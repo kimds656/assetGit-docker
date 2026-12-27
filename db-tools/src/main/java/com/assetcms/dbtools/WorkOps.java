@@ -28,9 +28,10 @@ import java.util.regex.Pattern;
 public final class WorkOps {
     /**
      * 요청 파일 첫머리: "-- @work-op reload ALL" 또는 "-- @work-op reload TB_A,TB_B" 또는 "-- @work-op sync"
-     * 또는 "-- @work-op rebuild WORK|CI"(다시 채우기: sync 뒤 WORK 는 전체 재적재, CI 는 구조·코드만).
+     * 또는 "-- @work-op rebuild WORK|CI"(다시 채우기: sync 뒤 WORK 는 전체 재적재, CI 는 구조·코드만)
+     * 또는 "-- @work-op clone WORK|CI"(처음 복제: 빈 스키마에 기준 스키마를 통째로. WORK 는 데이터 규칙대로, CI 는 구조·코드만).
      */
-    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
+    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild|clone)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
     static final Set<String> CODE_TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE BODY", "TYPE", "TYPE BODY", "TRIGGER");
     static final Set<String> SKIP_TABLES = Set.of("DB_CHANGE_HISTORY");
 
@@ -40,10 +41,10 @@ public final class WorkOps {
         Matcher m = DIRECTIVE.matcher(text);
         if (!m.find()) return null;
         List<String> tables = new ArrayList<>();
-        if (m.group(1).equals("rebuild")) {
+        if (m.group(1).equals("rebuild") || m.group(1).equals("clone")) {
             String where = m.group(2) == null ? "WORK" : m.group(2);
             if (!where.equals("WORK") && !where.equals("CI")) return null;
-            return new Directive("rebuild", List.of(where));
+            return new Directive(m.group(1), List.of(where));
         }
         if (m.group(2) != null && !m.group(2).equals("ALL")) {
             for (String t : m.group(2).split(",")) if (!t.isBlank()) tables.add(t.strip());
@@ -110,6 +111,14 @@ public final class WorkOps {
             if (!a.containsKey(t) && !SKIP_TABLES.contains(t)) { n++; report.info(null, "표 " + t + " 는 공용에만 있습니다(병합 전 V 변경일 수 있음, 지우지 않음)."); }
         }
 
+        n += syncCode(src, dst, srcMap, dstMap, apply);
+        if (n == 0) report.ok(null, src + " 와 " + dst + " 의 표·열·코드가 같습니다.");
+        return n;
+    }
+
+    /** 코드 오브젝트 차이(apply 면 원본 원문으로 맞춤). 차이 수. */
+    int syncCode(String src, String dst, SchemaMap srcMap, SchemaMap dstMap, boolean apply) throws SQLException {
+        int n = 0;
         Catalog cat = new Catalog(c);
         Map<String, Set<String>> oa = codeObjects(src), ob = codeObjects(dst);
         Applier ap = apply ? new Applier(c, dstMap) : null;
@@ -134,7 +143,6 @@ public final class WorkOps {
         for (Map.Entry<String, Set<String>> e : ob.entrySet()) {
             if (!oa.containsKey(e.getKey())) report.info(null, e.getValue() + " " + e.getKey() + " 은 공용에만 있습니다(지우지 않음).");
         }
-        if (n == 0) report.ok(null, src + " 와 " + dst + " 의 표·열·코드가 같습니다.");
         return n;
     }
 
