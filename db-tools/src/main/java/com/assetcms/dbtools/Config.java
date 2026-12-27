@@ -77,6 +77,25 @@ public final class Config {
         return get(prefix + "_JDBC_URL") != null;
     }
 
+    /**
+     * 두 접속 묶음이 같은 서버(같은 DB)인지. 서버 배치는 asset-cms 의 DB 접속 정보(용도별 JDBC 주소)로 정한다.
+     * 주소의 매개변수(? ; 뒤)를 뺀 나머지가 같으면 같은 서버. 한쪽이 설정되지 않았으면 같은 서버로 본다(예전 한 서버 구성).
+     * 같은 서버를 다른 이름(IP·호스트명)으로 적으면 다른 서버로 보아 느린 방식으로 복사한다(틀려도 안전한 쪽).
+     */
+    public boolean sameServer(String a, String b) {
+        if (!has(a) || !has(b)) return true;
+        return serverKey(get(a + "_JDBC_URL")).equals(serverKey(get(b + "_JDBC_URL")));
+    }
+
+    static String serverKey(String url) {
+        String u = url.strip().toLowerCase(java.util.Locale.ROOT);
+        int cut = u.length();
+        for (char ch : new char[]{'?', ';'}) { int i = u.indexOf(ch); if (i >= 0) cut = Math.min(cut, i); }
+        u = u.substring(0, cut);
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u;
+    }
+
     /** 비밀번호는 toString 에 나오지 않는다. */
     public record Target(String prefix, String url, String user, String password, SchemaMap schemas) {
         @Override

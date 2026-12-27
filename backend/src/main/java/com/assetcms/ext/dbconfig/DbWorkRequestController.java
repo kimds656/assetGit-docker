@@ -180,7 +180,9 @@ public class DbWorkRequestController {
                     + "- DB 링크·라이브러리·권한(GRANT)은 복제하지 않습니다. 실행 결과의 목록을 보고 db/admin 요청으로 만듭니다.\n\n"
                     + "### 검토할 것 (DBA)\n- [ ] 실행 시각(업무 시간 피하기)\n"
                     + (ci ? "" : "- [ ] `db/config/data-rules.txt`: 큰 표·LOB 표는 NONE 또는 WHERE, 백업 표는 SKIP\n- [ ] 대상 테이블스페이스 여유(실행 기록 첫머리에 데이터 크기 추정)\n- [ ] 원본 데이터에 개인정보가 있으면 가림 처리 여부\n")
-                    + "- [ ] 관리 계정 권한: 원본 읽기, 대상에 CREATE ANY TABLE·INDEX·SEQUENCE·VIEW·PROCEDURE·SYNONYM, SELECT_CATALOG_ROLE(DBMS_METADATA)\n";
+                    + "- [ ] 관리 계정 권한: 원본 읽기, 대상에 CREATE ANY TABLE·INDEX·SEQUENCE·VIEW·PROCEDURE·SYNONYM, SELECT_CATALOG_ROLE(DBMS_METADATA)\n"
+                    + "- [ ] 서버 배치(관리 → DB 접속 정보): 개발 DB" + (ci ? "·CI 스키마" : "") + "가 관리 계정과 다른 서버면 db 도구가 읽어 넣으므로 오래 걸립니다."
+                    + " 그때 원본은 DB_DEV 계정(기준 스키마 읽기·SELECT_CATALOG_ROLE)" + (ci ? ", CI 는 DB_CI 계정(자기 스키마에 만들기)" : "") + "으로 접속합니다\n";
         }
         if (op.startsWith("REBUILD")) {
             boolean ci = op.equals("REBUILD_CI");

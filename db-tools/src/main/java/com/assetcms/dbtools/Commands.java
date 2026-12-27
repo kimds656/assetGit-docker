@@ -440,21 +440,45 @@ public final class Commands {
                 if (!r.ok()) { report.error(it.f().path(), r.message()); return; }
                 report.ok(it.f().path(), "실행 " + r.message());
                 WorkOps.Directive d = WorkOps.directive(it.text());
-                if (d != null && !workOp(c, d)) { report.error(it.f().path(), "공용 작업 스키마 " + d.op() + " 실패(위 내용 참고)"); return; }
+                if (d != null && !workOp(c, t.prefix(), d)) { report.error(it.f().path(), "공용 작업 스키마 " + d.op() + " 실패(위 내용 참고)"); return; }
             }
         }
     }
 
     // =============================================================== 공용 작업 스키마 운영
 
-    /** db schema-diff: 원본(기준 스키마) ↔ 공용 작업 스키마 표·열·코드 비교(읽기만). 관리 계정(DB_ADMIN)으로 두 스키마를 본다. */
+    /**
+     * db schema-diff: 원본(기준 스키마) ↔ 공용 작업 스키마 표·열·코드 비교(읽기만). 관리 계정(DB_ADMIN)으로 공용을,
+     * 개발 DB 가 다른 서버면 DB_DEV 접속으로 기준 스키마를 본다.
+     */
     public void schemaDiff() throws SQLException {
         Config.Target t = cfg.target(o.target() != null ? o.target() : "DB_ADMIN");
         SchemaMap work = cfg.schemaMap("DB_WORK");
         SchemaMap base = baseMap(work);
+        List<Connection> opened = new ArrayList<>();
         try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
-            WorkOps w = new WorkOps(c, report);
+            WorkOps w = new WorkOps(new Transfer(side("DB_DEV", t.prefix(), c, opened), c, report), report);
             for (String src : work.sources()) w.diff(base.target(src), work.target(src), base, work, false);
+        } finally {
+            closeAll(opened);
+        }
+    }
+
+    /**
+     * 관리 계정(admin 접속 묶음)과 같은 서버면 그 연결을, 다른 서버면 prefix 접속 묶음으로 따로 연결한다(따로 연 것은 opened 에 담아 부르는 쪽이 닫음).
+     * 서버 배치는 asset-cms DB 접속 정보의 JDBC 주소로 정해진다(Config.sameServer).
+     */
+    private Connection side(String prefix, String admin, Connection adminConn, List<Connection> opened) {
+        if (cfg.sameServer(admin, prefix)) return adminConn;
+        report.info(null, prefix + " 는 관리 계정(" + admin + ")과 다른 서버라 따로 접속합니다.");
+        Connection c = Jdbc.connect(cfg.target(prefix), cfg.get("DB_DRIVER_DIR"));
+        opened.add(c);
+        return c;
+    }
+
+    private static void closeAll(List<Connection> cs) {
+        for (Connection c : cs) {
+            try { c.close(); } catch (SQLException ignored) { }
         }
     }
 
@@ -559,14 +583,31 @@ public final class Commands {
         }
     }
 
-    /** 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild·clone). */
-    private boolean workOp(Connection c, WorkOps.Directive d) throws SQLException {
+    /**
+     * 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild·clone).
+     * 원본(기준 스키마)은 개발 DB 가 관리 계정과 다른 서버면 DB_DEV 접속으로, 대상 CI 스키마도 다른 서버면 DB_CI 접속으로 다룬다.
+     * 공용 작업 스키마는 개인 스키마와 같은 서버여야 하므로(개인이 공용 것을 동의어로 빌려 씀) 언제나 관리 계정 연결이다.
+     */
+    private boolean workOp(Connection c, String admin, WorkOps.Directive d) throws SQLException {
         boolean ci = (d.op().equals("rebuild") || d.op().equals("clone")) && d.tables().contains("CI");
+        if (!ci && !cfg.sameServer(admin, "DB_WORK")) {
+            report.warn(null, "DB_WORK 주소가 관리 계정(" + admin + ")과 다릅니다. 공용 작업 스키마는 관리 계정과 같은 서버여야 하므로 관리 계정 연결로 진행합니다(asset-cms DB 접속 정보 확인).");
+        }
+        List<Connection> opened = new ArrayList<>();
+        try {
+            Transfer x = new Transfer(side("DB_DEV", admin, c, opened), ci ? side("DB_CI", admin, c, opened) : c, report);
+            return workOp(x, ci, d);
+        } finally {
+            closeAll(opened);
+        }
+    }
+
+    private boolean workOp(Transfer x, boolean ci, WorkOps.Directive d) throws SQLException {
         SchemaMap work = cfg.schemaMap(ci ? "DB_CI" : "DB_WORK");
         SchemaMap base = baseMap(work);
         if (d.op().equals("clone")) {
             DataRules rules = ci ? DataRules.structureOnly() : dataRules();
-            Clone cl = new Clone(c, report);
+            Clone cl = new Clone(x, report);
             boolean ok = true;
             for (String src : work.sources()) {
                 String from = base.target(src), to = work.target(src);
@@ -575,7 +616,7 @@ public final class Commands {
             }
             return ok;
         }
-        WorkOps w = new WorkOps(c, report);
+        WorkOps w = new WorkOps(x, report);
         boolean ok = true;
         for (String src : work.sources()) {
             String from = base.target(src), to = work.target(src);
@@ -622,6 +663,9 @@ public final class Commands {
         String baseSchema = base.target(src), workSchema = work.target(src);
         if (snap.equals(baseSchema) || snap.equals(workSchema)) throw new ToolException("적재용 스키마는 기준·공용 스키마와 달라야 합니다: " + snap);
         Set<String> exclude = reloadExcludes();
+        if (!cfg.sameServer(t.prefix(), "DB_DEV")) {
+            throw new ToolException("개발 DB 가 작업 서버(" + t.prefix() + ")와 다른 구성에서는 운용 데이터 적재를 아직 지원하지 않습니다(준비 중).");
+        }
         try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
             WorkOps w = new WorkOps(c, report);
             report.info(null, "1/4 반출 파일 → 적재용 " + snap);

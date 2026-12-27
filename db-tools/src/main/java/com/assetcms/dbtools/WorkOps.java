@@ -17,13 +17,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 공용 작업 스키마 운영(원본 = 기준 스키마, 개발 서버 1대라 같은 DB 안의 두 스키마).
+ * 공용 작업 스키마 운영(원본 = 기준 스키마). 같은 서버면 한 연결, 다른 서버면 원본·대상 두 연결({@link Transfer}).
  * <ul>
  *   <li>diff: 표·열·코드 오브젝트 차이(읽기만)</li>
  *   <li>sync: 원본에만 있는 표·열을 공용에 더하고, 원문이 다른 코드 오브젝트를 원본 것으로 맞춘다(공용에만 있는 것은 지우지 않음)</li>
  *   <li>reload: 공용 표 데이터를 지우고 원본에서 다시 넣는다(같은 이름 열만)</li>
  * </ul>
- * 연결은 두 스키마를 다 볼 수 있는 관리 계정(DB_ADMIN)이다. sync·reload 는 db/admin 요청 파일이 병합됐을 때만 돈다.
+ * 같은 서버일 때 연결은 두 스키마를 다 볼 수 있는 관리 계정(DB_ADMIN)이다. sync·reload 는 db/admin 요청 파일이 병합됐을 때만 돈다.
  */
 public final class WorkOps {
     /**
@@ -64,12 +64,22 @@ public final class WorkOps {
 
     public record Col(String type, boolean nullable) {}
 
-    private final Connection c;
+    private final Transfer x;
+    private final Connection s, d;
     private final Report report;
+    private boolean transformed;
 
+    /** 같은 서버(한 연결). */
     public WorkOps(Connection c, Report report) {
-        Dialect.of(c).require(Dialect.Feature.WORK_OPS);
-        this.c = c;
+        this(new Transfer(c, c, report), report);
+    }
+
+    public WorkOps(Transfer x, Report report) {
+        Dialect.of(x.src).require(Dialect.Feature.WORK_OPS);
+        Dialect.of(x.dst).require(Dialect.Feature.WORK_OPS);
+        this.x = x;
+        this.s = x.src;
+        this.d = x.dst;
         this.report = report;
     }
 
@@ -78,14 +88,23 @@ public final class WorkOps {
     /** 원본(src) 과 공용(dst) 비교. apply 면 sync 까지. srcMap·dstMap 은 원문 이름 ↔ 각 스키마(코드 원문 비교용). 차이 수. */
     public int diff(String src, String dst, SchemaMap srcMap, SchemaMap dstMap, boolean apply) throws SQLException {
         int n = 0;
-        Map<String, Map<String, Col>> a = columns(src), b = columns(dst);
+        Map<String, Map<String, Col>> a = columns(s, src), b = columns(d, dst);
         for (String t : a.keySet()) {
             if (SKIP_TABLES.contains(t)) continue;
             if (!b.containsKey(t)) {
                 n++;
-                if (apply) {
+                if (apply && x.sameServer()) {
                     exec("CREATE TABLE " + Applier.q(dst) + "." + Applier.q(t) + " AS SELECT * FROM " + Applier.q(src) + "." + Applier.q(t) + " WHERE 1 = 0");
                     report.ok(null, "표 " + t + " 를 원본 구조로 만들었습니다(제약·인덱스는 없음 — 필요하면 V 스크립트로).");
+                } else if (apply) {
+                    // 다른 서버: 원본 DDL(제약 포함, 외래키·인덱스 제외)로 만든다
+                    if (!transformed) { x.transforms(); transformed = true; }
+                    try {
+                        x.ddl("TABLE", t, src, srcMap, dstMap);
+                        report.ok(null, "표 " + t + " 를 원본 DDL 로 만들었습니다(인덱스·외래키는 없음 — 필요하면 V 스크립트로).");
+                    } catch (SQLException e) {
+                        report.error(null, "표 " + t + " 만들기 실패: " + e.getMessage());
+                    }
                 } else report.warn(null, "표 " + t + " 가 원본(" + src + ")에만 있습니다.");
                 continue;
             }
@@ -119,16 +138,16 @@ public final class WorkOps {
     /** 코드 오브젝트 차이(apply 면 원본 원문으로 맞춤). 차이 수. */
     int syncCode(String src, String dst, SchemaMap srcMap, SchemaMap dstMap, boolean apply) throws SQLException {
         int n = 0;
-        Catalog cat = new Catalog(c);
-        Map<String, Set<String>> oa = codeObjects(src), ob = codeObjects(dst);
-        Applier ap = apply ? new Applier(c, dstMap) : null;
+        Catalog ca = new Catalog(s), cb = new Catalog(d);
+        Map<String, Set<String>> oa = codeObjects(s, src), ob = codeObjects(d, dst);
+        Applier ap = apply ? new Applier(d, dstMap) : null;
         for (Map.Entry<String, Set<String>> e : oa.entrySet()) {
             String name = e.getKey();
             for (String type : e.getValue()) {
-                String sa = cat.source(src, type, name);
+                String sa = ca.source(src, type, name);
                 if (sa == null) continue;
                 String na = Source.normalize(srcMap.reverse(sa));
-                String sb = ob.getOrDefault(name, Set.of()).contains(type) ? cat.source(dst, type, name) : null;
+                String sb = ob.getOrDefault(name, Set.of()).contains(type) ? cb.source(dst, type, name) : null;
                 if (sb != null && na.equals(Source.normalize(dstMap.reverse(sb)))) continue;
                 n++;
                 String what = type + " " + name + (sb == null ? " 이 원본에만 있습니다." : " 원문이 원본과 다릅니다.");
@@ -167,7 +186,7 @@ public final class WorkOps {
 
     /** seqTargets 가 있으면 원본 시퀀스 대신 그 값(운용 DB 반출 때 적은 값)으로 시퀀스를 맞춘다. */
     public boolean reload(String src, String dst, List<String> only, Set<String> exclude, Map<String, Long> seqTargets) throws SQLException {
-        Map<String, Map<String, Col>> a = columns(src), b = columns(dst);
+        Map<String, Map<String, Col>> a = columns(s, src), b = columns(d, dst);
         List<String> tables = new ArrayList<>();
         for (String t : b.keySet()) {
             if (SKIP_TABLES.contains(t) || !a.containsKey(t)) continue;
@@ -179,32 +198,33 @@ public final class WorkOps {
         if (tables.isEmpty()) { report.info(null, "재적재할 표가 없습니다."); return true; }
 
         List<String[]> fks = foreignKeys(dst, tables);
-        boolean auto = c.getAutoCommit();
+        boolean auto = d.getAutoCommit();
         boolean ok = true;
+        if (!x.sameServer()) report.info(null, "원본·공용이 다른 서버라 db 도구가 읽어 넣습니다(표마다 한 트랜잭션, 큰 표는 오래 걸림).");
         try {
             for (String[] fk : fks) exec("ALTER TABLE " + Applier.q(dst) + "." + Applier.q(fk[0]) + " DISABLE CONSTRAINT " + Applier.q(fk[1]));
             for (String t : tables) exec("ALTER TABLE " + Applier.q(dst) + "." + Applier.q(t) + " DISABLE ALL TRIGGERS");
-            c.setAutoCommit(false);
+            d.setAutoCommit(false);
             for (String t : tables) {
                 List<String> cols = new ArrayList<>();
-                for (String col : b.get(t).keySet()) if (a.get(t).containsKey(col)) cols.add(Applier.q(col));
-                String list = String.join(", ", cols);
+                for (String col : b.get(t).keySet()) if (a.get(t).containsKey(col)) cols.add(col);
                 try {
-                    int del, ins;
-                    try (Statement st = c.createStatement()) {
+                    int del;
+                    long ins;
+                    try (Statement st = d.createStatement()) {
                         del = st.executeUpdate("DELETE FROM " + Applier.q(dst) + "." + Applier.q(t));
-                        ins = st.executeUpdate("INSERT INTO " + Applier.q(dst) + "." + Applier.q(t) + " (" + list + ") SELECT " + list + " FROM " + Applier.q(src) + "." + Applier.q(t));
                     }
-                    c.commit();
+                    ins = x.copy(src, dst, t, cols, null, false, 0);
+                    d.commit();
                     report.ok(null, t + ": 지움 " + del + "건, 넣음 " + ins + "건");
                 } catch (SQLException e) {
-                    c.rollback();
+                    d.rollback();
                     ok = false;
                     report.error(null, t + " 재적재 실패(이 표는 그대로 둠): " + e.getMessage());
                 }
             }
         } finally {
-            c.setAutoCommit(auto);
+            d.setAutoCommit(auto);
             for (String t : tables) {
                 try { exec("ALTER TABLE " + Applier.q(dst) + "." + Applier.q(t) + " ENABLE ALL TRIGGERS"); }
                 catch (SQLException e) { report.error(null, t + " 트리거를 다시 켜지 못했습니다: " + e.getMessage()); }
@@ -218,7 +238,7 @@ public final class WorkOps {
         if (seqTargets != null) ok &= syncSequences(seqTargets, dst);
         else {
             Map<String, Long> from = new TreeMap<>();
-            sequences(src).forEach((k, v) -> from.put(k, v[1]));
+            sequences(s, src).forEach((k, v) -> from.put(k, v[1]));
             ok &= syncSequences(from, dst);
         }
         return ok;
@@ -230,7 +250,7 @@ public final class WorkOps {
      * RESTART 문법이 없는 판에서도 되도록 "증가폭을 잠시 차이만큼 → NEXTVAL 한 번 → 증가폭 되돌림" 으로 한다.
      */
     boolean syncSequences(Map<String, Long> a, String dst) throws SQLException {
-        Map<String, long[]> b = sequences(dst);
+        Map<String, long[]> b = sequences(d, dst);
         int n = 0;
         boolean ok = true;
         for (Map.Entry<String, long[]> e : b.entrySet()) {
@@ -242,7 +262,7 @@ public final class WorkOps {
             String seq = Applier.q(dst) + "." + Applier.q(e.getKey());
             try {
                 exec("ALTER SEQUENCE " + seq + " INCREMENT BY " + gap);
-                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT " + seq + ".NEXTVAL FROM DUAL")) { rs.next(); }
+                try (Statement st = d.createStatement(); ResultSet rs = st.executeQuery("SELECT " + seq + ".NEXTVAL FROM DUAL")) { rs.next(); }
                 n++;
             } catch (SQLException ex) {
                 ok = false;
@@ -264,7 +284,7 @@ public final class WorkOps {
     }
 
     /** 이름 → {증가폭, 다음 값(LAST_NUMBER: 캐시를 포함한 상한이라 실제 쓴 값 이상)}. */
-    Map<String, long[]> sequences(String owner) throws SQLException {
+    static Map<String, long[]> sequences(Connection c, String owner) throws SQLException {
         Map<String, long[]> out = new TreeMap<>();
         try (PreparedStatement ps = c.prepareStatement("SELECT SEQUENCE_NAME, INCREMENT_BY, LAST_NUMBER FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = ?")) {
             ps.setString(1, owner);
@@ -277,7 +297,7 @@ public final class WorkOps {
 
     // ------------------------------------------------------------
 
-    private Map<String, Map<String, Col>> columns(String owner) throws SQLException {
+    private static Map<String, Map<String, Col>> columns(Connection c, String owner) throws SQLException {
         Map<String, Map<String, Col>> out = new TreeMap<>();
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.DATA_LENGTH, c.DATA_PRECISION, c.DATA_SCALE, c.NULLABLE"
@@ -298,7 +318,7 @@ public final class WorkOps {
         return out;
     }
 
-    private Map<String, Set<String>> codeObjects(String owner) throws SQLException {
+    private static Map<String, Set<String>> codeObjects(Connection c, String owner) throws SQLException {
         Map<String, Set<String>> out = new TreeMap<>();
         try (PreparedStatement ps = c.prepareStatement("SELECT OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS WHERE OWNER = ?")) {
             ps.setString(1, owner);
@@ -315,7 +335,7 @@ public final class WorkOps {
 
     private List<String[]> foreignKeys(String owner, List<String> tables) throws SQLException {
         List<String[]> out = new ArrayList<>();
-        try (PreparedStatement ps = c.prepareStatement(
+        try (PreparedStatement ps = d.prepareStatement(
                 "SELECT TABLE_NAME, CONSTRAINT_NAME FROM ALL_CONSTRAINTS WHERE OWNER = ? AND CONSTRAINT_TYPE = 'R' AND STATUS = 'ENABLED'")) {
             ps.setString(1, owner);
             try (ResultSet rs = ps.executeQuery()) {
@@ -329,9 +349,6 @@ public final class WorkOps {
     }
 
     private void exec(String sql) throws SQLException {
-        try (Statement st = c.createStatement()) {
-            st.setEscapeProcessing(false);
-            st.execute(sql);
-        }
+        Transfer.exec(d, sql);
     }
 }

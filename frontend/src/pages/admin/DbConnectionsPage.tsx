@@ -3,6 +3,7 @@ import { App, Button, Form, Input, Modal, Popconfirm, Select, Space, Switch, Tab
 import { useState } from 'react';
 import { api, del, post, put } from '../../api/client';
 import { useSession } from '../../store/session';
+import ServerPlacement from './ServerPlacement';
 
 interface DbConn {
   connId: number;
@@ -110,6 +111,7 @@ export default function DbConnectionsPage() {
           비밀번호는 암호화해 저장하며 다시 보여 주지 않습니다. 파이프라인은 'Actions 비밀값 반영'으로 넣은 Gitea 비밀값만 읽습니다.
         </Typography.Text>
       </Space>
+      <ServerPlacement conns={list.data ?? []} />
       <Table<DbConn>
         rowKey="connId"
         loading={list.isLoading}
