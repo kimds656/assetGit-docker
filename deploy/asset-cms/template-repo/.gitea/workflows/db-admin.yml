@@ -40,6 +40,8 @@ jobs:
           DB_CI_SCHEMA_MAP: ${{ vars.DB_CI_SCHEMA_MAP }}   # "@work-op rebuild CI" 용(예: ICAM=ICAM_CI)
           # 서버 배치(asset-cms DB 접속 정보). 관리 계정과 같은 서버면 쓰지 않는다
           DB_WORK_JDBC_URL: ${{ secrets.DB_WORK_JDBC_URL }}
+          DB_WORK_USER: ${{ secrets.DB_WORK_USER }}           # 실행 결과 확인 처리(@history-resolve DB_WORK) — 이력은 공용 계정 스키마에 있다
+          DB_WORK_PASSWORD: ${{ secrets.DB_WORK_PASSWORD }}
           DB_DEV_JDBC_URL: ${{ secrets.DB_DEV_JDBC_URL }}
           DB_DEV_USER: ${{ secrets.DB_DEV_USER }}
           DB_DEV_PASSWORD: ${{ secrets.DB_DEV_PASSWORD }}

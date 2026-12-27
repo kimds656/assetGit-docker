@@ -431,6 +431,11 @@ public final class Commands {
             }
             if (report.errors() > 0) return;
             if (o.dryRun()) { report.info(null, "--dry-run: 확인만 했습니다."); return; }
+            // 이번 범위에 실린 관리 요청 파일의 결과 불명 확인(이 대상 것만) — 운영은 여기서만 처리된다
+            for (Item it : items) {
+                if (it.f().kind() != DbFile.Kind.ADMIN || it.deleted()) continue;
+                for (History.Resolve rv : History.directives(it.text())) if (rv.prefix().equals(t.prefix())) resolveOn(rv, t.prefix(), c, it, git.run("rev-parse", to));
+            }
             Set<Catalog.ObjRef> before = ap.catalog().invalid(t.schemas().targets());
             forward(ap, h, items, "pipeline:" + whoAmI(), git.branch(), git.run("rev-parse", to), "deploy");
             invalidCheck(ap, t, before, null);
@@ -457,6 +462,7 @@ public final class Commands {
             String target = t.schemas().target(t.schemas().primarySource());
             String commit = git.run("rev-parse", to);
             for (Item it : sortedByVersion(items)) {
+                if (!clear(h, it, it.f().version(), target)) return;
                 History.Row last = h.lastChange(it.f().version(), target);
                 if (last != null && "A".equals(last.kind())) {
                     if (last.checksum().equals(it.sum())) { report.info(it.f().path(), "이미 실행함"); continue; }
@@ -464,10 +470,14 @@ public final class Commands {
                     return;
                 }
                 if (o.dryRun()) { report.info(it.f().path(), "실행 예정"); continue; }
-                Applier.Outcome r = ap.applyScript(it.text(), name -> System.getenv(name));
-                h.record(it.f().version(), 'A', it.f().path(), it.sum(), target, "pipeline:" + whoAmI(), git.branch(), commit, "admin", r.ok(), r.elapsedMs(), r.message());
+                Applier.Outcome r = tracked(h, it.f().version(), 'A', it, target, "pipeline:" + whoAmI(), git.branch(), commit, "admin",
+                        () -> ap.applyScript(it.text(), name -> System.getenv(name)));
                 if (!r.ok()) { report.error(it.f().path(), r.message()); return; }
                 report.ok(it.f().path(), "실행 " + r.message());
+                for (History.Resolve rv : History.directives(it.text())) {
+                    if (rv.prefix().equals("DB_PROD")) { report.info(it.f().path(), "운영(DB_PROD) 결과 불명 확인은 이 파일이 운영 반영(태그)에 실릴 때 처리합니다."); continue; }
+                    resolveOn(rv, t.prefix(), c, it, commit);
+                }
                 WorkOps.Directive d = WorkOps.directive(it.text());
                 if (d != null && !workOp(c, t.prefix(), d)) { report.error(it.f().path(), "공용 작업 스키마 " + d.op() + " 실패(위 내용 참고)"); return; }
             }
@@ -1030,6 +1040,7 @@ public final class Commands {
         String target = ap.primaryTarget();
         for (Item it : vs) {
             try {
+                if (!clear(h, it, it.f().version(), target)) return false;
                 History.Row last = h.lastChange(it.f().version(), target);
                 if (last != null && "V".equals(last.kind())) {
                     if (last.checksum().equals(it.sum())) { report.info(it.f().path(), "이미 적용됨"); continue; }
@@ -1040,8 +1051,7 @@ public final class Commands {
                 report.error(it.f().path(), e.getMessage());
                 return false;
             }
-            Applier.Outcome r = ap.applyScript(it.text(), null);
-            rec(h, it.f().version(), 'V', it, target, who, branch, commit, cmd, r);
+            Applier.Outcome r = tracked(h, it.f().version(), 'V', it, target, who, branch, commit, cmd, () -> ap.applyScript(it.text(), null));
             if (!r.ok()) {
                 report.error(it.f().path(), r.message() + " → 짝 U 스크립트로 되돌린 뒤 고치세요.");
                 return false;
@@ -1061,8 +1071,13 @@ public final class Commands {
             byte[] raw = uFile(up);
             if (raw == null) { report.error(up, "되돌리기 파일이 없습니다."); return false; }
             Item u = Item.of(DbFile.of(up), 'A', raw);
-            Applier.Outcome r = ap.applyScript(u.text(), null);
-            rec(h, v.f().version(), 'U', u, target, who, null, commit, cmd, r);
+            try {
+                if (!clear(h, u, v.f().version(), target)) return false;
+            } catch (SQLException e) {
+                report.error(up, e.getMessage());
+                return false;
+            }
+            Applier.Outcome r = tracked(h, v.f().version(), 'U', u, target, who, null, commit, cmd, () -> ap.applyScript(u.text(), null));
             if (!r.ok()) { report.error(up, "되돌리기 실패: " + r.message()); return false; }
         }
         return true;
@@ -1146,6 +1161,56 @@ public final class Commands {
         Path p = o.repo().resolve(path);
         if (o.head() == null && Files.isRegularFile(p)) return Files.readAllBytesUnchecked(p);
         return git.show(o.head() != null ? o.head() : "HEAD", path);
+    }
+
+    /** 결과 불명 확인 지시 하나를 처리. 지금 연결(current)과 다른 접속 묶음이면 따로 붙는다(이력은 그 계정 스키마에 있다). */
+    private void resolveOn(History.Resolve rv, String current, Connection c, Item it, String commit) {
+        Connection other = null;
+        try {
+            Config.Target tt = cfg.target(rv.prefix());
+            Connection use = rv.prefix().equals(current) ? c : (other = Jdbc.connect(tt, cfg.get("DB_DRIVER_DIR")));
+            String target = tt.schemas().target(tt.schemas().primarySource());
+            boolean done = new History(use).resolve(rv.version(), target, rv.ok(), "pipeline:" + whoAmI(), git.branch(), commit, it.f().path());
+            if (done) report.ok(it.f().path(), rv.prefix() + " " + rv.version() + " 결과 불명을 '" + (rv.ok() ? "적용됨" : "적용 안 됨 — 다음 실행에서 다시 적용") + "'으로 정했습니다.");
+            else report.info(it.f().path(), rv.prefix() + " " + rv.version() + " 은 결과 불명 상태가 아니라 건너뜁니다.");
+        } catch (SQLException | ToolException e) {
+            report.error(it.f().path(), rv.prefix() + " 결과 불명 확인 처리 실패: " + e.getMessage());
+        } finally {
+            if (other != null) try { other.close(); } catch (SQLException ignored) { }
+        }
+    }
+
+    /** 이 변경 번호가 결과 불명(지난 실행의 끝 기록이 없음)이면 멈춘다. 다시 실행해도 되면 true. */
+    private boolean clear(History h, Item it, String version, String target) throws SQLException {
+        History.Last u = h.unknown(version, target);
+        if (u == null) return true;
+        report.error(it.f().path(), target + " 에서 " + u.kind() + " " + version + " 의 지난 실행 결과를 알 수 없습니다(접속 끊김 등으로 끝 기록이 없음, 또는 다른 실행이 아직 도는 중)."
+                + " 대상 DB 를 확인해 asset-cms 관리 → DB 환경 → '실행 결과 확인 처리'(@history-resolve)로 적용됨·안 됨을 정하기 전에는 다시 실행하지 않습니다.");
+        return false;
+    }
+
+    /**
+     * 다시 실행하면 안 되는 스크립트(V·U·A): 시작 기록(RUN) → 실행 → 끝 기록. 시작 기록을 못 남기면 실행하지 않는다.
+     * 끝 기록을 못 남기면 RUN 이 남아 다음 실행이 멈춘다(결과 불명).
+     */
+    private Applier.Outcome tracked(History h, String version, char kind, Item it, String target, String who, String branch, String commit, String cmd,
+                                    java.util.function.Supplier<Applier.Outcome> run) {
+        try {
+            h.start(version, kind, it.f().path(), it.sum(), target, who, branch, commit, cmd);
+        } catch (SQLException e) {
+            return new Applier.Outcome(false, "실행 기록을 남길 수 없어 실행하지 않았습니다: " + e.getMessage(), 0);
+        }
+        Applier.Outcome r = run.get();
+        try {
+            if (h.finish(version, kind, it.f().path(), target, r.ok(), r.elapsedMs(), r.message()) == 0) {
+                report.warn(it.f().path(), "실행 중 기록이 없어 끝 기록을 따로 남깁니다.");
+                h.record(version, kind, it.f().path(), it.sum(), target, who, branch, commit, cmd, r.ok(), r.elapsedMs(), r.message());
+            }
+        } catch (SQLException e) {
+            report.error(it.f().path(), "실행은 " + (r.ok() ? "성공" : "실패") + "했지만 끝 기록을 남기지 못해 결과 불명으로 남습니다: " + e.getMessage());
+            return new Applier.Outcome(false, "끝 기록 실패(결과 불명) — 실행 " + (r.ok() ? "성공" : "실패") + ": " + r.message(), r.elapsedMs());
+        }
+        return r;
     }
 
     private void rec(History h, String version, char kind, Item it, String target, String who, String branch, String commit, String cmd, Applier.Outcome r) {

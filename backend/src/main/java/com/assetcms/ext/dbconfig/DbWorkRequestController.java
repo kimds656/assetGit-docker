@@ -111,6 +111,67 @@ public class DbWorkRequestController {
         return out;
     }
 
+    // =============================================================== 실행 결과 불명 확인 처리
+
+    /**
+     * db 도구는 다시 실행하면 안 되는 스크립트(V·U·관리)를 실행 전에 "실행 중"으로 기록한다. 접속 끊김 등으로 끝 기록이 없으면
+     * 결과 불명이라 다음 실행이 멈춘다. DBA 가 대상 DB 를 직접 확인한 결과(OK = 적용됨, FAIL = 적용 안 됨 → 다시 실행)를
+     * 관리 요청 파일의 지시(-- @history-resolve)로 남긴다. 운영(PROD)은 main 으로 PR → 태그 때 db-deploy-prod 가, 나머지는 dev 병합 때 db-admin 이 처리.
+     */
+    public record ResolveInput(String systemId, String repo, String target, String version, String result, String reason) {}
+
+    static final java.util.Set<String> RESOLVE_TARGETS = java.util.Set.of("DEV", "WORK", "CI", "ADMIN", "PROD");
+    private static final Pattern VERSION = Pattern.compile("^\\d{14}$");
+
+    @PostMapping("/api/admin/db-history/resolve")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> resolve(@RequestBody ResolveInput in) {
+        String actor = admin.require();
+        SystemRow sys = system(in.systemId());
+        String target = up(in.target());
+        if (!RESOLVE_TARGETS.contains(target)) throw bad("E_TARGET", "대상은 DEV(기준)·WORK(공용)·CI·ADMIN(관리)·PROD(운영) 중 하나입니다.");
+        String version = in.version() == null ? "" : in.version().strip();
+        if (!VERSION.matcher(version).matches()) throw bad("E_VERSION", "변경 번호는 14자리 숫자입니다(V·U·A 파일 이름의 시각, 예: 20261228090000).");
+        String result = up(in.result());
+        if (!result.equals("OK") && !result.equals("FAIL")) throw bad("E_RESULT", "확인 결과는 OK(적용됨) 또는 FAIL(적용 안 됨 — 다시 실행)입니다.");
+        String reason = oneLine(in.reason());
+        if (reason.isBlank()) throw bad("E_REASON", "무엇을 확인했는지 적으세요(예: 열 FEE_RATE 가 있음을 확인).");
+        String repo = in.repo();
+        RepoNames.check(sys.giteaOrg(), repo == null ? "" : repo);
+        boolean prod = target.equals("PROD");
+        String stamp = stamp();
+        String path = "db/admin/A" + stamp + "__history_resolve.sql";
+        String branch = (prod ? "hotfix/" : "feature/") + "db-history-resolve-" + stamp;
+        String title = "[DB 관리] 실행 결과 확인 처리: " + target + " " + version + " → " + (result.equals("OK") ? "적용됨" : "적용 안 됨(다시 실행)");
+        Map<String, Object> out = commitAndPr(sys, repo, prod ? "main" : "dev", branch, title, resolvePrBody(target, version, result, reason, path),
+                List.of(file(path, resolveScript(target, version, result, reason, actor))), "DB 관리: 실행 결과 확인 처리 " + target + " " + version);
+        audit.record(actor, "DB_HISTORY_RESOLVE_REQUEST", sys.systemId(), sys.giteaOrg() + "/" + repo + "#" + out.get("pullNumber"),
+                Map.of("target", target, "version", version, "result", result, "file", path));
+        return out;
+    }
+
+    static String resolveScript(String target, String version, String result, String reason, String actor) {
+        return "-- 실행 결과 확인 처리 (asset-cms, 요청자 " + actor + ")\n"
+                + "-- 확인한 것: " + reason + "\n"
+                + "-- 이 파일에는 실행할 SQL 이 없다. db 도구가 아래 지시로 실행 이력(DB_CHANGE_HISTORY)에 확인 결과를 더한다.\n"
+                + "--   OK = 적용된 것으로 본다(다시 실행하지 않음), FAIL = 적용 안 된 것으로 본다(다음 실행에서 다시 적용).\n"
+                + "-- @history-resolve DB_" + target + " " + version + " " + result + "\n";
+    }
+
+    static String resolvePrBody(String target, String version, String result, String reason, String path) {
+        boolean prod = target.equals("PROD");
+        return "asset-cms 의 **실행 결과 확인 처리** 요청입니다.\n\n"
+                + "| 항목 | 값 |\n|---|---|\n"
+                + "| 대상 | `DB_" + target + "` |\n| 변경 번호 | `" + version + "` |\n"
+                + "| 확인 결과 | " + (result.equals("OK") ? "**적용됨** — 다시 실행하지 않음" : "**적용 안 됨** — 다음 실행에서 다시 적용") + " |\n"
+                + "| 확인한 것 | " + reason + " |\n| 파일 | `" + path + "` |\n\n"
+                + "### 병합 전에(dba)\n"
+                + "- [ ] 대상 DB 에서 그 스크립트의 문장이 실제로 어디까지 들어갔는지 확인했다(일부만 들어갔으면 먼저 손으로 맞추는 관리 요청을 따로)\n"
+                + "- [ ] " + (result.equals("OK") ? "모든 문장이 들어가 있다" : "아무 문장도 들어가지 않았다(다시 실행해도 겹치지 않는다)") + "\n\n"
+                + (prod ? "운영은 이 PR 을 `main` 에 병합한 뒤 **릴리스 태그**를 만들면 `db-deploy-prod` 가 반영 전에 처리합니다.\n"
+                        : "병합되면 `db-admin` 이 처리합니다. 그 뒤 멈췄던 파이프라인을 다시 실행하세요.\n");
+    }
+
     static final java.util.Set<String> OPS = java.util.Set.of("SYNC", "RELOAD", "SNAPSHOT", "REBUILD", "REBUILD_CI", "CLONE", "CLONE_CI");
 
     static String impact(String op) {

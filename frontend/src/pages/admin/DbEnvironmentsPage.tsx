@@ -7,6 +7,7 @@ import { g } from '../../api/gitea';
 import { useSession } from '../../store/session';
 import { Box, GreenButton, Label, gh } from '../../theme';
 import { Page, ago } from '../../util/format';
+import HistoryResolveButton from './HistoryResolveButton';
 
 interface SystemView { systemId: string; name: string; giteaOrg: string }
 interface DbConn {
@@ -327,6 +328,7 @@ function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
           <Button disabled={!repo} onClick={() => { setOpen('REBUILD_CI'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>CI 다시 채우기 요청</Button>
           <Button type="dashed" disabled={!repo} onClick={() => { setOpen('CLONE'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>공용 처음 복제 요청</Button>
           <Button type="dashed" disabled={!repo} onClick={() => { setOpen('CLONE_CI'); form.setFieldsValue({ repo, baseBranch: 'dev', tables: [] }); }}>CI 처음 복제 요청</Button>
+          <HistoryResolveButton systemId={system.systemId} repo={repo} />
         </Space>
       </Space>
       <Modal open={!!open} onCancel={close} destroyOnClose width={620}

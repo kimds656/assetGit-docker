@@ -68,4 +68,14 @@ class DbWorkRequestTest {
         assertThat(DbWorkRequestController.workPrBody("REBUILD_CI", List.of(), "x", "db/admin/A1__ci_rebuild.sql")).contains("데이터를 넣지 않습니다");
         assertThat(DbWorkRequestController.OPS).contains("REBUILD", "REBUILD_CI");
     }
+
+    @Test
+    void historyResolveFileCarriesDirectiveForDbTools() {
+        String sql = DbWorkRequestController.resolveScript("PROD", "20261228090000", "OK", "FEE_RATE 열이 있음을 확인", "dba01");
+        // db-tools History.directives 와 같은 모양: "-- @history-resolve DB_<대상> <14자리> OK|FAIL"
+        assertThat(sql).containsPattern("(?m)^-- @history-resolve DB_PROD 20261228090000 OK$");
+        assertThat(sql.lines().allMatch(l -> l.startsWith("--"))).isTrue(); // 실행할 SQL 없음
+        assertThat(DbWorkRequestController.resolvePrBody("PROD", "20261228090000", "OK", "확인", "db/admin/A1__history_resolve.sql")).contains("릴리스 태그");
+        assertThat(DbWorkRequestController.RESOLVE_TARGETS).containsExactlyInAnyOrder("DEV", "WORK", "CI", "ADMIN", "PROD");
+    }
 }
