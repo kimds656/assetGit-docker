@@ -15,6 +15,9 @@ import java.util.regex.Pattern;
  *       (CODEOWNERS 로 dba 승인 필수). GRANT ALL 은 금지. WHERE 없는 UPDATE·DELETE 는 오류(열 옮기기처럼 맞는 경우 "-- @lint-allow no-where: 사유").</li>
  *   <li>코드 오브젝트: 새로 늘어난 COMMIT·ROLLBACK·PRAGMA AUTONOMOUS_TRANSACTION·동적 DROP/TRUNCATE 는 오류.
  *       꼭 필요하면 파일에 "-- @lint-allow commit: 사유" 처럼 적는다(경고로 바뀌고 검토자가 본다). 원래 있던 것은 늘지 않으면 통과.</li>
+ *   <li>V 의 호환 안 되는 표 변경(기본값 없는 NOT NULL 추가, MODIFY, 이름 바꾸기)은 경고. risk 파일과 함께
+ *       개인 push(db-me)로는 공용 작업 스키마에 넣지 않고, 병합(dba·db-approvers 승인) 때 넣는다({@link #holdReasons}).</li>
+ *   <li>열 목록 없는 INSERT(… VALUES (…) / … SELECT)는 표에 열이 늘면 깨지므로 경고(코드 오브젝트는 새로 늘어난 것만).</li>
  *   <li>U 스크립트는 되돌리기라 DROP 이 자연스러워 GRANT ALL 만 본다.</li>
  * </ul>
  * 주석·문자열 안의 낱말은 보지 않는다(동적 SQL 규칙만 문자열을 본다).
@@ -35,6 +38,16 @@ public final class SqlLint {
     private static final Pattern GRANT_ALL = Pattern.compile("^\\s*GRANT\\s+ALL\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern UPD_DEL = Pattern.compile("^\\s*(UPDATE|DELETE)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHERE = Pattern.compile("\\bWHERE\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ALTER_TABLE = Pattern.compile("^\\s*ALTER\\s+TABLE\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ADD = Pattern.compile("\\bADD\\b", Pattern.CASE_INSENSITIVE);
+    /** "IS NOT NULL"(검사 제약 안)은 빼고 열 정의의 NOT NULL 만. */
+    private static final Pattern NOT_NULL = Pattern.compile("(?<!\\bIS\\s{1,5})\\bNOT\\s+NULL\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DEFAULT = Pattern.compile("\\bDEFAULT\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MODIFY = Pattern.compile("\\bMODIFY\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RENAME = Pattern.compile("^\\s*(ALTER\\s+TABLE\\b.*\\bRENAME\\b|RENAME\\b)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    /** 열 목록 없는 INSERT: INSERT INTO 표 [별칭] VALUES ( … ) 또는 SELECT·WITH. "VALUES 레코드"(PL/SQL 행 변수)는 뺀다. */
+    static final Pattern INSERT_NO_COLS = Pattern.compile(
+            "\\bINSERT\\s+INTO\\s+[A-Za-z0-9_$#.\"]+(?:\\s+[A-Za-z][A-Za-z0-9_$#]*)?\\s+(?:VALUES\\s*\\(|SELECT\\b|WITH\\b)", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern COMMIT = Pattern.compile("\\bCOMMIT\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ROLLBACK = Pattern.compile("\\bROLLBACK\\b(?!\\s+TO\\b)", Pattern.CASE_INSENSITIVE);
@@ -67,8 +80,38 @@ public final class SqlLint {
                 if (allAllowed) out.add(new Finding(Level.WARN, "no-where", m + "(@lint-allow no-where — 검토자가 사유를 확인)."));
                 else out.add(new Finding(Level.ERROR, "no-where", m + ". 모든 행을 고치는 것이 맞으면 파일에 \"-- @lint-allow no-where: 사유\" 를 적으세요."));
             }
+            String br = breaking(s);
+            if (br != null) out.add(new Finding(Level.WARN, "breaking", "문장 " + n + ": " + br + " — 공용 작업 스키마를 쓰는 모두에게 영향이 있어 개인 push 로는 공용에 넣지 않고 병합 때 넣습니다."));
+            if (INSERT_NO_COLS.matcher(s).find()) out.add(insertNoCols("문장 " + n + ": "));
         }
         return out;
+    }
+
+    /** 호환 안 되는 표 변경이면 그 설명, 아니면 null(문장 하나, 주석·문자열을 지운 것). */
+    static String breaking(String s) {
+        if (!ALTER_TABLE.matcher(s).find()) return RENAME.matcher(s).find() ? "이름 바꾸기(RENAME)" : null;
+        if (RENAME.matcher(s).find()) return "이름 바꾸기(RENAME)";
+        if (MODIFY.matcher(s).find()) return "열 정의 바꾸기(MODIFY)";
+        if (ADD.matcher(s).find() && NOT_NULL.matcher(s).find() && !DEFAULT.matcher(s).find()) return "기본값 없는 NOT NULL 열 추가(기존 INSERT 가 깨짐)";
+        return null;
+    }
+
+    /**
+     * 개인 push(db-me)로 공용 작업 스키마에 넣지 않을 V 의 사유(없으면 빈 목록): risk 파일(DROP·TRUNCATE 등 dba 승인 대상),
+     * 호환 안 되는 표 변경. 이런 V 는 PR(db-pr 이 CI 스키마에서 시험) → 승인 → 병합 때 db-deploy-dev 가 공용에 넣는다.
+     */
+    public static List<String> holdReasons(String path, String text) {
+        List<String> out = new ArrayList<>();
+        if (RISK_FILE.matcher(path).matches()) out.add("데이터가 사라지는 변경(risk 파일, dba 승인 대상)");
+        for (String raw : SqlScript.split(text)) {
+            String br = breaking(strip(raw, false));
+            if (br != null && !out.contains(br)) out.add(br);
+        }
+        return out;
+    }
+
+    private static Finding insertNoCols(String where) {
+        return new Finding(Level.WARN, "insert-columns", where + "열 목록 없는 INSERT 입니다. 표에 열이 늘면 깨지므로 INSERT INTO 표 (열, …) 처럼 열을 적으세요.");
     }
 
     private static final Pattern TEST_FORBIDDEN = Pattern.compile("^\\s*(COMMIT|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|RENAME)\\b", Pattern.CASE_INSENSITIVE);
@@ -100,6 +143,7 @@ public final class SqlLint {
             Matcher d = SEED_DDL.matcher(s);
             if (d.find()) out.add(new Finding(Level.ERROR, "seed-ddl", "문장 " + n + ": 기준 데이터 파일에는 " + d.group(1).toUpperCase(Locale.ROOT) + " 문을 쓰지 않습니다(구조 변경은 V 로)."));
             if (UPD_DEL.matcher(s).find() && !WHERE.matcher(s).find()) out.add(new Finding(Level.ERROR, "no-where", "문장 " + n + ": WHERE 없는 UPDATE·DELETE 입니다."));
+            if (INSERT_NO_COLS.matcher(s).find()) out.add(insertNoCols("문장 " + n + ": "));
             if (INSERT.matcher(s).find()) out.add(new Finding(Level.WARN, "seed-insert", "문장 " + n + ": INSERT 는 다시 실행하면 행이 겹칩니다. MERGE INTO … WHEN NOT MATCHED THEN INSERT 로 쓰세요."));
             if (COMMIT.matcher(s).find() && s.strip().toUpperCase(Locale.ROOT).startsWith("COMMIT")) out.add(new Finding(Level.WARN, "seed-commit", "문장 " + n + ": COMMIT 은 쓰지 않아도 됩니다(도구가 문장마다 커밋)."));
         }
@@ -131,6 +175,8 @@ public final class SqlLint {
         rule(out, allowed, "rollback", "ROLLBACK", count(ROLLBACK, now), count(ROLLBACK, was));
         rule(out, allowed, "autonomous", "PRAGMA AUTONOMOUS_TRANSACTION", count(AUTONOMOUS, now), count(AUTONOMOUS, was));
         rule(out, allowed, "dynamic-ddl", "EXECUTE IMMEDIATE 'DROP/TRUNCATE …'", count(DYNAMIC_DDL, nowS), count(DYNAMIC_DDL, wasS));
+        int ins = count(INSERT_NO_COLS, now) - count(INSERT_NO_COLS, was);
+        if (ins > 0) out.add(insertNoCols(ins + "곳 늘었습니다: "));
         return out;
     }
 

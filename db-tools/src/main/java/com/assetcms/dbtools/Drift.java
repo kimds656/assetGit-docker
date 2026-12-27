@@ -72,4 +72,25 @@ public final class Drift {
         }
         return out;
     }
+
+    // ------------------------------------------------------------ 병합되지 않은 공용 변경
+
+    /** 공용 작업 스키마에 개인 push 로 들어갔는데 dev 에는 없는 V(버린 브랜치·오래 열린 PR). */
+    public record Orphan(String version, String file, String by, String branch, long days) {}
+
+    /**
+     * 실행 이력(오래된 것부터)에서 버전마다 마지막 상태가 V(적용됨)이고, 저장소(dev) db/changes 에 없고, days 일 이상 지난 것.
+     * U 로 되돌린 것은 빠진다. 공용에 열·표가 남아 있어 다른 개발자에게 보이고, 병합되지 않으면 기준·운영과 계속 어긋난다.
+     */
+    static List<Orphan> orphans(List<History.Applied> rows, java.util.Set<String> repoVersions, java.time.Instant now, int days) {
+        Map<String, History.Applied> last = new TreeMap<>();
+        for (History.Applied a : rows) if (a.version() != null) last.put(a.version(), a);
+        List<Orphan> out = new ArrayList<>();
+        for (History.Applied a : last.values()) {
+            if (!"V".equals(a.kind()) || repoVersions.contains(a.version()) || a.at() == null) continue;
+            long age = java.time.Duration.between(a.at(), now).toDays();
+            if (age >= days) out.add(new Orphan(a.version(), a.file(), a.by(), a.branch(), age));
+        }
+        return out;
+    }
 }

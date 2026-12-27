@@ -88,6 +88,24 @@ public final class History {
                 + " WHERE FILE_NAME = ? AND TARGET_SCHEMA = ? AND APPLIED_BY = ? AND KIND = 'R' AND RESULT = 'OK' ORDER BY APPLIED_AT DESC", file, target, by);
     }
 
+    /** 대상 스키마에 성공한 V·U 기록(오래된 것부터). 병합되지 않은 채 남은 변경 찾기(db-drift 공용)에 쓴다. */
+    public record Applied(String version, String kind, String file, String by, String branch, java.time.Instant at) {}
+
+    public java.util.List<Applied> changes(String target) throws SQLException {
+        java.util.List<Applied> out = new java.util.ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT VERSION, KIND, FILE_NAME, APPLIED_BY, BRANCH, APPLIED_AT FROM " + table
+                + " WHERE TARGET_SCHEMA = ? AND KIND IN ('V', 'U') AND RESULT = 'OK' ORDER BY APPLIED_AT")) {
+            ps.setString(1, target);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    java.sql.Timestamp at = rs.getTimestamp(6);
+                    out.add(new Applied(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), at == null ? null : at.toInstant()));
+                }
+            }
+        }
+        return out;
+    }
+
     private Row last(String sql, String... args) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(d.firstRow(sql))) {
             for (int i = 0; i < args.length; i++) ps.setString(i + 1, args[i]);

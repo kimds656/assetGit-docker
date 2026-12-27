@@ -112,7 +112,7 @@ public final class Commands {
      */
     private void applyOverlay(List<Item> items, String mb) throws SQLException {
         List<Item> code = items.stream().filter(i -> Overlay.isCode(i.f())).toList();
-        List<Item> shared = items.stream().filter(i -> !Overlay.isCode(i.f())).toList();
+        List<Item> shared = holdShared(items.stream().filter(i -> !Overlay.isCode(i.f())).toList());
         boolean needShared = shared.stream().anyMatch(i -> i.f().kind() == DbFile.Kind.OBJECT || i.f().kind() == DbFile.Kind.CHANGE_V || i.f().kind() == DbFile.Kind.SEED);
 
         String who = whoAmI();
@@ -167,6 +167,35 @@ public final class Commands {
             for (Item it : objects(code)) overlayOne(ov, apM, hM, it, mb, who, branch, commit, "apply");
             invalidCheck(apM, me, before, null);
         }
+    }
+
+    /**
+     * 공용 작업 스키마는 모두가 함께 쓰므로, 개인 push 로는 risk 파일·호환 안 되는 표 변경(V)을 넣지 않는다(SqlLint.holdReasons).
+     * 버전 순서가 꼬이지 않게 처음 걸린 V 와 그 뒤의 V 를 모두 미루고, 병합 때 db-deploy-dev 가 순서대로 넣는다.
+     * PR 의 db-pr 이 CI 스키마에서 적용·되돌리기를 시험하므로 미룬 V 도 병합 전에 검증된다.
+     */
+    private List<Item> holdShared(List<Item> shared) {
+        String first = null;
+        for (Item it : sortedByVersion(shared.stream().filter(i -> i.f().kind() == DbFile.Kind.CHANGE_V && !i.deleted()).toList())) {
+            List<String> why = SqlLint.holdReasons(it.f().path(), it.text());
+            if (!why.isEmpty()) {
+                first = it.f().version();
+                report.warn(it.f().path(), "공용 작업 스키마에 넣지 않았습니다: " + String.join(", ", why)
+                        + ". 다른 개발자에게 바로 영향을 주므로 PR(db-pr 이 CI 스키마에서 시험) → 승인 → 병합 때 넣습니다. 병합 전에 알려 주세요.");
+                break;
+            }
+        }
+        if (first == null) return shared;
+        List<Item> out = new ArrayList<>();
+        for (Item it : shared) {
+            if (it.f().kind() == DbFile.Kind.CHANGE_V && !it.deleted() && it.f().version().compareTo(first) > 0) {
+                report.info(it.f().path(), "앞의 V 를 미뤘으므로 순서를 지키려고 이 V 도 병합 때 넣습니다.");
+                continue;
+            }
+            if (it.f().kind() == DbFile.Kind.CHANGE_V && !it.deleted() && it.f().version().equals(first)) continue;
+            out.add(it);
+        }
+        return out;
     }
 
     /** 코드 오브젝트 하나를 개인 스키마에 넣는다(지운 파일이면 덧씌움을 풀어 공용 것을 쓰게 한다). */
@@ -490,6 +519,30 @@ public final class Commands {
      * --absorb: 다르거나 스키마에만 있는 오브젝트의 DB 원문을 작업 폴더 파일에 쓴다(워크플로가 흡수 PR 을 만든다).
      * 저장소에만 있는 것은 파일을 지우지 않는다(밖에서 지운 것인지 반영이 안 된 것인지 사람이 정한다).
      */
+    /**
+     * 공용 작업 스키마: 개인 push 로 들어갔는데 dev(ref)에 없는 V 가 --days(기본 14)일 넘게 남아 있으면 알린다.
+     * 고치지는 않는다(작업자가 PR 을 마무리하거나 U 로 되돌린다 — 파이프라인 → db-me 로 그 브랜치 실행).
+     */
+    private void orphanChanges(Connection c, Config.Target t, String ref) throws SQLException {
+        int days;
+        try { days = o.days() == null ? 14 : Integer.parseInt(o.days()); } catch (NumberFormatException e) { throw new ToolException("--days 는 숫자입니다."); }
+        Set<String> versions = new HashSet<>();
+        for (String p : git.run("ls-tree", "-r", "-z", "--name-only", ref, "--", "db/changes/").split("\0")) {
+            DbFile f = DbFile.of(p);
+            if (f != null && f.kind() == DbFile.Kind.CHANGE_V) versions.add(f.version());
+        }
+        History h = new History(c);
+        int n = 0;
+        for (String target : t.schemas().targets()) {
+            for (Drift.Orphan x : Drift.orphans(h.changes(target), versions, java.time.Instant.now(), days)) {
+                n++;
+                report.warn(x.file(), target + " 에 " + x.days() + "일 전 들어갔는데 " + ref + " 에 없는 변경입니다(작업자 " + x.by() + ", 브랜치 " + x.branch()
+                        + "). PR 을 마무리하거나, 버린 변경이면 U 로 되돌리세요. 그동안 모든 개발자에게 이 변경이 보입니다.");
+            }
+        }
+        report.info(null, "병합되지 않은 채 " + days + "일 넘게 공용에 남은 변경: " + n + "개");
+    }
+
     public void drift() throws SQLException {
         boolean strict = !need(o.target(), "--target").equalsIgnoreCase("DB_WORK");
         if (o.absorb() && !strict) throw new ToolException("공용 작업 스키마는 흡수하지 않습니다(병합 전 변경이 섞여 있음). 기준 스키마·운영만 --absorb.");
@@ -506,6 +559,7 @@ public final class Commands {
         Map<String, String> db;
         try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
             db = Drift.dbSources(c, t.schemas());
+            if (!strict) orphanChanges(c, t, ref);
         }
         Rep bad = strict ? report::error : report::warn;
         int[] n = new int[Drift.State.values().length];

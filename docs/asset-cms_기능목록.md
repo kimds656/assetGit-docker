@@ -156,7 +156,8 @@
 | 6-11 | 스키마 이름 바꿔 넣기 (파일은 `ICAM.`, 넣을 때 `ICAM_WORK.`/`ICAM_<아이디>.`) | push → `db-me`(서버) | 구현 | |
 | 6-12 | `--dry-run` / `--force` | push → `db-me`(서버) | 구현 | |
 | 6-13 | PR 화면의 DB 변경 분석 (V/U 짝, 보호 파일, 필요한 승인 팀, risk 파일·seed·시험 파일 이름) | PR 화면 | 완료 | |
-| 6-14 | **위험 구문 검사**: V 의 DROP·TRUNCATE 는 `__risk_` 파일만(dba 승인), WHERE 없는 UPDATE·DELETE, GRANT ALL, SP 에 새로 늘어난 COMMIT·ROLLBACK·자율 트랜잭션·동적 DDL (`-- @lint-allow` 로 사유) | db 도구·db-pr | 구현 | 단위 시험 통과 |
+| 6-14 | **위험 구문 검사**: V 의 DROP·TRUNCATE 는 `__risk_` 파일만(dba 승인), WHERE 없는 UPDATE·DELETE, GRANT ALL, SP 에 새로 늘어난 COMMIT·ROLLBACK·자율 트랜잭션·동적 DDL (`-- @lint-allow` 로 사유), 열 목록 없는 INSERT(경고), 호환 안 되는 표 변경(경고) | db 도구·db-pr | 구현 | 단위 시험 통과 |
+| 6-14a | **공용 보호**: 개인 push 의 호환 안 되는 표 변경(기본값 없는 NOT NULL·MODIFY·RENAME)·`__risk_` V 는 공용에 넣지 않고 병합 때 넣음(뒤 V 도 함께 미룸) | push → `db-me` | 구현 | 단위 시험 통과 |
 | 6-15 | **호출 계약 변경 경고** (파라미터·반환형·패키지 명세) | db 도구·db-pr | 구현 | |
 | 6-16 | **스모크 시험** `db/tests/<스키마>/<이름>.sql`, `db test` (실행 후 되돌림) | db 도구·db-pr | 구현 | |
 | 6-17 | **기준 데이터** `db/seed/R__*.sql` (바뀔 때마다 실행, db-pr 은 두 번 실행해 멱등 확인) | db 도구·파이프라인 | 구현 | |
@@ -173,7 +174,7 @@
 | 7-5 | `db-prod-snapshot` | 운용 재적재 요청 병합 | 구현 | 운용 반출(가림) → 적재용 → 기준 → 공용, 시퀀스 맞춤 |
 | 7-6 | 가림 규칙 `db/config/masking.txt` (FIXED·PARTIAL·PHONE·EMAIL·NULL) | 반출 때 | 구현 | 대상 열 목록은 개인정보 담당 확정 필요 |
 | 7-7 | 재적재 제외 표 `db/config/reload-exclude.txt` | 전체 재적재 때 | 구현 | |
-| 7-8 | `db-drift` | 매일 06:00 | 구현 | 기준 ↔ `dev` 대조, 다르면 **흡수 PR**·공지. 공용은 경고, 운영은 선택 |
+| 7-8 | `db-drift` | 매일 06:00 | 구현 | 기준 ↔ `dev` 대조, 다르면 **흡수 PR**·공지. 공용은 경고(+ 병합 안 된 채 14일 넘은 V: 작업자·브랜치), 운영은 선택 |
 | 7-9 | `db-overlay-report` | 매주 월 09:00 | 구현 | 오래된 개인 덧씌움 공지 |
 | 7-10 | `db-deploy-prod` | 릴리스 태그 `v*` | 구현 | 직전 태그 → 이번 태그 DB 변경을 운영에, 저장소 밖 변경이면 멈춤 |
 | 7-11 | 실행 이력 `DB_CHANGE_HISTORY` | 모든 적용 | 구현 | 누가·언제·어느 커밋·결과 |
