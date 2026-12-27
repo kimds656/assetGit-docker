@@ -6,6 +6,7 @@ import { CurrentUser, isPortalAdmin, useSession } from './store/session';
 import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/core/LoginPage';
 import HomePage from './pages/core/HomePage';
+import GitGuidesPage from './pages/core/GitGuidesPage';
 import ReposPage from './pages/core/ReposPage';
 import MyIssuesPage from './pages/core/MyIssuesPage';
 import RepoPage from './pages/repo/RepoPage';
@@ -46,6 +47,8 @@ export default function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="guides" element={<GitGuidesPage />} />
+        <Route path="guides/:slug" element={<GitGuidesPage />} />
         <Route path="repos" element={<ReposPage />} />
         <Route path="issues" element={<MyIssuesPage key="issues" kind="issues" />} />
         <Route path="pulls" element={<MyIssuesPage key="pulls" kind="pulls" />} />

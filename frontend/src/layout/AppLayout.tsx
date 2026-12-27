@@ -3,7 +3,7 @@ import { Notice, unseen } from './notices';
 import { Badge, Button, Drawer, Dropdown, Input, Select } from 'antd';
 import type { InputRef, MenuProps } from 'antd';
 import {
-  AppstoreOutlined, BellOutlined, BookOutlined, BranchesOutlined, DatabaseOutlined, ExclamationCircleOutlined, HomeOutlined,
+  AppstoreOutlined, BellOutlined, ReadOutlined, BookOutlined, BranchesOutlined, DatabaseOutlined, ExclamationCircleOutlined, HomeOutlined,
   LockOutlined, MenuOutlined, PlusOutlined, PullRequestOutlined, SearchOutlined, SettingOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -37,7 +37,7 @@ function Context({ path }: { path: string }) {
   if (p[0] === 'orgs' && p[1]) return <Link to={`/orgs/${p[1]}`} style={{ ...crumb, fontWeight: 600 }}>{p[1]}</Link>;
   const names: Record<string, string> = {
     '': 'Dashboard', repos: 'Repositories', orgs: 'Organizations', issues: 'Issues', pulls: 'Pull requests',
-    notifications: 'Notifications', settings: 'Settings', admin: 'Administration', ext: 'Database',
+    notifications: 'Notifications', guides: 'Git Guides', settings: 'Settings', admin: 'Administration', ext: 'Database',
   };
   return <span style={{ ...crumb, fontWeight: 600 }}>{names[p[0] ?? ''] ?? ''}</span>;
 }
@@ -83,6 +83,7 @@ export default function AppLayout() {
     { key: '/repos', label: 'All repositories', icon: <BookOutlined /> },
     { key: '/orgs', label: 'Organizations', icon: <TeamOutlined /> },
     { key: '/notifications', label: 'Notifications', icon: <BellOutlined />, count: (unread.data?.new ?? 0) + newNotices || null },
+    { key: '/guides', label: 'Git Guides', icon: <ReadOutlined /> },
   ];
   if (hasExt('dbconfig')) {
     globalItems.push({ divider: true }, { group: 'Database' }, { key: '/ext/dbconfig/locks', label: 'Object locks', icon: <LockOutlined /> });
@@ -128,7 +129,7 @@ export default function AppLayout() {
     ? `/repos/${loc.pathname.split('/').slice(2, 4).join('/')}`
     : loc.pathname;
   // 저장소 화면은 머리글 아래 회색 띠(탭)까지 붙어야 해서 바깥 여백을 두지 않는다. 나머지 화면은 여백을 둔다.
-  const bare = /^\/repos\/[^/]+\/[^/]+$/.test(loc.pathname) || loc.pathname === '/issues' || loc.pathname === '/pulls';
+  const bare = /^\/repos\/[^/]+\/[^/]+$/.test(loc.pathname) || loc.pathname === '/' || loc.pathname === '/issues' || loc.pathname === '/pulls' || loc.pathname.startsWith('/guides');
 
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>
