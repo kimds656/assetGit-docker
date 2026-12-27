@@ -10,6 +10,7 @@ import QuickSetup from './QuickSetup';
 import SettingsTab from './SettingsTab';
 import IssuesTab from './IssuesTab';
 import ReleasesTab from './ReleasesTab';
+import ProdReleaseTab from './ProdReleaseTab';
 import WikiTab from './WikiTab';
 import ProjectsTab from './ProjectsTab';
 import ActivityTab, { repoFeedPath } from './ActivityTab';
@@ -103,6 +104,7 @@ export default function RepoPage() {
           ...(d?.has_projects !== false ? [{ key: 'projects', label: '프로젝트', children: <ProjectsTab base={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} repoBase={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} canWrite={canWrite} /> }] : []),
           ...(d?.has_wiki !== false ? [{ key: 'wiki', label: '위키', children: <WikiTab owner={owner} repo={repo} canWrite={canWrite} /> }] : []),
           ...(d?.has_releases !== false ? [{ key: 'releases', label: <>릴리스 <Counter n={d?.release_counter} /></>, children: <ReleasesTab owner={owner} repo={repo} canWrite={canWrite} branches={branchNames} /> }] : []),
+          { key: 'prod', label: '운영 반영', children: <ProdReleaseTab owner={owner} repo={repo} /> },
           { key: 'activity', label: '활동', children: <ActivityTab path={repoFeedPath(owner, repo)} /> },
           ...(d?.permissions?.admin || isPortalAdmin(user)
             ? [{ key: 'settings', label: '설정', children: <SettingsTab owner={owner} repo={repo} isPortalAdmin={isPortalAdmin(user)} branches={branchNames} archived={d?.archived} /> }]

@@ -9,6 +9,7 @@
 #   - main 은 release·admins·db-approvers·dba 팀의 승인만 인정(웹 릴리스는 release, DB 변경은 코드 소유자 팀)
 #   - 보호 파일(워크플로·CODEOWNERS·db/tools·db/admin)을 바꾼 PR 은 일반 병합이 막히고,
 #     저장소 관리자(admins 팀)만 병합할 수 있다 → block_admin_merge_override=false 로 둔 이유 (시험 항목 T6)
+#   - 태그 v*(운영 반영 시작)는 asset-cms 서비스 계정만 만든다. 사람은 asset-cms 운영 반영 요청 → 다른 사람 승인으로만
 #   - dev 는 필수 검사 "db-pr / verify (pull_request)" 통과해야 병합(db-pr 은 모든 PR 에서 돌고, DB 변경이 없으면 바로 통과)
 #     build.yml 이 생기면 status_check_contexts 에 그 검사 이름을 더한다
 #   - main 은 필수 검사를 걸지 않는다: release/·hotfix/ PR 의 DB 변경은 dev 에서 이미 검증됐고,
@@ -18,6 +19,11 @@
 #     태그를 밀 수 있는 사람 = 운영 반영 승인자다 (Gitea 1.21 이상)
 . "$(dirname "$0")/lib.sh"
 need_token
+# 태그를 만들 수 있는 유일한 계정 = 이 토큰의 주인(asset-cms 서비스 계정, asset-cms 의 Gitea 서버 설정과 같아야 함)
+api GET "/user"
+[ "$CODE" = 200 ] || fail "토큰 주인 조회 ($CODE)"
+SVC=$(json_get login)
+[ -n "$SVC" ] || fail "토큰 주인을 알 수 없습니다"
 [ $# -gt 0 ] || set -- "$TEMPLATE"
 
 for R in "$@"; do
@@ -35,14 +41,20 @@ for R in "$@"; do
       ok "생성"
     fi
   done
-  log "저장소 $ORG/$R · 태그 보호 v*"
+  # 운영 승인 게이트: 태그 v* 는 운영 반영(db-deploy-prod)을 시작한다. 사람은 만들 수 없고 asset-cms 서비스 계정만 만든다.
+  # 사람은 asset-cms(저장소 → 운영 반영)에서 요청하고, 다른 사람(release·admins 팀)이 승인하면 asset-cms 가 태그를 만든다.
+  log "저장소 $ORG/$R · 태그 보호 v* (서비스 계정 $SVC 만)"
+  TAG_BODY="{\"name_pattern\":\"v*\",\"whitelist_usernames\":[\"$SVC\"],\"whitelist_teams\":[]}"
   api GET "/repos/$ORG/$R/tag_protections"
   [ "$CODE" = 200 ] || fail "태그 보호 조회 ($CODE)"
-  if grep -q '"name_pattern":"v\*"' "$RESP"; then
-    skip "이미 있음"
+  TID=$(tr '{' '\n' < "$RESP" | grep '"name_pattern":"v\*"' | grep -o '"id":[0-9]*' | head -n1 | cut -d: -f2)
+  if [ -n "$TID" ]; then
+    api PATCH "/repos/$ORG/$R/tag_protections/$TID" "$TAG_BODY"
+    [ "$CODE" = 200 ] || fail "태그 보호 수정 ($CODE)"
+    ok "수정(서비스 계정만)"
   else
-    api POST "/repos/$ORG/$R/tag_protections" '{"name_pattern":"v*","whitelist_teams":["release"]}'
+    api POST "/repos/$ORG/$R/tag_protections" "$TAG_BODY"
     [ "$CODE" = 201 ] || fail "태그 보호 생성 ($CODE)"
-    ok "생성(release 팀만)"
+    ok "생성(서비스 계정만)"
   fi
 done
