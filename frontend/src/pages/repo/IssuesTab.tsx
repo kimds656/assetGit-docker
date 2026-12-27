@@ -2,10 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, ColorPicker, DatePicker, Empty, Form, Input, Modal, Pagination, Popconfirm, Progress, Radio, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { ExclamationCircleOutlined, PullRequestOutlined } from '@ant-design/icons';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import dayjs from 'dayjs';
 import { GIssue, GLabel, GMilestone, enc, g, useGList } from '../../api/gitea';
 import { GreenButton, gh } from '../../theme';
-import { ago, fmtTime } from '../../util/format';
+import { ago, fmtTime, plural } from '../../util/format';
 
 export const LabelTag = ({ l }: { l: GLabel }) => (
   <Tag color={`#${l.color.replace('#', '')}`} style={{ borderRadius: 12 }}>{l.name}</Tag>
@@ -87,7 +88,7 @@ function IssueList({ owner, repo, who, type }: { owner: string; repo: string; wh
               <span style={{ color, marginTop: 3 }}>{pulls ? <PullRequestOutlined /> : <ExclamationCircleOutlined />}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 600, fontSize: 16 }}>{r.title}</span>
+                  <Link to={`/repos/${owner}/${repo}/${pulls ? 'pulls' : 'issues'}/${r.number}`} onClick={(e) => e.stopPropagation()} style={{ fontWeight: 600, fontSize: 16, color: gh.fg }}>{r.title}</Link>
                   {r.labels.map((l) => <LabelTag key={l.id} l={l} />)}
                 </div>
                 <div style={{ color: gh.muted, fontSize: 12, marginTop: 4 }}>
@@ -97,7 +98,7 @@ function IssueList({ owner, repo, who, type }: { owner: string; repo: string; wh
               </div>
               <span style={{ color: gh.muted, fontSize: 12, display: 'flex', gap: 12 }}>
                 {(r.assignees ?? []).map((a) => a.login).join(', ')}
-                {r.comments > 0 && <span>{r.comments} comments</span>}
+                {r.comments > 0 && <span>{plural(r.comments, 'comment')}</span>}
               </span>
             </div>
           );
@@ -160,8 +161,9 @@ function Milestones({ owner, repo, canWrite }: { owner: string; repo: string; ca
   const [form] = Form.useForm();
   const refresh = () => qc.invalidateQueries({ queryKey: ['gl'] });
   const save = useMutation({
-    mutationFn: (v: { title: string; description?: string; due?: { toISOString: () => string } }) => {
-      const body = { title: v.title, description: v.description ?? '', due_on: v.due ? v.due.toISOString() : null };
+    mutationFn: (v: { title: string; description?: string; due?: dayjs.Dayjs }) => {
+      // Gitea 는 받은 시각의 날짜 부분만 쓴다(그날 23:59:59). 시간대 때문에 하루 밀리지 않게 그 날짜의 UTC 정오로 보낸다.
+      const body = { title: v.title, description: v.description ?? '', due_on: v.due ? `${v.due.format('YYYY-MM-DD')}T12:00:00Z` : null };
       return edit?.id ? g.patch(`${base}/${edit.id}`, body) : g.post(base, body);
     },
     onSuccess: () => { setEdit(null); refresh(); },
@@ -183,7 +185,7 @@ function Milestones({ owner, repo, canWrite }: { owner: string; repo: string; ca
           { title: 'Progress', width: 220, render: (_, m) => { const t = m.open_issues + m.closed_issues; return <Progress percent={t ? Math.round((m.closed_issues / t) * 100) : 0} size="small" format={() => `${m.closed_issues}/${t}`} />; } },
           ...(canWrite ? [{ title: '', width: 220, render: (_: unknown, m: GMilestone) => (
             <Space>
-              <Button size="small" onClick={() => { form.setFieldsValue({ title: m.title, description: m.description }); setEdit(m); }}>Edit</Button>
+              <Button size="small" onClick={() => { form.setFieldsValue({ title: m.title, description: m.description, due: m.due_on ? dayjs(m.due_on) : undefined }); setEdit(m); }}>Edit</Button>
               <Button size="small" onClick={() => toggle.mutate(m)}>{m.state === 'open' ? 'Close' : 'Reopen'}</Button>
               <Popconfirm title="Delete this?" onConfirm={() => remove.mutate(m.id)}><Button size="small" danger>Delete</Button></Popconfirm>
             </Space>) }] : []),

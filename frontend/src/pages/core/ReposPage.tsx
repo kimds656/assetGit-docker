@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Input, Space, Table } from 'antd';
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { isPortalAdmin, useSession } from '../../store/session';
 import { GreenButton } from '../../theme';
@@ -45,7 +45,7 @@ export default function ReposPage() {
         pagination={{ current: page, pageSize: 20, total: repos.data?.total, onChange: setPage }}
         onRow={(r) => ({ onClick: () => nav(`/repos/${r.full_name}`), style: { cursor: 'pointer' } })}
         columns={[
-          { title: 'Repository', dataIndex: 'full_name' },
+          { title: 'Repository', dataIndex: 'full_name', render: (v: string) => <Link to={`/repos/${v}`} onClick={(e) => e.stopPropagation()} style={{ fontWeight: 600 }}>{v}</Link> },
           { title: 'Description', dataIndex: 'description' },
           { title: 'Default branch', dataIndex: 'default_branch', width: 120 },
           { title: 'Updated', dataIndex: 'updated_at', width: 200, render: (v: string) => fmtTime(v) },

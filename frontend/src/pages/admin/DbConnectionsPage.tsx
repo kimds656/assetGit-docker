@@ -257,7 +257,7 @@ export default function DbConnectionsPage() {
                   { value: 'ORG', label: 'Organization-wide secrets' },
                   ...(syncTarget?.startsWith('REPO:') ? [{ value: syncTarget, label: syncTarget }] : []),
                 ]}
-                dropdownRender={(menu) => (
+                popupRender={(menu) => (
                   <>
                     {menu}
                     <Input.Search

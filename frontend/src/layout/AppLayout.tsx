@@ -73,6 +73,8 @@ export default function AppLayout() {
   useEffect(() => setDrawer(false), [loc.pathname]);
 
   const selected = systems.data?.find((s) => s.systemId === systemId);
+  // 저장해 둔 시스템이 없어졌거나 볼 수 없게 되면 선택을 비운다
+  useEffect(() => { if (systemId && systems.data && !selected) setSystem(null); }, [systemId, systems.data, selected, setSystem]);
   const hasExt = (ext: string) => (selected ? selected.extensions.includes(ext) : !!systems.data?.some((s) => s.extensions.includes(ext)));
 
   // 전역 메뉴(GitHub 왼쪽 서랍 순서): Home · Issues · Pull requests · Repositories · Organizations | 확장 | 관리 | Top repositories
@@ -93,7 +95,7 @@ export default function AppLayout() {
       { divider: true }, { group: 'Administration' },
       { key: '/admin/systems', label: 'Target systems', icon: <AppstoreOutlined /> },
       { key: '/admin/users', label: 'Users', icon: <TeamOutlined /> },
-      { key: '/admin/orgs', label: 'Organizations', icon: <TeamOutlined /> },
+      { key: '/admin/orgs', label: 'Manage organizations', icon: <TeamOutlined /> },
       { key: '/admin/db-environments', label: 'DB environments', icon: <DatabaseOutlined /> },
       { key: '/admin/db-connections', label: 'DB connections', icon: <DatabaseOutlined /> },
       { key: '/admin/gitea-server', label: 'Gitea server', icon: <SettingOutlined /> },
@@ -170,7 +172,7 @@ export default function AppLayout() {
         title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</span>}
         styles={{ body: { padding: '8px 8px 8px 16px' } }}
       >
-        <SideNav items={globalItems} active={active} onSelect={(k) => nav(k)} />
+        <SideNav items={globalItems} active={active} onSelect={(k) => { setDrawer(false); nav(k); }} />
       </Drawer>
       <main style={bare ? undefined : { padding: 24, maxWidth: 1280, margin: '0 auto' }}>
         <Outlet />

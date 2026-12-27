@@ -29,7 +29,7 @@ export default function HistoryResolveButton({ systemId, repo }: { systemId: str
   return (
     <>
       <Button disabled={!repo} onClick={() => { setOpen(true); form.setFieldsValue({ target: 'WORK', result: 'OK' }); }}>Resolve unknown run result</Button>
-      <Modal open={open} onCancel={close} destroyOnClose width={620} title="Request resolution of unknown run result"
+      <Modal open={open} onCancel={close} destroyOnHidden width={620} title="Request resolution of unknown run result"
         footer={req.data ? [<Button key="c" onClick={close}>Close</Button>]
           : [<Button key="c" onClick={close}>Cancel</Button>, <Button key="o" type="primary" loading={req.isPending} onClick={() => form.submit()}>Create PR</Button>]}>
         {req.data ? (

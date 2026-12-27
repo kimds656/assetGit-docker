@@ -137,7 +137,7 @@ function GpgKeys() {
           { title: 'Added', width: 160, render: (_, k) => fmtTime(k.created_at) },
           { title: '', width: 80, render: (_, k) => <Popconfirm title="Delete this key?" onConfirm={() => del.mutate(k.id)}><Button size="small" danger>Delete</Button></Popconfirm> },
         ]} />
-      <Modal open={open} title="New GPG key" onCancel={() => setOpen(false)} onOk={() => add.mutate()} confirmLoading={add.isPending}>
+      <Modal open={open} title="New GPG key" onCancel={() => setOpen(false)} onOk={() => add.mutate()} confirmLoading={add.isPending} okButtonProps={{ disabled: !armored.trim() }} okText="Add GPG key">
         <CommandBlock lines={['gpg --armor --export you@example.com']} />
         <Input.TextArea rows={8} style={{ marginTop: 12 }} value={armored} onChange={(e) => setArmored(e.target.value)} placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" />
       </Modal>

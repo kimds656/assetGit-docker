@@ -37,3 +37,6 @@ export function ago(v?: string | null): string {
 
 export const fmtBytes = (n: number) =>
   n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(1)} GB` : n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;
+
+/** 1 comment, 2 comments */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

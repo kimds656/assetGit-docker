@@ -188,7 +188,7 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
   const close = () => { req.reset(); form.resetFields(); props.onClose(); };
 
   return (
-    <Modal title={props.env === 'ME' ? 'Request personal overlay schema' : 'Request new schema'} open={props.open} onCancel={close} width={680} destroyOnClose
+    <Modal title={props.env === 'ME' ? 'Request personal overlay schema' : 'Request new schema'} open={props.open} onCancel={close} width={680} destroyOnHidden
       footer={req.data ? [<Button key="c" onClick={close}>Close</Button>] : [<Button key="c" onClick={close}>Cancel</Button>, <GreenButton key="o" loading={req.isPending} onClick={() => form.submit()}>Create PR</GreenButton>]}>
       {req.data ? (
         <Result status="success" title={`Created PR #${req.data.pullNumber}`}
@@ -331,7 +331,7 @@ function WorkOpsBox({ system, work }: { system: SystemView; work?: string }) {
           <HistoryResolveButton systemId={system.systemId} repo={repo} />
         </Space>
       </Space>
-      <Modal open={!!open} onCancel={close} destroyOnClose width={620}
+      <Modal open={!!open} onCancel={close} forceRender width={620}
         title={open ? WORK_TITLE[open] : ''}
         footer={req.data ? [<Button key="c" onClick={close}>Close</Button>] : [<Button key="c" onClick={close}>Cancel</Button>, <GreenButton key="o" loading={req.isPending} onClick={() => form.submit()}>Create PR</GreenButton>]}>
         {req.data ? (

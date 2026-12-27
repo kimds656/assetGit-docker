@@ -201,7 +201,7 @@ function RuleModal({ base, rule, onClose, onSaved }: { base: string; rule: Parti
     onSuccess: onSaved,
   });
   return (
-    <Modal title={isNew ? 'Add branch protection rule' : `Branch protection rule: ${rule?.rule_name}`} open={!!rule} onCancel={onClose} width={640} destroyOnClose
+    <Modal title={isNew ? 'Add branch protection rule' : `Branch protection rule: ${rule?.rule_name}`} open={!!rule} onCancel={onClose} width={640} destroyOnHidden
       footer={[<Button key="c" onClick={onClose}>Cancel</Button>, <GreenButton key="s" loading={save.isPending} onClick={() => form.submit()}>Save changes</GreenButton>]}>
       {save.isError && <Alert type="error" message={(save.error as Error).message} style={{ marginBottom: 12 }} />}
       {rule && (

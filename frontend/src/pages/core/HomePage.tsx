@@ -9,7 +9,7 @@ import { Notice } from '../../layout/notices';
 import { Count } from '../../layout/GhNav';
 import { isPortalAdmin, useSession } from '../../store/session';
 import { GreenButton, gh } from '../../theme';
-import { ago, shortSha } from '../../util/format';
+import { ago, plural, shortSha } from '../../util/format';
 
 interface RepoLite { id: number; full_name: string; description?: string; updated_at?: string }
 interface Found extends GIssue { repository?: { full_name: string } }
@@ -173,7 +173,7 @@ function Section({ icon, title, more, q, empty, pulls }: { icon: ReactNode; titl
               <Link to={`/repos/${repo}`} style={{ color: gh.muted }}>{repo}</Link>
               <Link to={`/repos/${repo}/${pulls ? 'pulls' : 'issues'}/${it.number}`} style={{ color: gh.fg, fontWeight: 600 }}>{it.title}</Link>
             </div>
-            <Meta>#{it.number} opened {ago(it.created_at)} by {it.user.login}{it.comments > 0 ? ` · ${it.comments} comments` : ''}</Meta>
+            <Meta>#{it.number} opened {ago(it.created_at)} by {it.user.login}{it.comments > 0 ? ` · ${plural(it.comments, 'comment')}` : ''}</Meta>
           </Row>
         );
       })}

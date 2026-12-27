@@ -305,7 +305,7 @@ function CommitsTab(props: { base: string; owner: string; repo: string; refName:
         pagination={{ current: page, pageSize: 30, total: commits.data?.total, onChange: setPage }}
         onRow={(r) => ({ onClick: () => nav(`/repos/${props.owner}/${props.repo}/commits/${r.sha}`), style: { cursor: 'pointer' } })}
         columns={[
-          { title: 'Message', render: (_, r) => firstLine(r.commit.message) },
+          { title: 'Message', render: (_, r) => <Link to={`/repos/${props.owner}/${props.repo}/commits/${r.sha}`} onClick={(e) => e.stopPropagation()} style={{ color: gh.fg, fontWeight: 600 }}>{firstLine(r.commit.message)}</Link> },
           { title: 'Author', width: 160, render: (_, r) => r.author?.login ?? r.commit.author.name },
           { title: 'Date', width: 160, render: (_, r) => fmtTime(r.commit.author.date) },
           { title: 'Commit', width: 120, render: (_, r) => <Typography.Text code>{shortSha(r.sha)}</Typography.Text> },

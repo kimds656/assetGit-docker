@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { GIssue, useGList } from '../../api/gitea';
 import { Count, SideNav, SidebarLayout } from '../../layout/GhNav';
 import { gh } from '../../theme';
-import { ago } from '../../util/format';
+import { ago, plural } from '../../util/format';
 import { LabelTag } from '../repo/IssuesTab';
 
 type Kind = 'issues' | 'pulls';
@@ -58,7 +58,7 @@ export default function MyIssuesPage({ kind }: { kind: Kind }) {
                   </div>
                   <div style={{ color: gh.muted, fontSize: 12, marginTop: 4 }}>#{it.number} opened {ago(it.created_at)} by {it.user.login}</div>
                 </div>
-                {it.comments > 0 && <span style={{ color: gh.muted, fontSize: 12 }}>{it.comments} comments</span>}
+                {it.comments > 0 && <span style={{ color: gh.muted, fontSize: 12 }}>{plural(it.comments, 'comment')}</span>}
               </div>
             );
           })}

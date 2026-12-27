@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GComment, GIssue, GLabel, GMilestone, GUser, enc, g, useG, useGList } from '../../api/gitea';
 import Markdown from '../../components/Markdown';
 import { Box, GreenButton, gh } from '../../theme';
-import { ago } from '../../util/format';
+import { ago, plural } from '../../util/format';
 import { LabelTag } from './IssuesTab';
 
 /** 이슈 한 건(GitHub 이슈 화면): 본문·댓글·라벨·담당자·마일스톤·닫기. n = "new" 면 새 이슈. */
@@ -102,17 +102,17 @@ function IssueView({ owner, repo, n }: { owner: string; repo: string; n: number 
       )}
       <Space>
         {open ? <Tag color="green">Open</Tag> : <Tag color="purple">Closed</Tag>}
-        <Typography.Text type="secondary">{i.user.login} opened this issue {ago(i.created_at)} · {i.comments} comments</Typography.Text>
+        <Typography.Text type="secondary">{i.user.login} opened this issue {ago(i.created_at)} · {plural(i.comments, 'comment')}</Typography.Text>
       </Space>
       <Divider style={{ margin: 0 }} />
       <Row gutter={24}>
         <Col flex="auto" style={{ minWidth: 0 }}>
           <Space direction="vertical" style={{ width: '100%' }} size="middle">
-            <Box title={<Space><Avatar size="small" src={i.user.avatar_url} />{i.user.login}<span style={{ color: gh.muted, fontWeight: 400 }}>{ago(i.created_at)}</span></Space>}>
+            <Box title={<Space><Avatar size="small" src={i.user.avatar_url}>{i.user.login[0]}</Avatar>{i.user.login}<span style={{ color: gh.muted, fontWeight: 400 }}>{ago(i.created_at)}</span></Space>}>
               {editing ? <Input.TextArea rows={10} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /> : <Markdown text={i.body} context={`${owner}/${repo}`} />}
             </Box>
             {(comments.data ?? []).map((c) => (
-              <Box key={c.id} title={<Space><Avatar size="small" src={c.user.avatar_url} />{c.user.login}<span style={{ color: gh.muted, fontWeight: 400 }}>{ago(c.created_at)}</span></Space>}
+              <Box key={c.id} title={<Space><Avatar size="small" src={c.user.avatar_url}>{c.user.login[0]}</Avatar>{c.user.login}<span style={{ color: gh.muted, fontWeight: 400 }}>{ago(c.created_at)}</span></Space>}
                 extra={<Button size="small" type="text" danger onClick={() => delComment.mutate(c.id)}>Delete</Button>}>
                 <Markdown text={c.body} context={`${owner}/${repo}`} />
               </Box>

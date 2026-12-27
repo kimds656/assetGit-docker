@@ -15,7 +15,8 @@ export default function RepoNewPage() {
   const { systemId } = useSession();
   const opts = useQuery({ queryKey: ['admin', 'projects', 'options'], queryFn: () => api<Option[]>('/admin/projects/options') });
   const [form] = Form.useForm<Values>();
-  const sel = opts.data?.find((o) => o.systemId === Form.useWatch('systemId', form));
+  const chosen = Form.useWatch('systemId', form) as string | undefined;
+  const sel = opts.data?.find((o) => o.systemId === chosen);
   const name = Form.useWatch('name', form) as string | undefined;
   const create = useMutation({
     mutationFn: (v: Values) =>

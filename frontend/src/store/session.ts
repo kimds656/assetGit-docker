@@ -14,11 +14,17 @@ interface SessionState {
   setSystem: (id: string | null) => void;
 }
 
+const SYSTEM_KEY = 'assetgit.system';
+
+// 고른 시스템은 새로고침·링크로 들어와도 유지한다(브라우저에만 둔다).
 export const useSession = create<SessionState>((set) => ({
   user: null,
-  systemId: null,
+  systemId: localStorage.getItem(SYSTEM_KEY),
   setUser: (user) => set({ user }),
-  setSystem: (systemId) => set({ systemId }),
+  setSystem: (systemId) => {
+    if (systemId) localStorage.setItem(SYSTEM_KEY, systemId); else localStorage.removeItem(SYSTEM_KEY);
+    set({ systemId });
+  },
 }));
 
 export const isPortalAdmin = (u: CurrentUser | null) => !!u?.roles.includes('PORTAL_ADMIN');

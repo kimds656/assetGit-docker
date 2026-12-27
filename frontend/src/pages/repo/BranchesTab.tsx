@@ -149,7 +149,7 @@ function NewBranchModal(props: { open: boolean; onClose: () => void; base: strin
     onSuccess: (_, v) => { form.resetFields(); props.onCreated(v.prefix + v.rest.trim()); },
   });
   return (
-    <Modal title="Create a branch" open={props.open} onCancel={props.onClose} destroyOnClose
+    <Modal title="Create a branch" open={props.open} onCancel={props.onClose} destroyOnHidden
       footer={[<Button key="c" onClick={props.onClose}>Cancel</Button>, <GreenButton key="o" loading={create.isPending} onClick={() => form.submit()}>Create new branch</GreenButton>]}>
       {create.isError && <Alert type="error" message={(create.error as Error).message} style={{ marginBottom: 12 }} />}
       <Form form={form} layout="vertical" requiredMark={false} initialValues={{ prefix: 'feature/', from: props.defaultFrom }} onFinish={(v) => create.mutate(v)}>
