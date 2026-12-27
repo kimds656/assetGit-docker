@@ -9,7 +9,7 @@ import { GreenButton, gh } from '../../theme';
 interface Org { id: number; username: string; full_name: string; description: string; email?: string; visibility: string }
 interface HookStatus { connected: boolean; url?: string; active?: boolean; defaultUrl: string }
 
-/** 관리 → 조직: 조직 목록·만들기·asset-cms 웹훅 연결. 조직 하나 = 시스템(업무 단위) 하나. */
+/** 관리 → 조직: 조직 목록·만들기·assetGit 웹훅 연결. 조직 하나 = 시스템(업무 단위) 하나. */
 export default function OrgsAdminPage() {
   const orgs = useQuery({ queryKey: ['admin', 'orgs'], queryFn: () => g.get<Org[]>('/admin/orgs?limit=100', { admin: true }) });
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export default function OrgsAdminPage() {
           { title: '', width: 260, render: (_, o) => (
             <Space>
               <Button size="small" onClick={() => nav(`/orgs/${o.username}?tab=teams`)}>Teams & members</Button>
-              <Button size="small" onClick={() => setHookOrg(o.username)}>asset-cms webhook</Button>
+              <Button size="small" onClick={() => setHookOrg(o.username)}>assetGit webhook</Button>
             </Space>) },
         ]} />
       <Modal open={open} title="New organization" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
@@ -67,9 +67,9 @@ function HookModal({ org, onClose }: { org: string; onClose: () => void }) {
     onError: (e: Error) => message.error(e.message),
   });
   return (
-    <Modal open title={`asset-cms webhook: ${org}`} onCancel={onClose} footer={<Space><Button onClick={onClose}>Close</Button><GreenButton loading={connect.isPending} onClick={() => connect.mutate()}>{st.data?.connected ? 'Resync' : 'Connect'}</GreenButton></Space>}>
+    <Modal open title={`assetGit webhook: ${org}`} onCancel={onClose} footer={<Space><Button onClick={onClose}>Close</Button><GreenButton loading={connect.isPending} onClick={() => connect.mutate()}>{st.data?.connected ? 'Resync' : 'Connect'}</GreenButton></Space>}>
       <Typography.Paragraph>
-        Sends all repository events in the organization (PRs, reviews, releases, pipelines, pushes, issues) to asset-cms. This releases object locks when PRs merge and sends project notification emails. The server sets the signing secret.
+        Sends all repository events in the organization (PRs, reviews, releases, pipelines, pushes, issues) to assetGit. This releases object locks when PRs merge and sends project notification emails. The server sets the signing secret.
       </Typography.Paragraph>
       {st.data && (st.data.connected ? <Alert type="success" showIcon message={`Connected: ${st.data.url}${st.data.active ? '' : ' (inactive)'}`} /> : <Alert type="warning" showIcon message="Not connected" />)}
       <Input style={{ marginTop: 12 }} placeholder={st.data?.url ?? st.data?.defaultUrl} value={url} onChange={(e) => setUrl(e.target.value)} />

@@ -1,4 +1,4 @@
-# asset-cms 서버 설정. 비밀값은 값이 아니라 파일 경로로만 받는다(secrets/, 권한 600).
+# assetGit 서버 설정. 비밀값은 값이 아니라 파일 경로로만 받는다(secrets/, 권한 600).
 server:
   port: 8080
   forward-headers-strategy: framework      # 앞단 Nginx 의 X-Forwarded-*
@@ -8,11 +8,11 @@ server:
       cookie:
         http-only: true
         same-site: strict
-        secure: ${ASSET_CMS_COOKIE_SECURE:true}
+        secure: ${ASSETGIT_COOKIE_SECURE:${ASSET_CMS_COOKIE_SECURE:true}}
 
 spring:
   application:
-    name: asset-cms
+    name: assetgit
   datasource:
     url: ${CMS_DB_URL:jdbc:postgresql://cms-db:5432/assetcms}
     username: ${CMS_DB_USER:assetcms}
@@ -42,9 +42,9 @@ management:
       probes:
         enabled: true
 
-asset-cms:
+assetgit:
   auth:
-    mode: ${ASSET_CMS_AUTH_MODE:ad}        # ad | local
+    mode: ${ASSETGIT_AUTH_MODE:${ASSET_CMS_AUTH_MODE:ad}}        # ad | local
     ad:
       domain: ${AD_DOMAIN:}
       url: ${AD_URL:}                      # ldaps://<ad-host>:636
@@ -61,8 +61,8 @@ asset-cms:
   # 상용 JDBC 드라이버(Tibero 등) 위치. 이미지에 넣지 않고 읽기 전용 볼륨으로 붙인다.
   jdbc:
     driver-dir: ${JDBC_DRIVER_DIR:/opt/jdbc}
-  # 알림 링크를 밖에서 열 주소(예: https://asset-cms.<사내 도메인>). 없으면 /repos/... 경로만 보낸다.
-  public-url: ${ASSET_CMS_PUBLIC_URL:}
+  # 알림 링크를 밖에서 열 주소(예: https://assetgit.<사내 도메인>). 없으면 /repos/... 경로만 보낸다.
+  public-url: ${ASSETGIT_PUBLIC_URL:${ASSET_CMS_PUBLIC_URL:}}
   notify:
     assettalk:                             # 형상관리 공지 → assetTalk(결정 R3). 연동 방식 확정 전: 웹훅 JSON POST
       url: ${ASSETTALK_WEBHOOK_URL:}

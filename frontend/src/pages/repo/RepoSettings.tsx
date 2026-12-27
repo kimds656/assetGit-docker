@@ -283,11 +283,11 @@ export function ActionsSecrets({ base }: { base: string }) {
     <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 960 }}>
       <Box title="Actions secrets" extra={<Button size="small" onClick={() => { sForm.resetFields(); setSOpen(''); }}>New repository secret</Button>}>
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Values cannot be viewed again after they are saved. Entries marked <Tag color="orange">managed by asset-cms</Tag> are set by Admin → DB connections / DB environments; change them there.
+          Values cannot be viewed again after they are saved. Entries marked <Tag color="orange">managed by assetGit</Tag> are set by Admin → DB connections / DB environments; change them there.
         </Typography.Paragraph>
         <Table<Secret> rowKey="name" size="small" dataSource={secrets.data} pagination={false} locale={{ emptyText: 'No secrets' }}
           columns={[
-            { title: 'Name', render: (_, s) => <><Typography.Text code>{s.name}</Typography.Text> {managed(s.name) && <Tag color="orange">managed by asset-cms</Tag>}</> },
+            { title: 'Name', render: (_, s) => <><Typography.Text code>{s.name}</Typography.Text> {managed(s.name) && <Tag color="orange">managed by assetGit</Tag>}</> },
             { title: 'Created', width: 160, render: (_, s) => fmtTime(s.created_at ?? s.created) },
             { title: '', width: 150, render: (_, s) => <Space><Button size="small" onClick={() => { sForm.setFieldsValue({ name: s.name, data: '' }); setSOpen(s.name); }}>Update</Button><Popconfirm title="Delete this?" onConfirm={() => delSecret.mutate(s.name)}><Button size="small" danger>Delete</Button></Popconfirm></Space> },
           ]} />
@@ -316,7 +316,7 @@ export function ActionsSecrets({ base }: { base: string }) {
   );
 }
 
-// ------------------------------------------------------------------ 알림 메일(asset-cms)
+// ------------------------------------------------------------------ 알림 메일(assetGit)
 
 interface Notify { emails: string; events: string[]; enabled: boolean; lastSentAt?: string; lastResult?: string; updatedBy?: string; mailConfigured: boolean; allEvents: string[] }
 const EVENT_LABEL: Record<string, string> = { pull_request: 'Pull request opened, merged, closed or review requested', pull_request_review: 'Pull request reviews (approved, changes requested)', release: 'Release published', workflow_run: 'Pipeline failed', push: 'Commits to dev or main', issues: 'Issue opened or closed' };
@@ -333,7 +333,7 @@ export function NotifySettings({ owner, repo }: { owner: string; repo: string })
   if (!n.data) return null;
   return (
     <Box title="Project notification mail" style={{ maxWidth: 800 }} extra={n.data.enabled ? <Label color={gh.success}>On</Label> : <Label>Off</Label>}>
-      {!n.data.mailConfigured && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="Mail server is not configured" description="Settings are saved, but no mail is sent. An operator must set SPRING_MAIL_HOST (and PORT, USERNAME, PASSWORD) on the asset-cms server." />}
+      {!n.data.mailConfigured && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="Mail server is not configured" description="Settings are saved, but no mail is sent. An operator must set SPRING_MAIL_HOST (and PORT, USERNAME, PASSWORD) on the assetGit server." />}
       <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         Sent to this project's shared addresses (e.g. a team mailing list). Personal Gitea notifications (review requests, mentions) go to each user's account email (Admin → Users).
       </Typography.Paragraph>
@@ -348,7 +348,7 @@ export function NotifySettings({ owner, repo }: { owner: string; repo: string })
       </Form>
       <div style={{ marginTop: 12, color: gh.muted, fontSize: 12 }}>
         Last sent: {n.data.lastSentAt ? `${fmtTime(n.data.lastSentAt)} · ${n.data.lastResult}` : 'never'} {n.data.updatedBy && `· last updated by ${n.data.updatedBy}`}
-        <br />Events are received only when the organization webhook is connected to asset-cms (Admin → Organizations → Connect webhook).
+        <br />Events are received only when the organization webhook is connected to assetGit (Admin → Organizations → Connect webhook).
       </div>
     </Box>
   );

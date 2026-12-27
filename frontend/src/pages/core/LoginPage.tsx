@@ -31,7 +31,7 @@ export default function LoginPage() {
 
   return (
     <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 120 }}>
-      <Card title="Sign in to asset-cms" style={{ width: 360 }}>
+      <Card title="Sign in to assetGit" style={{ width: 360 }}>
         {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} />}
         <Form form={form} layout="vertical" onFinish={submit}>
           <Form.Item name="username" label="Username" rules={[{ required: true }]}>

@@ -53,7 +53,7 @@ export default function UsersPage() {
         ]} />
       {(list.data?.giteaOnly.length ?? 0) > 0 && (
         <Box title={`Gitea-only accounts ${list.data!.giteaOnly.length}`}>
-          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>Accounts not linked to an asset-cms login (service or old accounts). To link one, use "Add user" with the same Gitea username.</Typography.Paragraph>
+          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>Accounts not linked to an assetGit login (service or old accounts). To link one, use "Add user" with the same Gitea username.</Typography.Paragraph>
           <Table<GiteaInfo> rowKey="login" size="small" pagination={false} dataSource={list.data!.giteaOnly}
             columns={[{ title: 'Gitea username', dataIndex: 'login' }, { title: 'Name', dataIndex: 'fullName' }, { title: 'Email', dataIndex: 'email' }, { title: 'Site admin', render: (_, u) => u.siteAdmin && <Tag color="red">Yes</Tag> }]} />
         </Box>
@@ -104,7 +104,7 @@ function UserModal({ view, onClose }: { view: View | null; onClose: () => void }
         </Form.Item>
         <Form.Item name="roles" label="Roles"><Checkbox.Group options={[{ value: 'PORTAL_ADMIN', label: 'Portal admin' }, { value: 'AUDITOR', label: 'Auditor (view records)' }]} /></Form.Item>
         {mode === 'edit' && (
-          <Form.Item name="status" label="Status"><Radio.Group disabled={u!.loginName === me?.loginName} options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Suspended (blocks asset-cms and Gitea login)' }]} /></Form.Item>
+          <Form.Item name="status" label="Status"><Radio.Group disabled={u!.loginName === me?.loginName} options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Suspended (blocks assetGit and Gitea login)' }]} /></Form.Item>
         )}
         <Form.Item noStyle shouldUpdate>
           {({ getFieldValue }) => ((mode === 'new' && getFieldValue('source') === 'LOCAL') || (mode === 'edit' && u!.source === 'LOCAL')) && (

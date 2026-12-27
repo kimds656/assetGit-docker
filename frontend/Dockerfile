@@ -1,4 +1,4 @@
-# asset-cms 화면 이미지: 정적 파일을 Nginx 가 주고 /api 를 서버로 넘긴다.
+# assetGit 화면 이미지: 정적 파일을 Nginx 가 주고 /api 를 서버로 넘긴다.
 # 내부망: --build-arg REGISTRY=<사내 미러>/  --build-arg NPM_REGISTRY=<사내 npm 미러 주소>
 ARG REGISTRY=
 FROM ${REGISTRY}node:24-bookworm-slim AS build

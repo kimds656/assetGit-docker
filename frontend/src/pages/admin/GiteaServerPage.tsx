@@ -81,7 +81,7 @@ export default function GiteaServerPage() {
       </Card>
       <Card title="Connection settings">
         <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
-          <Form.Item name="baseUrl" label="API URL (asset-cms server → Gitea, internal address)" rules={[{ required: true }]}
+          <Form.Item name="baseUrl" label="API URL (assetGit server → Gitea, internal address)" rules={[{ required: true }]}
             extra="On the same Docker network: http://gitea:3000">
             <Input />
           </Form.Item>

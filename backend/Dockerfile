@@ -1,4 +1,4 @@
-# asset-cms 서버 이미지. 내부망에서는 REGISTRY 를 사내 미러로 준다(예: --build-arg REGISTRY=registry.local/).
+# assetGit 서버 이미지. 내부망에서는 REGISTRY 를 사내 미러로 준다(예: --build-arg REGISTRY=registry.local/).
 ARG REGISTRY=
 FROM ${REGISTRY}maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/root/.m2 \
 FROM ${REGISTRY}eclipse-temurin:21-jre
 RUN groupadd -r app && useradd -r -g app -d /app app && mkdir -p /app /opt/jdbc && chown app:app /app
 WORKDIR /app
-COPY --from=build /src/target/asset-cms-backend.jar app.jar
+COPY --from=build /src/target/assetgit-backend.jar app.jar
 COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 USER app
 EXPOSE 8080

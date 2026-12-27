@@ -1,4 +1,4 @@
-// 화면 → asset-cms 서버 REST. 세션 쿠키 + CSRF(쿠키 XSRF-TOKEN → 헤더 X-XSRF-TOKEN).
+// 화면 → assetGit 서버 REST. 세션 쿠키 + CSRF(쿠키 XSRF-TOKEN → 헤더 X-XSRF-TOKEN).
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message);

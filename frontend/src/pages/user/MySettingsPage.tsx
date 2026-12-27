@@ -151,10 +151,10 @@ function TokenHelp() {
   return (
     <Box title="Access tokens (personal access tokens)">
       <Typography.Paragraph>
-        Use a token instead of a password for git clone and push over HTTPS. Only you can see your token, so asset-cms does not create one for you.
+        Use a token instead of a password for git clone and push over HTTPS. Only you can see your token, so assetGit does not create one for you.
         Create one in Gitea (Settings → Applications); the <Typography.Text code>write:repository</Typography.Text> scope is all you need.
       </Typography.Paragraph>
-      <Alert type="info" showIcon message="If you need to sign in to Gitea, ask an administrator to reset your Gitea password (separate from your asset-cms sign-in)." />
+      <Alert type="info" showIcon message="If you need to sign in to Gitea, ask an administrator to reset your Gitea password (separate from your assetGit sign-in)." />
       <div style={{ marginTop: 12 }}>
         <CommandBlock lines={[
           `git config --global user.name "${user?.displayName ?? user?.giteaUsername ?? ''}"`,

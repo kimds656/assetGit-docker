@@ -12,11 +12,11 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.assetcms</groupId>
-  <artifactId>asset-cms-backend</artifactId>
+  <groupId>com.assetgit</groupId>
+  <artifactId>assetgit-backend</artifactId>
   <version>0.1.0-SNAPSHOT</version>
-  <name>asset-cms backend</name>
-  <description>asset-cms 서버: 로그인, Gitea 대행(Sudo), 웹훅, 감사, 확장(DB 형상·소스 반입)</description>
+  <name>assetGit backend</name>
+  <description>assetGit 서버: 로그인, Gitea 대행(Sudo), 웹훅, 감사, 확장(DB 형상·소스 반입)</description>
 
   <properties>
     <java.version>21</java.version>
@@ -91,7 +91,7 @@
   </dependencies>
 
   <build>
-    <finalName>asset-cms-backend</finalName>
+    <finalName>assetgit-backend</finalName>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

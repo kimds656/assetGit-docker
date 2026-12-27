@@ -1,7 +1,7 @@
-﻿# asset-cms 개발 PC 첫 준비 (Windows PowerShell 5.1 이상). 다시 실행해도 된다(있으면 건너뜀).
+﻿# assetGit 개발 PC 첫 준비 (Windows PowerShell 5.1 이상). 다시 실행해도 된다(있으면 건너뜀).
 #  1) secrets/ 비밀값 파일 만들기(무작위). 값은 화면에 내지 않는다 → Docker 볼륨 asset-cms-secrets 로 복사
 #     (소스 폴더를 붙이지 않는 이유: exFAT·네트워크 드라이브는 Docker Desktop 이 bind mount 하지 못함)
-#  2) Gitea·Gitea DB 기동 → 서비스 계정 asset-cms(사이트 관리자) + 토큰 → secrets/gitea_service_token
+#  2) Gitea·Gitea DB 기동 → 서비스 계정 assetgit(사이트 관리자) + 토큰 → secrets/gitea_service_token
 #  3) 시험 조직 icam, 팀 developers, 개발 계정 dev-admin·dev01 (application-local.yml 의 가짜 계정과 같은 아이디)
 #  4) 전체 기동
 # 사용: powershell -ExecutionPolicy Bypass -File scripts/local-init.ps1
@@ -25,7 +25,7 @@ function Write-Secret([string]$name, [string]$value, [switch]$Force) {
 # secrets/ 파일과 JDBC 드라이버 jar 를 볼륨으로 복사(docker cp 는 CLI 가 파일을 읽으므로 드라이브 종류와 무관)
 function Sync-Volume([string]$volume, [string]$from, [string]$filter) {
     docker volume create $volume | Out-Null
-    $helper = "asset-cms-sync-" + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $helper = "assetgit-sync-" + [Guid]::NewGuid().ToString('N').Substring(0, 8)
     docker create --name $helper -v "${volume}:/v" alpine:3 sh -c 'chmod 0444 /v/* 2>/dev/null; true' | Out-Null
     try {
         Get-ChildItem -Path $from -File -Filter $filter | ForEach-Object { docker cp $_.FullName "${helper}:/v/$($_.Name)" | Out-Null }
@@ -67,13 +67,13 @@ for ($i = 0; $i -lt 60; $i++) {
 
 $tokenFile = Join-Path $secrets 'gitea_service_token'
 if ((Get-Item $tokenFile).Length -eq 0) {
-    docker compose exec -T -u git gitea gitea admin user create --admin --username asset-cms `
-        --email asset-cms@example.invalid --random-password --must-change-password=false 2>&1 | Out-Null
+    docker compose exec -T -u git gitea gitea admin user create --admin --username assetgit `
+        --email assetgit@example.invalid --random-password --must-change-password=false 2>&1 | Out-Null
     $token = docker compose exec -T -u git gitea gitea admin user generate-access-token `
-        --username asset-cms --token-name ("asset-cms-" + (Get-Date -Format 'yyyyMMddHHmmss')) --scopes all --raw
+        --username assetgit --token-name ("assetgit-" + (Get-Date -Format 'yyyyMMddHHmmss')) --scopes all --raw
     if ($LASTEXITCODE -ne 0 -or -not $token) { throw '서비스 토큰 발급 실패' }
     [System.IO.File]::WriteAllText($tokenFile, ($token | Select-Object -Last 1).Trim(), $utf8)
-    Write-Host '  서비스 계정 asset-cms 토큰 : 만듦'
+    Write-Host '  서비스 계정 assetgit 토큰 : 만듦'
     Sync-Secrets
 } else {
     Write-Host '  서비스 계정 토큰 : 있음(건너뜀)'

@@ -25,7 +25,7 @@ const ENVS: { code: string; title: string; who: string; creatable?: boolean }[] 
   { code: 'DEV', title: 'Base schema (development deploy)', who: 'db-deploy-dev workflow' },
   { code: 'PROD', title: 'Production deploy', who: 'deploy-prod workflow (dedicated repository secrets only)' },
   { code: 'ADMIN', title: 'Admin account', who: 'db-admin workflow (db/admin scripts)' },
-  { code: 'READONLY', title: 'asset-cms read-only', who: 'Change history and drift pages' },
+  { code: 'READONLY', title: 'assetGit read-only', who: 'Change history and drift pages' },
 ];
 
 /** 시스템별 DB 환경(GitHub Settings → Environments 와 같은 모양): 용도별 접속 정보·비밀값 반영·스키마 만들기 요청. */
@@ -78,7 +78,7 @@ export default function DbEnvironmentsPage() {
           to test your changed procedures, while everyone else keeps using the shared (existing) ones.
         </Typography.Paragraph>
         <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-          Developer PCs only need git. When a work branch is pushed, <Typography.Text code>db-me</Typography.Text> on the asset-cms server puts code into the pusher's personal schema
+          Developer PCs only need git. When a work branch is pushed, <Typography.Text code>db-me</Typography.Text> on the assetGit server puts code into the pusher's personal schema
           and table changes (V) and triggers into the shared schema (repository variable <Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>).
           After merging to dev, once db-deploy-dev applies the change to the shared schema, matching personal overlays are dropped on the next push (drop all: run db-me with action=clean).
         </Typography.Paragraph>
@@ -248,7 +248,7 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
                 <Alert type="info" showIcon style={{ marginBottom: 12 }}
                   message="Personal overlay schema"
                   description={<>Name the schema <Typography.Text code>{org}_&lt;ID&gt;</Typography.Text> (replace with the developer's ID). Privileges on shared work schema objects are granted directly to the account, not via a role (required for PL/SQL compilation).
-                    This is an initial password: give it to the developer and have them change it right away. The connection is not registered in asset-cms; it is only used as <Typography.Text code>DB_ME_*</Typography.Text> on the developer's PC.</>} />
+                    This is an initial password: give it to the developer and have them change it right away. The connection is not registered in assetGit; it is only used as <Typography.Text code>DB_ME_*</Typography.Text> on the developer's PC.</>} />
                 <Form.Item name="sharedSchema" label="Shared work schema" rules={[{ required: true }, { pattern: /^[A-Z][A-Z0-9_]{1,29}$/, message: 'Uppercase letters, digits and _' }]}
                   normalize={(v: string) => v?.toUpperCase()}>
                   <Input style={{ fontFamily: gh.mono }} />
@@ -259,7 +259,7 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
                 description="Where the db-prod-snapshot workflow loads exported files. The db tool creates tables on each load. No connection is registered (loaded with the admin account)." />
             ) : (
             <Form.Item name="register" valuePropName="checked" style={{ marginBottom: 4 }}>
-              <Checkbox>Also register the {env} connection in asset-cms (account = schema name)</Checkbox>
+              <Checkbox>Also register the {env} connection in assetGit (account = schema name)</Checkbox>
             </Form.Item>
             )}
             {register && env !== 'ME' && env !== 'SNAP' && env !== 'RO' && (

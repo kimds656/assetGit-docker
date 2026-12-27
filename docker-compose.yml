@@ -1,13 +1,13 @@
-# asset-cms 개발 PC 통합 실행 (전체 구성: 화면·서버·플랫폼 DB + Gitea·Gitea DB, 실행기는 선택)
+# assetGit 개발 PC 통합 실행 (전체 구성: 화면·서버·플랫폼 DB + Gitea·Gitea DB, 실행기는 선택)
 #   처음 한 번:  powershell -ExecutionPolicy Bypass -File scripts/local-init.ps1
 #               (비밀값 파일 → 볼륨 asset-cms-secrets, Gitea 서비스 계정·토큰, 시험 조직·사용자, 전체 기동)
 #   그 뒤:      docker compose up -d --build
 #   서버 시험:  docker compose build --build-arg SKIP_TESTS=false backend
 #   실행기:     docker compose --profile runner up -d runner   (secrets/runner_token 을 채운 뒤 local-init 다시 실행)
-# 포트는 127.0.0.1 에만 연다. 운영 서버 배포는 deploy/asset-cms/ 를 쓴다.
+# 포트는 127.0.0.1 에만 연다. 운영 서버 배포는 deploy/assetgit/ 를 쓴다.
 # 소스 폴더를 컨테이너에 붙이지(bind mount) 않는다: exFAT·네트워크 드라이브에서는 Docker Desktop 이 붙이지 못한다.
 # 비밀값은 secrets/ 파일을 local-init 이 볼륨 asset-cms-secrets 로 복사해 /run/secrets 에 읽기 전용으로 붙인다.
-name: asset-cms
+name: assetgit
 
 x-logging: &logging
   driver: json-file
@@ -18,7 +18,7 @@ services:
     build:
       context: ./frontend
       args: { REGISTRY: "${REGISTRY:-}", NPM_REGISTRY: "${NPM_REGISTRY:-}" }
-    image: asset-cms-frontend:dev
+    image: assetgit-frontend:dev
     depends_on: [backend]
     ports: ["127.0.0.1:${CMS_WEB_PORT:-18088}:80"]
     logging: *logging
@@ -27,12 +27,12 @@ services:
     build:
       context: ./backend
       args: { REGISTRY: "${REGISTRY:-}", SKIP_TESTS: "true" }
-    image: asset-cms-backend:dev
+    image: assetgit-backend:dev
     depends_on:
       cms-db: { condition: service_healthy }
     environment:
       SPRING_PROFILES_ACTIVE: ${CMS_PROFILE:-local}
-      ASSET_CMS_COOKIE_SECURE: "false"
+      ASSETGIT_COOKIE_SECURE: "false"
       CMS_DB_URL: jdbc:postgresql://cms-db:5432/assetcms
       CMS_DB_USER: assetcms
       CMS_DB_PASSWORD_FILE: /run/secrets/cms_db_password
@@ -65,7 +65,7 @@ services:
       retries: 20
     logging: *logging
 
-  # 저장소 엔진. 서버에서도 같은 구성으로 asset-cms compose 안에 둔다(deploy/asset-cms/docker-compose.yml).
+  # 저장소 엔진. 서버에서도 같은 구성으로 assetGit compose 안에 둔다(deploy/assetgit/docker-compose.yml).
   gitea:
     image: ${REGISTRY:-}gitea/gitea:28.4
     depends_on:
@@ -90,7 +90,7 @@ services:
       GITEA__user__USER_DISABLED_FEATURES: change_username,manage_ssh_keys
       GITEA__actions__ENABLED: "true"
       GITEA__actions__DEFAULT_ACTIONS_URL: ${GITEA_DEFAULT_ACTIONS_URL:-github}
-      # asset-cms 서버(backend)로 웹훅을 보내려면 사내 주소를 허용해야 한다(포털 설계서 5.3)
+      # assetGit 서버(backend)로 웹훅을 보내려면 사내 주소를 허용해야 한다(포털 설계서 5.3)
       GITEA__webhook__ALLOWED_HOST_LIST: private,loopback
       TZ: Asia/Seoul
     volumes:
@@ -120,7 +120,7 @@ services:
       retries: 20
     logging: *logging
 
-  # 빌드 실행기(선택). DB·운영 실행기는 별도 VM 권고(asset-cms_구성방안.md 7.1)
+  # 빌드 실행기(선택). DB·운영 실행기는 별도 VM 권고(assetgit_구성방안.md 7.1)
   runner:
     profiles: ["runner"]
     image: ${REGISTRY:-}gitea/act_runner:${ACT_RUNNER_TAG:-0.6.1}
@@ -138,10 +138,15 @@ services:
     logging: *logging
 
 volumes:
+  # 프로젝트 이름이 asset-cms 이던 때 만든 볼륨을 그대로 쓴다(이름을 바꾸면 빈 DB·빈 Gitea 로 시작한다)
   cms-db-data:
+    name: asset-cms_cms-db-data
   gitea-data:
+    name: asset-cms_gitea-data
   gitea-db-data:
+    name: asset-cms_gitea-db-data
   runner-data:
+    name: asset-cms_runner-data
   # local-init 이 만들고 채운다(없으면 기동 실패 → local-init 을 먼저 실행)
   secrets:
     external: true

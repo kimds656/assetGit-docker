@@ -50,7 +50,7 @@ export default function ProdReleaseTab({ owner, repo }: { owner: string; repo: s
       <Alert type="info" showIcon message="Production deploys start only after approval"
         description={<>
           A release pins the current <b>main</b> commit. Someone <b>other than the requester</b> in {v?.approverTeams.join(' or ') ?? 'release or admins'} must approve it;
-          asset-cms then creates the tag and <b>db-deploy-prod</b> starts. <code>v*</code> tags cannot be created or deleted by hand.
+          assetGit then creates the tag and <b>db-deploy-prod</b> starts. <code>v*</code> tags cannot be created or deleted by hand.
         </>} />
       {q.isError && <Alert type="error" message={(q.error as Error).message} />}
       <Box title="Latest commit on main" extra={<GreenButton disabled={!v?.main.sha} onClick={() => { form.resetFields(); setOpen(true); }}>Request release</GreenButton>}>

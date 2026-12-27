@@ -55,7 +55,7 @@ export default function RepoNewPage() {
           <Radio.Group>
             <Space direction="vertical">
               <Radio value="private"><b>Private</b> — Only the system team and people you grant access can see this repository.</Radio>
-              <Radio value="internal"><b>Internal</b> — Everyone signed in to asset-cms can see this repository (writing requires permission).</Radio>
+              <Radio value="internal"><b>Internal</b> — Everyone signed in to assetGit can see this repository (writing requires permission).</Radio>
             </Space>
           </Radio.Group>
         </Form.Item>

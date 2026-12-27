@@ -9,7 +9,7 @@ spring:
   flyway:
     locations: classpath:db/migration,classpath:db/local
 
-asset-cms:
+assetgit:
   auth:
     local-accounts: true             # 관리 → 사용자에서 만든 자체 계정(LOCAL)으로도 로그인
     mode: local

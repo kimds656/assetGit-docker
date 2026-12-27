@@ -2,10 +2,10 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>com.assetcms</groupId>
+    <groupId>com.assetgit</groupId>
     <artifactId>db-tools</artifactId>
     <version>0.1.0</version>
-    <name>asset-cms db tools</name>
+    <name>assetGit db tools</name>
     <description>DB 형상 적용기: apply · verify · deploy · admin · diff · restore (JDBC 직접, 드라이버는 실행 때 폴더에서 읽음)</description>
 
     <properties>
@@ -38,7 +38,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>com.assetcms.dbtools.Main</mainClass>
+                            <mainClass>com.assetgit.dbtools.Main</mainClass>
                         </manifest>
                     </archive>
                 </configuration>

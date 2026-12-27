@@ -1,4 +1,4 @@
--- asset-cms 플랫폼 DB (PostgreSQL 16). 포털 설계서 9장 + asset-cms 추가 표.
+-- assetGit 플랫폼 DB (PostgreSQL 16). 포털 설계서 9장 + assetGit 추가 표.
 -- 비밀값 열(*_enc)은 SecretCipher(AES-256-GCM) 암호문만 넣는다. 키는 DB 밖 파일.
 
 -- 관리 대상 시스템: 시스템 1개 = Gitea 조직 1개(D8)
@@ -55,7 +55,7 @@ CREATE TABLE scm_git_token (
 -- 관리 → Gitea 서버 연동(SCM-960). 서버는 1대라 한 줄만
 CREATE TABLE scm_gitea_server (
     server_id          SMALLINT PRIMARY KEY CHECK (server_id = 1),
-    base_url           VARCHAR(300) NOT NULL,       -- asset-cms → Gitea API(내부 주소)
+    base_url           VARCHAR(300) NOT NULL,       -- assetGit → Gitea API(내부 주소)
     git_url            VARCHAR(300),                -- 개발 PC 복제 주소(https)
     ssh_url            VARCHAR(300),                -- 개발 PC 복제 주소(ssh, 선택)
     service_user       VARCHAR(40),                 -- 토큰 주인(사이트 관리자여야 Sudo 가능)
@@ -69,7 +69,7 @@ CREATE TABLE scm_gitea_server (
 
 -- 관리 → DB 접속 정보(SCM-970). 시스템마다 용도별 1개
 --   WORK 공용 작업 스키마 · CI CI 스키마 · DEV 기준 스키마(개발 배포) · PROD 운영 배포
---   ADMIN 관리 계정(db/admin) · READONLY asset-cms 조회용(변경 이력·드리프트 화면)
+--   ADMIN 관리 계정(db/admin) · READONLY assetGit 조회용(변경 이력·드리프트 화면)
 CREATE TABLE scm_db_connection (
     conn_id          BIGSERIAL PRIMARY KEY,
     system_id        VARCHAR(30)  NOT NULL REFERENCES scm_system,

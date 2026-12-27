@@ -3,7 +3,7 @@ export interface Notice {
   noticeId: number; systemId: string | null; kind: string; level: 'INFO' | 'WARN' | 'OK' | 'ERROR'; title: string; body: string | null;
   link: string | null; createdBy: string; createdAt: string; talkResult: string | null;
 }
-export const NOTICE_SEEN_KEY = 'asset-cms.notice-seen';
+export const NOTICE_SEEN_KEY = 'assetgit.notice-seen';
 
 export function unseen(list: Notice[] | undefined): number {
   const seen = localStorage.getItem(NOTICE_SEEN_KEY);

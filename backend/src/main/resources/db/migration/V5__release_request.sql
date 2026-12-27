@@ -1,5 +1,5 @@
 -- 운영 반영 요청·승인(운영 승인 게이트). 운영 DB 반영(db-deploy-prod)은 태그 v* 로 시작하는데,
--- 태그는 asset-cms 서비스 계정만 만들 수 있게 막고(ops/04-branch-protection.sh), 여기서 승인된 요청만 태그를 만든다.
+-- 태그는 assetGit 서비스 계정만 만들 수 있게 막고(ops/04-branch-protection.sh), 여기서 승인된 요청만 태그를 만든다.
 -- 요청 때 대상 커밋(main 의 그 시점 커밋)을 고정한다. 승인 사이에 main 이 움직여도 승인한 커밋만 나간다.
 CREATE TABLE scm_release_request (
     request_id     BIGSERIAL PRIMARY KEY,

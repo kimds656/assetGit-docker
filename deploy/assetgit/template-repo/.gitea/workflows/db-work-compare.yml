@@ -1,0 +1,35 @@
+# db-work-compare — 원본(기준 스키마) ↔ 공용 작업 스키마 비교(읽기만). assetGit → DB 환경 → "원본과 비교" 가 실행한다.
+#  고치는 것은 여기서 하지 않는다: 동기화·데이터 재적재는 assetGit 요청 → db/admin PR → dba 승인 → db-admin.
+# 필요한 값: 비밀값 DB_ADMIN_JDBC_URL·DB_ADMIN_USER·DB_ADMIN_PASSWORD(개발 DB 가 다른 서버면 DB_DEV_* 도), 변수 DB_WORK_SCHEMA_MAP, DB_DEV_SCHEMA_MAP, DB_TOOLS_VERSION
+name: db-work-compare
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: db-work-compare
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: db-dev
+    steps:
+      - uses: actions/checkout@v4
+      - name: db 도구 받기
+        run: |
+          curl -fsSL -H "Authorization: token ${{ gitea.token }}" -o /tmp/db-tools.jar \
+            "${{ gitea.server_url }}/api/packages/platform/generic/db-tools/${{ vars.DB_TOOLS_VERSION }}/db-tools.jar"
+      - name: 원본 ↔ 공용 비교
+        env:
+          DB_DRIVER_DIR: /opt/jdbc
+          DB_ADMIN_JDBC_URL: ${{ secrets.DB_ADMIN_JDBC_URL }}
+          DB_ADMIN_USER: ${{ secrets.DB_ADMIN_USER }}
+          DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
+          DB_ADMIN_SCHEMA_MAP: ${{ vars.DB_ADMIN_SCHEMA_MAP }}
+          DB_WORK_SCHEMA_MAP: ${{ vars.DB_WORK_SCHEMA_MAP }}
+          DB_DEV_SCHEMA_MAP: ${{ vars.DB_DEV_SCHEMA_MAP }}
+          DB_DEV_JDBC_URL: ${{ secrets.DB_DEV_JDBC_URL }}   # 개발 DB 가 다른 서버일 때만 쓰임
+          DB_DEV_USER: ${{ secrets.DB_DEV_USER }}
+          DB_DEV_PASSWORD: ${{ secrets.DB_DEV_PASSWORD }}
+        run: |
+          java -Dfile.encoding=UTF-8 -jar /tmp/db-tools.jar schema-diff --target DB_ADMIN --report /tmp/db-work-compare.md
+          cat /tmp/db-work-compare.md

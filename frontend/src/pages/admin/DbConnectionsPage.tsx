@@ -41,7 +41,7 @@ const ENV_LABEL: Record<string, string> = {
   DEV: 'Base schema (development deploy)',
   PROD: 'Production deploy',
   ADMIN: 'Admin account (db/admin)',
-  READONLY: 'asset-cms lookup (read-only)',
+  READONLY: 'assetGit lookup (read-only)',
 };
 const DB_TYPES = ['TIBERO', 'ORACLE', 'POSTGRESQL', 'MYSQL', 'MSSQL', 'OTHER'];
 
@@ -253,7 +253,7 @@ export default function DbConnectionsPage() {
               extra="Production and admin accounts can only sync to a dedicated repository (REPO:…)">
               <Select
                 options={[
-                  { value: 'NONE', label: 'Do not sync (asset-cms only)' },
+                  { value: 'NONE', label: 'Do not sync (assetGit only)' },
                   { value: 'ORG', label: 'Organization-wide secrets' },
                   ...(syncTarget?.startsWith('REPO:') ? [{ value: syncTarget, label: syncTarget }] : []),
                 ]}

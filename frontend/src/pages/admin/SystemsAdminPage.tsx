@@ -14,7 +14,7 @@ const DB_KINDS = [
   { value: 'postgresql', label: 'PostgreSQL [coming soon]' },
 ];
 
-/** 관리 → 대상 시스템: asset-cms 가 관리할 시스템(프로젝트) 등록. 시스템 1개 = Gitea 조직 1개. */
+/** 관리 → 대상 시스템: assetGit 가 관리할 시스템(프로젝트) 등록. 시스템 1개 = Gitea 조직 1개. */
 export default function SystemsAdminPage() {
   const list = useQuery({ queryKey: ['admin', 'systems'], queryFn: () => api<SystemRow[]>('/admin/systems') });
   const [edit, setEdit] = useState<SystemRow | 'new' | null>(null);
@@ -44,7 +44,7 @@ export default function SystemsAdminPage() {
         <GreenButton onClick={() => { form.resetFields(); setEdit('new'); }}>New system</GreenButton>
       </Space>
       <Typography.Text type="secondary">
-        Systems (projects) managed by asset-cms. Each system has one Gitea organization, five default teams (developers, db-approvers, admins, dba, release),
+        Systems (projects) managed by assetGit. Each system has one Gitea organization, five default teams (developers, db-approvers, admins, dba, release),
         a template repository for new repositories, and a target DB type. After registering: users → repositories → DB connections → DB environments (shared, CI and personal schemas).
       </Typography.Text>
       {list.isError && <Alert type="error" message={(list.error as Error).message} />}

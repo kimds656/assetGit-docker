@@ -15,7 +15,7 @@ interface RepoLite { id: number; full_name: string; description?: string; update
 interface Found extends GIssue { repository?: { full_name: string } }
 interface ReleaseReq { requestId: number; repo: string; tag: string; targetSha: string; status: string; requestedBy: string; requestedAt: string }
 
-const GETTING_STARTED_KEY = 'asset-cms.home.getting-started-hidden';
+const GETTING_STARTED_KEY = 'assetgit.home.getting-started-hidden';
 const LEVEL_COLOR: Record<Notice['level'], string> = { INFO: gh.accent, OK: gh.success, WARN: '#9a6700', ERROR: gh.danger };
 
 /** SCM-010 홈(GitHub Home 꼴): 왼쪽 저장소, 가운데 시작 안내·내가 할 일, 오른쪽 공지. */

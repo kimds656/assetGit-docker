@@ -97,7 +97,7 @@ function EmailsTab() {
   const emails = useQuery({ queryKey: ['admin', 'emails', q], queryFn: () => g.list<Email>(q ? `/admin/emails/search?q=${encodeURIComponent(q)}&limit=100` : '/admin/emails?limit=100', { admin: true }) });
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
-      <Typography.Text type="secondary">All Gitea account emails. To change one, edit it in Admin → Users (asset-cms is updated too).</Typography.Text>
+      <Typography.Text type="secondary">All Gitea account emails. To change one, edit it in Admin → Users (assetGit is updated too).</Typography.Text>
       <Input.Search allowClear placeholder="Email or username" onSearch={setQ} style={{ width: 300 }} />
       <Table<Email> rowKey={(e) => `${e.user_id}-${e.email}`} size="small" loading={emails.isLoading} dataSource={emails.data?.items} pagination={{ pageSize: 50 }}
         columns={[

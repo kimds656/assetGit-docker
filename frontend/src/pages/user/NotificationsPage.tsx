@@ -25,7 +25,7 @@ export default function NotificationsPage() {
       <Typography.Title level={4} style={{ margin: 0 }}>Notifications</Typography.Title>
       <Tabs activeKey={tab} onChange={(k) => setSp({ tab: k })} items={[
         { key: 'gitea', label: 'Inbox', children: <GiteaNotifications /> },
-        { key: 'notice', label: 'asset-cms notices', children: <NoticeTab /> },
+        { key: 'notice', label: 'assetGit notices', children: <NoticeTab /> },
       ]} />
     </Space>
   );

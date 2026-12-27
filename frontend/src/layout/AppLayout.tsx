@@ -135,7 +135,7 @@ export default function AppLayout() {
     <div style={{ minHeight: '100vh', background: '#fff' }}>
       <header style={{ background: gh.subtle, borderBottom: bare && loc.pathname.startsWith('/repos/') ? 'none' : `1px solid ${gh.border}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => setDrawer(true)} />
-        <Link to="/" aria-label="asset-cms home" style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>ac</Link>
+        <Link to="/" aria-label="assetGit home" style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</Link>
         <Context path={loc.pathname} />
         <div style={{ flex: 1 }} />
         <Select
@@ -167,7 +167,7 @@ export default function AppLayout() {
       </header>
       <Drawer
         open={drawer} onClose={() => setDrawer(false)} placement="left" width={320}
-        title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>ac</span>}
+        title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</span>}
         styles={{ body: { padding: '8px 8px 8px 16px' } }}
       >
         <SideNav items={globalItems} active={active} onSelect={(k) => nav(k)} />

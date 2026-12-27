@@ -6,7 +6,7 @@ CREATE TABLE scm_notice (
     level        VARCHAR(10)  NOT NULL,          -- INFO | WARN | OK | ERROR
     title        VARCHAR(300) NOT NULL,
     body         TEXT,
-    link         VARCHAR(500),                   -- asset-cms 안 경로(/repos/...)
+    link         VARCHAR(500),                   -- assetGit 안 경로(/repos/...)
     created_by   VARCHAR(100) NOT NULL,
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
     talk_result  VARCHAR(200)                    -- assetTalk 발송 결과

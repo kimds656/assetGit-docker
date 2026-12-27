@@ -40,11 +40,11 @@ export default function QuickSetup(props: { owner: string; repo: string; cloneUr
       <div>
         <Typography.Title level={5}>…or push an existing repository from the command line (e.g. from GitHub)</Typography.Title>
         <CommandBlock lines={[
-          `git remote add asset-cms ${url}`,
-          'git push asset-cms --all',
-          'git push asset-cms --tags',
+          `git remote add assetGit ${url}`,
+          'git push assetGit --all',
+          'git push assetGit --tags',
         ]} />
-        <Typography.Text type="secondary">All branches, tags and history are moved. To rename the remote to origin: <Typography.Text code>git remote rename origin github && git remote rename asset-cms origin</Typography.Text></Typography.Text>
+        <Typography.Text type="secondary">All branches, tags and history are moved. To rename the remote to origin: <Typography.Text code>git remote rename origin github && git remote rename assetGit origin</Typography.Text></Typography.Text>
       </div>
 
       <div>
