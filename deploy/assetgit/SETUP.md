@@ -378,6 +378,7 @@ Runners 화면에 2개가 Idle 이면 끝. 실행기는 `docker.sock` 으로 서
 
 | 할 일 | 명령 | 설명 |
 |---|---|---|
+| 업데이트 한 번에 | `./update.sh` | 소스를 올린 뒤 이것 하나: 셸 줄바꿈·실행 권한 정리 → `.env` 에 `ASSETGIT_AUTH_MODE` 없으면 `setup.vars` 의 `AUTH_MODE` 로 추가 → `./build.sh --up` → `./ctl.sh dbtools`. `--pull`·버전·`--only` 는 build.sh 와 같다. 실행 권한이 없으면 `bash update.sh` |
 | 빌드 | `./build.sh [버전]` | 서버에서 컴파일해 backend·frontend 이미지와 db-tools.jar 를 만들고 `.env`·`setup.vars` 버전을 바꾼다. 버전을 빼면 빌드 시각. 실패하면 버전을 바꾸지 않는다 |
 | | `./build.sh --pull --up` | `git pull` 받고 빌드한 뒤 바로 올림 |
 | | `./build.sh --only backend` | 하나만(`backend`·`frontend`·`dbtools`). 다른 쪽은 지금 이미지에 새 버전 이름만 붙인다 |
@@ -393,9 +394,8 @@ Runners 화면에 2개가 Idle 이면 끝. 실행기는 `docker.sock` 으로 서
 
 업데이트 순서:
 
-1. 소스 갱신 — git 이면 `./build.sh --pull` 이 받는다. FTP 면 바뀐 파일을 `/data/assetGit-docker` 아래 같은 경로에 올린다(`deploy/assetgit` 의 `.env`·`setup.vars`·`secrets/`·`certs/`·`data/`·`backups/` 는 덮어쓰지 않는다).
-2. `./build.sh` → `./up.sh` (또는 `./build.sh --up`).
-3. db-tools 가 바뀌었으면 `./ctl.sh dbtools`.
-4. 문제가 있으면 `./ctl.sh rollback <이전 버전>`(빌드 끝에 이전 버전을 알려 준다).
+1. 소스 갱신 — git 이면 `./update.sh --pull` 이 받는다. FTP 면 바뀐 파일을 `/data/assetGit-docker` 아래 같은 경로에 바이너리 모드로 올린다(`deploy/assetgit` 의 `.env`·`setup.vars`·`secrets/`·`certs/`·`data/`·`backups/` 는 덮어쓰지 않는다).
+2. `cd /data/assetGit-docker/deploy/assetgit && bash update.sh`
+3. 문제가 있으면 `./ctl.sh rollback <이전 버전>`(빌드 끝에 이전 버전을 알려 준다).
 
 같은 버전 이름으로 다시 빌드하면 그 이름의 이전 이미지는 덮여 되돌릴 수 없다.
