@@ -2,6 +2,8 @@
 
 서버 `/data/assetgit` 에 이 폴더를 그대로 복사해 씁니다. **Gitea 도 이 compose 안에 들어 있습니다.** 별도의 `gitea-docker` 구성은 쓰지 않습니다.
 
+> GitHub 에서 저장소째 받아(`/data/assetGit-docker`) 서버에서 이미지를 빌드해 세우는 붙여 넣기용 절차는 [SETUP.md](SETUP.md). 그 방식이면 아래 `/data/assetgit` 은 `/data/assetGit-docker/deploy/assetgit` 이다.
+
 | 파일·폴더 | 내용 |
 |---|---|
 | `docker-compose.yml` | assetGit(proxy·web·backend·cms-db) + Gitea(gitea·gitea-db) + 매일 백업 2종 + 실행기 2종(profile `runner`) |
