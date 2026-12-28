@@ -106,7 +106,7 @@ docker compose --profile runner up -d runner-build runner-db
 | Gitea | `gitea-backup`이 매일 `backups/gitea-dump-YYYYMMDD.zip`(저장소·DB·설정, 14일 보관) |
 | 다른 서버·NAS 복사 | 서버 cron으로 `backups/`를 복사 |
 | 마스터 키 | `secrets/master_key`를 백업과 **다른 곳**에 따로 보관 |
-| assetGit 버전 되돌리기 | `.env`의 `ASSETGIT_VERSION`을 이전 값으로 → `docker compose up -d web backend` |
+| assetGit 버전 되돌리기 | `./ctl.sh rollback <이전 버전>` (= `.env`의 `ASSETGIT_VERSION`을 이전 값으로 → `docker compose up -d web backend`). 빌드·올리기·내리기는 [SETUP.md](SETUP.md) "운영" |
 
 ## 7. 시험으로 확인할 것
 

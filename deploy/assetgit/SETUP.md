@@ -84,22 +84,17 @@ chmod 600 "$F"
 vi "$F"
 ```
 
-## 2. 이미지·db-tools 빌드
+## 2. 이미지·db-tools 빌드 (서버에서 컴파일)
 
 ```bash
-bash -e <<'S'
-. /data/assetGit-docker/deploy/assetgit/setup.vars
-cd "$SRC"
-docker build -t $IMAGE_PATH/assetgit-backend:$ASSETGIT_VERSION  backend
-docker build -t $IMAGE_PATH/assetgit-frontend:$ASSETGIT_VERSION frontend
-docker run --rm -v "$SRC/db-tools:/src" -w /src -v assetgit-m2:/root/.m2 \
-  maven:3.9-eclipse-temurin-21 mvn -B -q -DskipTests package
-ls -l db-tools/target/db-tools.jar
-docker images | grep assetgit
-S
+cd /data/assetGit-docker/deploy/assetgit
+chmod +x *.sh
+./build.sh 0.1.0
 ```
 
-- 처음 빌드는 Maven·npm 의존성을 받느라 몇 분 걸린다.
+- backend(Maven 컴파일·테스트)·frontend(npm 빌드) 이미지 `platform/assetgit-*:0.1.0` 과 `db-tools/target/db-tools.jar` 를 만든다. 처음은 의존성을 받느라 몇 분 걸린다.
+- 끝나면 `setup.vars` 의 `ASSETGIT_VERSION` 을 그 버전으로 바꾼다(3단계 `.env` 가 이 값을 쓴다).
+- 버전을 빼면(`./build.sh`) 빌드 시각 `yyyyMMdd-HHmm` 이 버전이 된다. 업데이트 때는 이렇게 매번 새 버전으로 빌드해 이전 이미지를 되돌리기용으로 남긴다(맨 끝 "운영").
 
 ## 3. `.env`·`secrets/`·`certs/`·`data/`·`backups/`
 
@@ -244,7 +239,7 @@ docker compose logs backend 2>&1 | grep -q "Started AssetGitApplication" \
 S
 ```
 
-이미지를 서버에서 빌드했으므로 `docker compose pull` 은 하지 않는다(받을 곳이 없어 실패한다).
+이미지를 서버에서 빌드했으므로 `docker compose pull` 은 하지 않는다(받을 곳이 없어 실패한다). 이후로는 `./up.sh`·`./down.sh` 로 올리고 내린다(맨 끝 "운영").
 
 ## 7. 첫 관리자 만들기 (한 번)
 
@@ -346,7 +341,7 @@ fi
 curl -fsS -o /dev/null -H "$H" -T "$SRC/db-tools/target/db-tools.jar" \
   "$G/api/packages/platform/generic/db-tools/$DB_TOOLS_VERSION/db-tools.jar" \
   && echo "== db-tools $DB_TOOLS_VERSION 올림" \
-  || echo "!! 이미 같은 버전이 있으면 실패함(Gitea 패키지는 덮어쓰지 않음): 버전을 올리거나 화면에서 지운 뒤 다시"
+  || echo "!! 이미 같은 버전이 있으면 실패함(Gitea 패키지는 덮어쓰지 않음): ./ctl.sh dbtools 가 지우고 다시 올린다"
 S
 ```
 
@@ -377,16 +372,30 @@ Runners 화면에 2개가 Idle 이면 끝. 실행기는 `docker.sock` 으로 서
 
 여기까지가 서버 설치(A 단계)다. 대상 시스템 등록·사용자·저장소·DB 접속·공용·CI 스키마는 [초기 설정 따라 하기](../../docs/assetgit_초기설정_배포_따라하기.md) **B 단계** 부터 화면에서 한다. 견본 저장소가 필요하면 [README](README.md) 3장의 `ops/03-repos.sh`.
 
-## 소스 갱신
+## 운영: 빌드·올리기·내리기·되돌리기 (셸)
 
-```bash
-bash -e <<'S'
-. /data/assetGit-docker/deploy/assetgit/setup.vars
-cd "$SRC" && git pull --ff-only
-docker build -t $IMAGE_PATH/assetgit-backend:$ASSETGIT_VERSION  backend
-docker build -t $IMAGE_PATH/assetgit-frontend:$ASSETGIT_VERSION frontend
-cd "$DEPLOY" && docker compose up -d web backend
-S
-```
+서버에서 `cd /data/assetGit-docker/deploy/assetgit` 뒤. 컴파일은 서버에서 `build.sh`, 올리기·내리기는 `up.sh`·`down.sh`, 나머지는 `ctl.sh`(`./ctl.sh build`·`up`·`down` 도 같은 일):
 
-같은 태그로 다시 빌드하면 되돌릴 이전 이미지가 남지 않는다. 되돌릴 수 있게 하려면 `ASSETGIT_VERSION` 을 올려 빌드하고 `.env` 도 같은 버전으로 바꾼다.
+| 할 일 | 명령 | 설명 |
+|---|---|---|
+| 빌드 | `./build.sh [버전]` | 서버에서 컴파일해 backend·frontend 이미지와 db-tools.jar 를 만들고 `.env`·`setup.vars` 버전을 바꾼다. 버전을 빼면 빌드 시각. 실패하면 버전을 바꾸지 않는다 |
+| | `./build.sh --pull --up` | `git pull` 받고 빌드한 뒤 바로 올림 |
+| | `./build.sh --only backend` | 하나만(`backend`·`frontend`·`dbtools`). 다른 쪽은 지금 이미지에 새 버전 이름만 붙인다 |
+| 올리기 | `./up.sh` | 모든 서비스, backend 시작까지 기다림. 실행기까지는 `./up.sh runner`, 한 서비스만 `./up.sh backend` |
+| 내리기 | `./down.sh` | 모두 멈추고 지움(실행기 포함). `data/`·`secrets/`·`backups/`·이미지는 그대로라 `./up.sh` 하면 이어진다. 한 서비스만 멈추기 `./down.sh backend` |
+| 다시 시작 | `./ctl.sh restart [서비스]` | 예: `./ctl.sh restart backend` |
+| 상태 | `./ctl.sh ps` | |
+| 로그 | `./ctl.sh logs [서비스]` | 따라 보기, Ctrl+C 로 끝 |
+| 버전 보기 | `./ctl.sh versions` | 서버에 있는 버전과 지금 버전 |
+| 되돌리기 | `./ctl.sh rollback <버전>` | 이전 이미지로 web·backend 다시 올림. DB 표 변경(Flyway)은 되돌리지 않는다 |
+| db-tools 올리기 | `./ctl.sh dbtools` | 빌드한 `db-tools.jar` 를 Gitea 패키지에(같은 버전이면 지우고 다시) |
+| 오래된 이미지 정리 | `./ctl.sh prune [남길 수]` | 기본: 최근 3개 남김(지금 버전은 늘 남김) |
+
+업데이트 순서:
+
+1. 소스 갱신 — git 이면 `./build.sh --pull` 이 받는다. FTP 면 바뀐 파일을 `/data/assetGit-docker` 아래 같은 경로에 올린다(`deploy/assetgit` 의 `.env`·`setup.vars`·`secrets/`·`certs/`·`data/`·`backups/` 는 덮어쓰지 않는다).
+2. `./build.sh` → `./up.sh` (또는 `./build.sh --up`).
+3. db-tools 가 바뀌었으면 `./ctl.sh dbtools`.
+4. 문제가 있으면 `./ctl.sh rollback <이전 버전>`(빌드 끝에 이전 버전을 알려 준다).
+
+같은 버전 이름으로 다시 빌드하면 그 이름의 이전 이미지는 덮여 되돌릴 수 없다.
