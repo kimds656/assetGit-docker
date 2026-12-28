@@ -175,6 +175,25 @@ public class DbConnectionService {
                 null, null, null, actor, null);
     }
 
+    /**
+     * 개발 DB 에서 읽기 전용으로 건수 세기. 대상 시스템의 조회 계정(READONLY)을, 없으면 개발(DEV) 접속을 쓴다.
+     * 쓸 접속이 없으면 null(미리보기 없이 진행). 결과: 접속 용도와 sqls 순서의 Long 또는 오류 문구.
+     */
+    public Map<String, Object> countOnDev(String systemId, List<String> sqls) {
+        DbConnectionRow pick = null;
+        for (String env : List.of("READONLY", "DEV")) {
+            for (DbConnectionRow r : mapper.list(systemId)) {
+                if (r.enabled() && env.equals(r.envCode())) { pick = r; break; }
+            }
+            if (pick != null) break;
+        }
+        if (pick == null) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("env", pick.envCode());
+        out.put("results", probe.counts(pick.jdbcUrl(), pick.username(), cipher.decrypt(pick.passwordEnc()), sqls));
+        return out;
+    }
+
     private DbConnectionRow require(long id) {
         DbConnectionRow r = mapper.find(id);
         if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Connection not found.");

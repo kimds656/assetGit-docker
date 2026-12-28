@@ -48,9 +48,12 @@ public class DbWorkRequestController {
     private final AuditService audit;
     private final AdminActor admin;
     private final NoticeService notices;
+    private final com.assetgit.core.dbconn.DbConnectionService dbConnections;
 
-    public DbWorkRequestController(CurrentUserService current, SystemMapper systems, AuditService audit, AdminActor admin, NoticeService notices) {
+    public DbWorkRequestController(CurrentUserService current, SystemMapper systems, AuditService audit, AdminActor admin, NoticeService notices,
+                                   com.assetgit.core.dbconn.DbConnectionService dbConnections) {
         this.notices = notices;
+        this.dbConnections = dbConnections;
         this.current = current;
         this.systems = systems;
         this.audit = audit;
@@ -294,6 +297,127 @@ public class DbWorkRequestController {
                 + "- [ ] `db/config/masking.txt` covers every personal data column in the current production DB\n"
                 + "- [ ] Run time (outside business hours)\n"
                 + "- [ ] Production DB export load and duration (put large tables in the exclude list)\n";
+    }
+
+    // =============================================================== 시험 데이터 적재 (개발 DB → 공용, 조건에 맞는 행만)
+
+    /**
+     * text: "@load 표 WHERE 조건" 줄들(개발자가 Claude Code 등으로 만든 추출 조건). schema 는 원문 스키마(비우면 조직 이름 대문자).
+     * 개발자·관리자 누구나(저장소 쓰기 권한) 요청한다. PR 에 추출 SQL·건수가 실리고 dba 가 확인·승인 → 병합 → db-admin 이 적재.
+     */
+    public record LoadInput(String schema, String text, String baseBranch, String reason) {}
+
+    /** 건수 미리보기(읽기 전용, 개발 DB 조회 계정 또는 개발 접속). 요청 전에 조건을 확인하는 용도. */
+    @PostMapping("/api/repos/{owner}/{repo}/db/data-load/preview")
+    public Map<String, Object> loadPreview(@PathVariable String owner, @PathVariable String repo, @RequestBody LoadInput in) {
+        RepoNames.check(owner, repo);
+        requirePush(owner + "/" + repo);
+        String schema = loadSchema(in.schema(), owner);
+        List<DataLoadLines.Item> items = DataLoadLines.parse(in.text(), schema);
+        return loadPlan(owner, schema, items);
+    }
+
+    @PostMapping("/api/repos/{owner}/{repo}/db/data-load")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> loadRequest(@PathVariable String owner, @PathVariable String repo, @RequestBody LoadInput in) {
+        RepoNames.check(owner, repo);
+        requirePush(owner + "/" + repo);
+        String who = current.get().giteaUsername();
+        String schema = loadSchema(in.schema(), owner);
+        List<DataLoadLines.Item> items = DataLoadLines.parse(in.text(), schema);
+        String reason = oneLine(in.reason());
+        if (reason.isBlank()) throw bad("E_REASON", "Enter a reason (what you will test, e.g. issue #123 settlement round-off).");
+        Map<String, Object> plan = loadPlan(owner, schema, items);
+        String base = RepoNames.ref(blank(in.baseBranch()) ? "dev" : in.baseBranch());
+        String stamp = stamp();
+        String path = "db/admin/A" + stamp + "__work_load.sql";
+        String branch = "feature/db-admin-work-load-" + stamp;
+        String title = NoticeService.DB_OPS_PREFIX + " Load test data into shared work schema (" + items.size() + (items.size() == 1 ? " table" : " tables") + ") (LOAD)";
+        Map<String, Object> out = commitAndPr(null, owner + "/" + repo, base, branch, title, loadPrBody(schema, plan, reason, path, who),
+                List.of(file(path, loadScript(schema, items, reason, who))), "DB admin: load test data into shared work schema");
+        SystemRow sys = systems.findByOrg(owner);
+        audit.record(who, "DB_LOAD_REQUEST", sys == null ? owner : sys.systemId(), owner + "/" + repo + "#" + out.get("pullNumber"),
+                Map.of("tables", items.stream().map(DataLoadLines.Item::table).toList(), "file", path));
+        if (sys != null) {
+            notices.publish(sys.systemId(), "DB_WORK", "INFO", "Requested: load test data into shared work schema (" + items.size() + " tables)",
+                    "Reason: " + reason + "\nRows matching the conditions are copied from the dev DB; shared rows with the same key are overwritten, other rows stay.\nRuns after dba approval and merge.",
+                    "/repos/" + out.get("repo") + "/pulls/" + out.get("pullNumber"), who);
+        }
+        out.put("plan", plan);
+        return out;
+    }
+
+    private void requirePush(String full) {
+        JsonNode r = current.gitea().get("/repos/" + full);
+        if (!r.path("permissions").path("push").asBoolean(false)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "You need write access to this repository.");
+        }
+    }
+
+    private static String loadSchema(String schema, String owner) {
+        String s = up(blank(schema) ? owner : schema);
+        if (!NAME.matcher(s).matches()) throw bad("E_NAME", "Invalid schema name: " + s);
+        return s;
+    }
+
+    /** 표마다 추출 SQL 과 개발 DB 건수(접속이 등록돼 있으면). */
+    Map<String, Object> loadPlan(String owner, String schema, List<DataLoadLines.Item> items) {
+        List<String> counts = items.stream().map(i -> "SELECT COUNT(*) FROM " + i.qualified(schema) + " WHERE " + i.where()).toList();
+        SystemRow sys = systems.findByOrg(owner);
+        Map<String, Object> res = sys == null || dbConnections == null ? null : dbConnections.countOnDev(sys.systemId(), counts);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            DataLoadLines.Item it = items.get(i);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("table", it.qualified(schema));
+            m.put("where", it.where());
+            m.put("sql", "SELECT * FROM " + it.qualified(schema) + " WHERE " + it.where());
+            if (res != null) {
+                Object v = ((List<?>) res.get("results")).get(i);
+                if (v instanceof Long l) m.put("rows", l); else m.put("error", String.valueOf(v));
+            }
+            rows.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", rows);
+        out.put("countedWith", res == null ? null : res.get("env"));
+        return out;
+    }
+
+    static String loadScript(String schema, List<DataLoadLines.Item> items, String reason, String who) {
+        StringBuilder b = new StringBuilder("-- 공용 작업 스키마 시험 데이터 적재 요청 (assetGit, 요청자 " + who + ")\n");
+        b.append("-- 사유: ").append(reason).append('\n');
+        b.append("-- 이 파일에는 실행할 SQL 이 없다. 병합되면 db-admin 워크플로의 db 도구가 관리 계정으로 아래 지시를 실행한다:\n");
+        b.append("--   개발 DB 기준 스키마에서 조건에 맞는 행만 읽어 공용 작업 스키마 같은 표에 MERGE(기본 키가 같으면 고치고 없으면 넣음).\n");
+        b.append("--   줄 순서대로(부모 표 먼저), 모두 한 트랜잭션. 한 표 최대 행 수는 DB_LOAD_MAX_ROWS(기본 10000).\n");
+        b.append("-- @work-op load\n");
+        for (DataLoadLines.Item it : items) b.append("-- @load ").append(it.qualified(schema)).append(" WHERE ").append(it.where()).append('\n');
+        return b.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    static String loadPrBody(String schema, Map<String, Object> plan, String reason, String path, String who) {
+        List<Map<String, Object>> items = (List<Map<String, Object>>) plan.get("items");
+        StringBuilder b = new StringBuilder("assetGit **test data load request** (dev DB `" + schema + "` → shared work schema), requested by @" + who + ".\n\n");
+        b.append("| Item | Value |\n|---|---|\n| Reason | ").append(reason).append(" |\n| Request file | `").append(path).append("` |\n");
+        b.append("| Row counts | ").append(plan.get("countedWith") == null ? "Not counted (no READONLY/DEV connection registered) — shown in the run log" : "Counted on the dev DB with the " + plan.get("countedWith") + " connection when requested").append(" |\n\n");
+        b.append("### Extraction SQL (in load order)\n\n");
+        int n = 0;
+        for (Map<String, Object> it : items) {
+            n++;
+            b.append(n).append(". `").append(it.get("table")).append("` — ")
+                    .append(it.containsKey("rows") ? it.get("rows") + " rows" : it.containsKey("error") ? "count failed: " + oneLine(String.valueOf(it.get("error"))) : "rows not counted")
+                    .append("\n\n```sql\n").append(it.get("sql")).append("\n```\n\n");
+        }
+        b.append("### After merge\nThe `db-admin` workflow runs it with the admin account: checks every table first (exists in both, has a primary key, row limit), "
+                + "then MERGEs the rows into the shared work schema in one transaction (all or nothing) and raises sequences. Results are in its run log and notices.\n\n");
+        b.append("### Impact\n- Shared rows with the same primary key are **overwritten** with dev DB values; other shared rows are not touched.\n"
+                + "- Triggers on these tables are off during the load (other developers' tests on these tables may see it).\n\n");
+        b.append("### Review (DBA)\n- [ ] The conditions only select what the test needs (row counts above)\n"
+                + "- [ ] Parent tables come before child tables (foreign keys)\n"
+                + "- [ ] No personal data, or it is already masked in the dev DB\n"
+                + "- [ ] Overwriting rows with the same key won't break someone else's test data\n");
+        return b.toString();
     }
 
     // =============================================================== 열 추가·삭제

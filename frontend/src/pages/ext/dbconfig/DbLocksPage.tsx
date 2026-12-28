@@ -4,6 +4,7 @@ import { api, del, post } from '../../../api/client';
 import { isPortalAdmin, useSession } from '../../../store/session';
 import { fmtTime } from '../../../util/format';
 import ColumnChangeCard from './ColumnChangeCard';
+import DataLoadCard from './DataLoadCard';
 
 interface Lock { systemId: string; objectKey: string; holder: string; branch: string; lockedAt: string }
 interface SystemView { systemId: string; name: string; giteaOrg: string; extensions: string[] }
@@ -52,6 +53,7 @@ export default function DbLocksPage() {
         </Form>
       </Card>
       {sys && <ColumnChangeCard org={sys.giteaOrg} />}
+      {sys && <DataLoadCard org={sys.giteaOrg} />}
       {locks.isError && <Alert type="error" message={(locks.error as Error).message} />}
       <Table<Lock>
         rowKey="objectKey"

@@ -29,9 +29,10 @@ public final class WorkOps {
     /**
      * 요청 파일 첫머리: "-- @work-op reload ALL" 또는 "-- @work-op reload TB_A,TB_B" 또는 "-- @work-op sync"
      * 또는 "-- @work-op rebuild WORK|CI"(다시 채우기: sync 뒤 WORK 는 전체 재적재, CI 는 구조·코드만)
-     * 또는 "-- @work-op clone WORK|CI"(처음 복제: 빈 스키마에 기준 스키마를 통째로. WORK 는 데이터 규칙대로, CI 는 구조·코드만).
+     * 또는 "-- @work-op clone WORK|CI"(처음 복제: 빈 스키마에 기준 스키마를 통째로. WORK 는 데이터 규칙대로, CI 는 구조·코드만)
+     * 또는 "-- @work-op load"(시험 데이터 적재: 뒤따르는 "-- @load 표 WHERE 조건" 줄의 행만, {@link LoadRequest}).
      */
-    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild|clone)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
+    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild|clone|load)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
     static final Set<String> CODE_TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE BODY", "TYPE", "TYPE BODY", "TRIGGER");
     static final Set<String> SKIP_TABLES = Set.of("DB_CHANGE_HISTORY");
 
@@ -242,6 +243,134 @@ public final class WorkOps {
             ok &= syncSequences(from, dst);
         }
         return ok;
+    }
+
+    // =============================================================== load (조건 적재)
+
+    /**
+     * 시험 데이터 적재: 원본(기준) 표에서 조건에 맞는 행만 공용 표로 MERGE(기본 키가 같으면 원본 값으로 고치고, 없으면 넣는다).
+     * 공용의 다른 행은 건드리지 않는다. 표 모두 한 트랜잭션(하나라도 실패하면 모두 되돌림), 표 순서는 요청 줄 순서(부모 먼저).
+     * 시작 전에 모든 표의 원본 행 수를 세어 maxRows 를 넘는 표가 있으면 아무것도 하지 않는다. 끝나면 시퀀스를 원본 값 이상으로.
+     */
+    public boolean load(String src, String dst, SchemaMap srcMap, List<LoadRequest.Item> items, long maxRows) throws SQLException {
+        if (items.isEmpty()) { report.error(null, "적재할 표가 없습니다(-- @load 줄)."); return false; }
+        Map<String, Map<String, Col>> a = columns(s, src), b = columns(d, dst);
+        record Plan(String table, List<String> cols, List<String> pk, String where) {}
+        List<Plan> plans = new ArrayList<>();
+        boolean ok = true;
+        long total = 0;
+        for (LoadRequest.Item it : items) {
+            String t = it.table();
+            if (!a.containsKey(t) || !b.containsKey(t)) { report.error(null, t + ": 원본(" + src + ")·공용(" + dst + ") 둘 다에 있는 표가 아닙니다."); ok = false; continue; }
+            List<String> pk = primaryKey(d, dst, t);
+            if (pk.isEmpty()) { report.error(null, t + ": 기본 키가 없어 행 단위로 맞출 수 없습니다(표 전체는 '데이터 재적재' 요청)."); ok = false; continue; }
+            List<String> cols = new ArrayList<>();
+            for (String col : b.get(t).keySet()) if (a.get(t).containsKey(col)) cols.add(col);
+            if (!cols.containsAll(pk)) { report.error(null, t + ": 기본 키 열 " + pk + " 이 원본에 없습니다."); ok = false; continue; }
+            String where = srcMap.forward(it.where());
+            long n;
+            try (Statement st = s.createStatement()) {
+                st.setEscapeProcessing(false);
+                try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + Applier.q(src) + "." + Applier.q(t) + " WHERE " + where)) { rs.next(); n = rs.getLong(1); }
+            } catch (SQLException e) {
+                report.error(null, t + ": 추출 조건을 실행하지 못했습니다: " + e.getMessage()); ok = false; continue;
+            }
+            if (n > maxRows) { report.error(null, t + ": 원본 " + n + "건 — 한 표 " + maxRows + "건까지입니다(조건을 좁히거나 DB_LOAD_MAX_ROWS)."); ok = false; continue; }
+            if (n == 0) report.warn(null, t + ": 조건에 맞는 원본 행이 없습니다.");
+            report.info(null, t + ": 원본 " + n + "건 (WHERE " + it.where() + ")");
+            total += n;
+            plans.add(new Plan(t, cols, pk, where));
+        }
+        if (!ok) { report.error(null, "검사에서 문제가 있어 아무것도 넣지 않았습니다."); return false; }
+        if (!x.sameServer()) report.info(null, "원본·공용이 다른 서버라 db 도구가 읽어 넣습니다.");
+
+        boolean auto = d.getAutoCommit();
+        List<String> triggersOff = new ArrayList<>();
+        try {
+            for (Plan p : plans) { exec("ALTER TABLE " + Applier.q(dst) + "." + Applier.q(p.table()) + " DISABLE ALL TRIGGERS"); triggersOff.add(p.table()); }
+            d.setAutoCommit(false);
+            for (Plan p : plans) {
+                try {
+                    long rows = merge(src, dst, p.table(), p.cols(), p.pk(), p.where());
+                    report.ok(null, p.table() + ": " + rows + "건 넣거나 고침");
+                } catch (SQLException e) {
+                    ok = false;
+                    report.error(null, p.table() + " 적재 실패: " + e.getMessage()
+                            + (e.getMessage() != null && e.getMessage().contains("ORA-02291") ? " (부모 표 행이 공용에 없습니다 — 부모 표 줄을 먼저 넣으세요)" : ""));
+                    break;
+                }
+            }
+            if (ok) d.commit(); else { d.rollback(); report.error(null, "모두 되돌렸습니다(공용 데이터는 요청 전 그대로)."); }
+        } finally {
+            d.setAutoCommit(auto);
+            for (String t : triggersOff) {
+                try { exec("ALTER TABLE " + Applier.q(dst) + "." + Applier.q(t) + " ENABLE ALL TRIGGERS"); }
+                catch (SQLException e) { ok = false; report.error(null, t + " 트리거를 다시 켜지 못했습니다: " + e.getMessage()); }
+            }
+        }
+        if (!ok) return false;
+        report.ok(null, "표 " + plans.size() + "개, 원본 " + total + "건을 공용에 맞췄습니다.");
+        Map<String, Long> from = new TreeMap<>();
+        sequences(s, src).forEach((k, v) -> from.put(k, v[1]));
+        return syncSequences(from, dst);
+    }
+
+    private long merge(String src, String dst, String table, List<String> cols, List<String> pk, String where) throws SQLException {
+        String from = " FROM " + Applier.q(src) + "." + Applier.q(table) + " WHERE " + where;
+        String list = String.join(", ", cols.stream().map(Applier::q).toList());
+        if (x.sameServer()) {
+            try (Statement st = d.createStatement()) {
+                st.setEscapeProcessing(false);
+                return st.executeUpdate(mergeSql(dst, table, cols, pk, "SELECT " + list + from));
+            }
+        }
+        String using = "SELECT " + String.join(", ", cols.stream().map(c -> "? AS " + Applier.q(c)).toList()) + " FROM DUAL";
+        long rows = 0;
+        try (Statement q = s.createStatement()) {
+            q.setEscapeProcessing(false);
+            q.setFetchSize(500);
+            try (ResultSet rs = q.executeQuery("SELECT " + list + from);
+                 PreparedStatement ps = d.prepareStatement(mergeSql(dst, table, cols, pk, using))) {
+                java.sql.ResultSetMetaData md = rs.getMetaData();
+                int[] types = new int[cols.size()];
+                for (int i = 0; i < types.length; i++) types[i] = md.getColumnType(i + 1);
+                int pending = 0;
+                while (rs.next()) {
+                    for (int i = 1; i <= types.length; i++) Transfer.bind(rs, ps, i, types[i - 1]);
+                    ps.addBatch();
+                    rows++;
+                    if (++pending >= 500) { ps.executeBatch(); pending = 0; }
+                }
+                if (pending > 0) ps.executeBatch();
+            }
+        }
+        return rows;
+    }
+
+    /** MERGE 문: using 은 열 이름이 cols 와 같은 SELECT. 기본 키 말고 열이 없으면 없는 행만 넣는다. */
+    static String mergeSql(String dst, String table, List<String> cols, List<String> pk, String using) {
+        StringBuilder b = new StringBuilder("MERGE INTO ").append(Applier.q(dst)).append('.').append(Applier.q(table)).append(" D USING (")
+                .append(using).append(") S ON (");
+        b.append(String.join(" AND ", pk.stream().map(c -> "D." + Applier.q(c) + " = S." + Applier.q(c)).toList())).append(')');
+        List<String> rest = cols.stream().filter(c -> !pk.contains(c)).toList();
+        if (!rest.isEmpty()) {
+            b.append(" WHEN MATCHED THEN UPDATE SET ").append(String.join(", ", rest.stream().map(c -> "D." + Applier.q(c) + " = S." + Applier.q(c)).toList()));
+        }
+        b.append(" WHEN NOT MATCHED THEN INSERT (").append(String.join(", ", cols.stream().map(c -> "D." + Applier.q(c)).toList()))
+                .append(") VALUES (").append(String.join(", ", cols.stream().map(c -> "S." + Applier.q(c)).toList())).append(')');
+        return b.toString();
+    }
+
+    private static List<String> primaryKey(Connection c, String owner, String table) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT cc.COLUMN_NAME FROM ALL_CONSTRAINTS k JOIN ALL_CONS_COLUMNS cc ON cc.OWNER = k.OWNER AND cc.CONSTRAINT_NAME = k.CONSTRAINT_NAME"
+                        + " WHERE k.OWNER = ? AND k.TABLE_NAME = ? AND k.CONSTRAINT_TYPE = 'P' ORDER BY cc.POSITION")) {
+            ps.setString(1, owner);
+            ps.setString(2, table);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(rs.getString(1)); }
+        }
+        return out;
     }
 
     /**

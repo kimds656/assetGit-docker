@@ -60,3 +60,17 @@ END;
 - DB 에 SQL 도구로 직접 `CREATE OR REPLACE` 하지 않는다. 매일 대조(`db-drift`)가 찾아 흡수 PR 을 만든다.
 - 접속 정보·비밀번호를 파일·커밋·PR 에 쓰지 않는다. DB 에 넣는 일은 assetGit 서버가 하므로 사용자 PC 에 db 도구·접속 파일이 없다.
 - 개인 스키마 정리(내 덧씌움 모두 풀기)는 파이프라인 → `db-me` → 실행(action=clean).
+
+## 5. 시험 데이터가 필요할 때 (개발 DB → 공용)
+
+공용 작업 스키마에 수정 로직을 시험할 행이 없으면, 개발 DB(기준 스키마)에서 **필요한 행만** 옮겨 달라고 요청한다. DB 에 직접 넣지 않는다.
+
+1. 추출 조건을 만든다: Claude Code 에서 `/test-data <시험할 내용>`(`.claude/commands/test-data.md`). 다른 도구도 같은 형식으로 만든다.
+   ```
+   @load TB_SETTLE WHERE SETTLE_YM = '202612' AND CUST_ID = 'C001'
+   @load TB_SETTLE_DTL WHERE SETTLE_NO IN (SELECT SETTLE_NO FROM ICAM.TB_SETTLE WHERE SETTLE_YM = '202612' AND CUST_ID = 'C001')
+   ```
+   한 표 한 줄, 부모 표 먼저, 조건은 SELECT 의 WHERE 하나(`;`·주석·DB 링크·데이터를 바꾸는 말 금지), 스키마는 기준 이름, 한 표 최대 10000건.
+2. assetGit → DB 형상 → **Test data load request** 에 붙여 넣기 → **Check row counts**(개발 DB 건수) → 사유 적고 요청.
+   `db/admin/A…__work_load.sql` PR 이 생기고, PR 에 추출 SQL·건수가 실린다. AI 가 이 파일을 직접 만들지 않는다.
+3. `dba` 가 추출 SQL·건수·개인정보를 확인하고 승인 → `admins` 병합 → `db-admin` 이 공용에 MERGE(같은 기본 키 행은 덮어씀, 다른 행은 그대로, 모두 한 트랜잭션) → 공지.

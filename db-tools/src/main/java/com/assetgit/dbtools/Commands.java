@@ -479,7 +479,7 @@ public final class Commands {
                     resolveOn(rv, t.prefix(), c, it, commit);
                 }
                 WorkOps.Directive d = WorkOps.directive(it.text());
-                if (d != null && !workOp(c, t.prefix(), d)) { report.error(it.f().path(), "공용 작업 스키마 " + d.op() + " 실패(위 내용 참고)"); return; }
+                if (d != null && !workOp(c, t.prefix(), d, it.text())) { report.error(it.f().path(), "공용 작업 스키마 " + d.op() + " 실패(위 내용 참고)"); return; }
             }
         }
     }
@@ -652,7 +652,7 @@ public final class Commands {
      * 원본(기준 스키마)은 개발 DB 가 관리 계정과 다른 서버면 DB_DEV 접속으로, 대상 CI 스키마도 다른 서버면 DB_CI 접속으로 다룬다.
      * 공용 작업 스키마는 개인 스키마와 같은 서버여야 하므로(개인이 공용 것을 동의어로 빌려 씀) 언제나 관리 계정 연결이다.
      */
-    private boolean workOp(Connection c, String admin, WorkOps.Directive d) throws SQLException {
+    private boolean workOp(Connection c, String admin, WorkOps.Directive d, String text) throws SQLException {
         boolean ci = (d.op().equals("rebuild") || d.op().equals("clone")) && d.tables().contains("CI");
         if (!ci && !cfg.sameServer(admin, "DB_WORK")) {
             report.warn(null, "DB_WORK 주소가 관리 계정(" + admin + ")과 다릅니다. 공용 작업 스키마는 관리 계정과 같은 서버여야 하므로 관리 계정 연결로 진행합니다(assetGit DB 접속 정보 확인).");
@@ -660,15 +660,16 @@ public final class Commands {
         List<Connection> opened = new ArrayList<>();
         try {
             Transfer x = new Transfer(side("DB_DEV", admin, c, opened), ci ? side("DB_CI", admin, c, opened) : c, report);
-            return workOp(x, ci, d);
+            return workOp(x, ci, d, text);
         } finally {
             closeAll(opened);
         }
     }
 
-    private boolean workOp(Transfer x, boolean ci, WorkOps.Directive d) throws SQLException {
+    private boolean workOp(Transfer x, boolean ci, WorkOps.Directive d, String text) throws SQLException {
         SchemaMap work = cfg.schemaMap(ci ? "DB_CI" : "DB_WORK");
         SchemaMap base = baseMap(work);
+        if (d.op().equals("load")) return load(x, work, base, LoadRequest.parse(text));
         if (d.op().equals("clone")) {
             DataRules rules = ci ? DataRules.structureOnly() : dataRules();
             Clone cl = new Clone(x, report);
@@ -694,6 +695,27 @@ public final class Commands {
             }
         }
         return ok;
+    }
+
+    /**
+     * 시험 데이터 적재(개발 DB 기준 스키마 → 공용, 조건에 맞는 행만). 표 이름에 스키마를 적었으면 원문 스키마여야 한다.
+     * 한 표 최대 행 수는 DB_LOAD_MAX_ROWS(기본 10000).
+     */
+    private boolean load(Transfer x, SchemaMap work, SchemaMap base, List<LoadRequest.Item> items) throws SQLException {
+        String src = work.primarySource();
+        for (LoadRequest.Item it : items) {
+            if (it.schema() != null && !it.schema().equals(src)) {
+                throw new ToolException(it.table() + ": 스키마 " + it.schema() + " 는 이 저장소의 원문 스키마(" + src + ")가 아닙니다.");
+            }
+        }
+        String from = base.target(src), to = work.target(src);
+        if (from == null || to == null || from.equals(to)) throw new ToolException("원본·공용 스키마 대응이 올바르지 않습니다(DB_DEV_SCHEMA_MAP·DB_WORK_SCHEMA_MAP).");
+        long max = 10_000;
+        String v = cfg.get("DB_LOAD_MAX_ROWS");
+        if (v != null && !v.isBlank()) {
+            try { max = Long.parseLong(v.strip()); } catch (NumberFormatException e) { throw new ToolException("DB_LOAD_MAX_ROWS 는 숫자여야 합니다: " + v); }
+        }
+        return new WorkOps(x, report).load(from, to, base, items, max);
     }
 
     // =============================================================== 운용 → 개발 반출·적재 (결정 R1)

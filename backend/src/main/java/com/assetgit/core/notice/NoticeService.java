@@ -18,7 +18,7 @@ public class NoticeService {
     /** 실패했을 때만 알리는 점검 워크플로(성공은 매일·매주라 알리지 않는다). */
     static final Set<String> CHECKS = Set.of("db-drift", "db-overlay-report");
     /** 공지 대상 요청 PR 제목 표시. */
-    static final String[] PR_MARKS = {"(SYNC)", "(RELOAD)", "(SNAPSHOT)", "(REBUILD)"};
+    static final String[] PR_MARKS = {"(SYNC)", "(RELOAD)", "(SNAPSHOT)", "(REBUILD)", "(LOAD)"};
     /** DB 관리 요청 PR 제목 접두어. 웹훅이 제목으로 알아본다. */
     public static final String DB_OPS_PREFIX = "[DB admin]";
     /** 이전 버전이 만든(아직 열려 있을 수 있는) PR 제목 접두어. 웹훅·중복 검사에서 함께 받는다. */

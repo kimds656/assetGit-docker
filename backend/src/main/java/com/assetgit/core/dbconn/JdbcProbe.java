@@ -72,6 +72,44 @@ public class JdbcProbe {
         }
     }
 
+    /**
+     * 읽기 전용 건수 세기(시험 데이터 적재 요청 미리보기). sqls 는 "SELECT COUNT(*) …" 한 문장씩, 결과는 같은 순서로 Long 또는 오류 문구.
+     * 연결은 읽기 전용으로 열고 문장마다 20초 제한, 전체 60초.
+     */
+    public List<Object> counts(String url, String user, String password, List<String> sqls) {
+        try {
+            return CompletableFuture.supplyAsync(() -> {
+                List<Object> out = new ArrayList<>();
+                Driver driver = findDriver(url);
+                if (driver == null) { sqls.forEach(s -> out.add("No JDBC driver for this URL")); return out; }
+                Properties p = new Properties();
+                p.setProperty("user", user);
+                p.setProperty("password", password == null ? "" : password);
+                try (Connection c = driver.connect(url, p)) {
+                    c.setReadOnly(true);
+                    c.setAutoCommit(false);
+                    for (String sql : sqls) {
+                        try (java.sql.Statement st = c.createStatement()) {
+                            st.setEscapeProcessing(false);
+                            st.setQueryTimeout(20);
+                            try (java.sql.ResultSet rs = st.executeQuery(sql)) { rs.next(); out.add(rs.getLong(1)); }
+                        } catch (Exception e) {
+                            out.add(safe(e.getMessage(), password));
+                        }
+                    }
+                    c.rollback();
+                } catch (Exception e) {
+                    while (out.size() < sqls.size()) out.add(safe(e.getMessage(), password));
+                }
+                return out;
+            }).get(60, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            List<Object> out = new ArrayList<>();
+            sqls.forEach(s -> out.add(e instanceof java.util.concurrent.TimeoutException ? "Did not finish within 60 seconds" : "Count failed"));
+            return out;
+        }
+    }
+
     private Result connect(String url, String user, String password) {
         Driver driver = findDriver(url);
         if (driver == null) return fail("No JDBC driver accepts this URL. Put the driver jar in " + driverDir + ".");
