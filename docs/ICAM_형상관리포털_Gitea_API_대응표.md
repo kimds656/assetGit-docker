@@ -44,7 +44,7 @@
 | 사용자 삭제 | `DELETE /admin/users/{username}` | 포털에서는 "비활성"을 기본으로 함 |
 | 사용자 검색 | `GET /admin/users` | |
 | 아이디 변경 | `POST /admin/users/{username}/rename` | **쓰지 않음.** 아이디 = 스키마 ID라 고정 |
-| git 개인 토큰 발급·폐기 | `POST /users/{username}/tokens`, `DELETE /users/{username}/tokens/{token}` | **확인 필요:** 대행(Sudo)으로 다른 사람의 토큰을 만들 수 있는지. 안 되면 포털이 무작위 비밀번호를 다시 설정한 직후 기본 인증으로 발급하고, 비밀번호는 버림 |
+| git 개인 토큰 발급·폐기 | `POST /users/{username}/tokens`, `DELETE /users/{username}/tokens/{token}` | **확인됨(2026-12-28, Gitea 28.4):** 토큰 API 는 본인 기본 인증만 받는다(서비스 토큰·Sudo 는 401). assetGit 은 관리 API 로 무작위 비밀번호를 다시 정한 직후 기본 인증으로 발급·목록·삭제하고 비밀번호는 버린다(`core/token/GitTokenService`) |
 | 내 이메일 | `GET/POST/DELETE /user/emails` | |
 
 ### 2.2 조직·팀·권한

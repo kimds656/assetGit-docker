@@ -44,6 +44,16 @@ public class GiteaClient {
         return new Calls(rest(settings.current(), null));
     }
 
+    /**
+     * 사용자 아이디·비밀번호(Basic)로 부른다. Gitea 의 개인 토큰 API(/users/{u}/tokens)는 Basic 만 받는다
+     * (서비스 토큰·Sudo 는 401). 비밀번호는 {@code GitTokenService} 가 그때 만든 무작위 값만 넘긴다.
+     */
+    public Calls withPassword(String username, String password) {
+        if (username == null || username.isBlank() || password == null || password.isEmpty()) throw new IllegalArgumentException("No credentials");
+        String basic = java.util.Base64.getEncoder().encodeToString((username + ":" + password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return new Calls(rest(settings.current().baseUrl(), "Basic " + basic, null));
+    }
+
     /** 저장 전 연결 시험: 아직 저장하지 않은 값으로 부른다. */
     public static JsonNode probe(GiteaConnection c) {
         Calls calls = new Calls(rest(c, null));
@@ -56,6 +66,10 @@ public class GiteaClient {
     }
 
     private static RestClient rest(GiteaConnection c, String sudo) {
+        return rest(c.baseUrl(), "token " + c.token(), sudo);
+    }
+
+    private static RestClient rest(String baseUrl, String authorization, String sudo) {
         // JDK HttpClient: PATCH 를 지원한다(HttpURLConnection 기반 SimpleClientHttpRequestFactory 는 PATCH 를 못 보냄).
         var http = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
@@ -65,8 +79,8 @@ public class GiteaClient {
         factory.setReadTimeout(Duration.ofSeconds(30));
         RestClient.Builder b = RestClient.builder()
                 .requestFactory(factory)
-                .baseUrl(stripSlash(c.baseUrl()) + "/api/v1")
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "token " + c.token())
+                .baseUrl(stripSlash(baseUrl) + "/api/v1")
+                .defaultHeader(HttpHeaders.AUTHORIZATION, authorization)
                 .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {
                     throw new GiteaException(res.getStatusCode().value(), giteaMessage(res.getBody()));
                 });

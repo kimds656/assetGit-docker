@@ -1,7 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, Menu, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api, del as apiDel, post } from '../../api/client';
 import { GTeam, GUser, g, useG, useGList } from '../../api/gitea';
 import { useSession } from '../../store/session';
 import { Box, CommandBlock, GreenButton, gh } from '../../theme';
@@ -14,7 +15,7 @@ interface Settings { full_name: string; website: string; description: string; lo
 interface Repo { id: number; full_name: string; description: string; updated_at: string }
 interface Org { id: number; username: string; full_name: string; description: string }
 
-/** 내 설정(GitHub Settings): 프로필·이메일·SSH 키·GPG 키·소속 팀·별표·지켜보는 저장소·git 토큰 안내. */
+/** 내 설정(GitHub Settings): 프로필·이메일·SSH 키·GPG 키·git 토큰 발급·소속 팀·별표·지켜보는 저장소. */
 export default function MySettingsPage() {
   const [sec, setSec] = useState('profile');
   return (
@@ -29,7 +30,7 @@ export default function MySettingsPage() {
         {sec === 'emails' && <Emails />}
         {sec === 'ssh' && <SshKeys />}
         {sec === 'gpg' && <GpgKeys />}
-        {sec === 'token' && <TokenHelp />}
+        {sec === 'token' && <GitTokens />}
         {sec === 'teams' && <MyTeams />}
         {sec === 'stars' && <RepoList path="/user/starred" title="Starred repositories" />}
         {sec === 'watching' && <RepoList path="/user/subscriptions" title="Watched repositories (notifications on)" />}
@@ -145,25 +146,78 @@ function GpgKeys() {
   );
 }
 
-function TokenHelp() {
+interface GitToken { id: number; name: string; scopes: string[]; lastEight: string; issuedAt: string | null }
+interface GitTokenList { tokens: GitToken[]; max: number; scopes: { value: string; label: string }[]; username: string }
+
+/** 개인 git 토큰: assetGit 서버가 Gitea 에 발급한다. 값은 발급 직후 한 번만 보여 주고 어디에도 남기지 않는다. */
+function GitTokens() {
   const user = useSession((s) => s.user);
-  const server = useG<{ version: string }>('/version');
+  const qc = useQueryClient();
+  const { message } = App.useApp();
+  const list = useQuery({ queryKey: ['git-tokens'], queryFn: () => api<GitTokenList>('/me/git-tokens') });
+  const [open, setOpen] = useState(false);
+  const [created, setCreated] = useState<{ name: string; token: string } | null>(null);
+  const [form] = Form.useForm();
+  const refresh = () => qc.invalidateQueries({ queryKey: ['git-tokens'] });
+  const create = useMutation({
+    mutationFn: (v: { name: string; scope: string }) => post<GitToken & { token: string }>('/me/git-tokens', v),
+    onSuccess: (t) => { setOpen(false); setCreated({ name: t.name, token: t.token }); refresh(); },
+    onError: (e: Error) => message.error(e.message),
+  });
+  const remove = useMutation({ mutationFn: (id: number) => apiDel(`/me/git-tokens/${id}`), onSuccess: () => { message.success('Token deleted'); refresh(); }, onError: (e: Error) => message.error(e.message) });
+  const tokens = list.data?.tokens ?? [];
+  const full = list.data ? tokens.length >= list.data.max : false;
+  const username = list.data?.username ?? user?.giteaUsername ?? '';
+  const scopeLabel = (s: string) => list.data?.scopes.find((x) => x.value === s)?.label ?? s;
   return (
-    <Box title="Access tokens (personal access tokens)">
-      <Typography.Paragraph>
-        Use a token instead of a password for git clone and push over HTTPS. Only you can see your token, so assetGit does not create one for you.
-        Create one in Gitea (Settings → Applications); the <Typography.Text code>write:repository</Typography.Text> scope is all you need.
+    <Box title="Access tokens (personal access tokens)"
+      extra={<GreenButton size="small" disabled={full || !list.data} onClick={() => { form.resetFields(); setOpen(true); }}>Generate new token</GreenButton>}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+        Use a token instead of a password for git clone and push over HTTPS. A token is shown only once, right after you generate it — copy it then.
+        assetGit doesn't keep it. If you lose it, delete it and generate a new one.
       </Typography.Paragraph>
-      <Alert type="info" showIcon message="If you need to sign in to Gitea, ask an administrator to reset your Gitea password (separate from your assetGit sign-in)." />
-      <div style={{ marginTop: 12 }}>
+      {list.error && <Alert type="error" showIcon message={(list.error as Error).message} style={{ marginBottom: 12 }} />}
+      {full && <Alert type="warning" showIcon message={`You can have up to ${list.data?.max} tokens. Delete one you no longer use.`} style={{ marginBottom: 12 }} />}
+      <Table<GitToken> rowKey="id" size="small" loading={list.isLoading} dataSource={tokens} pagination={false} locale={{ emptyText: 'There are no tokens' }}
+        columns={[
+          { title: 'Name', dataIndex: 'name' },
+          { title: 'Scope', render: (_, t) => t.scopes.map((s) => <Tag key={s}>{scopeLabel(s)}</Tag>) },
+          { title: 'Token', width: 150, render: (_, t) => <Typography.Text code>…{t.lastEight}</Typography.Text> },
+          { title: 'Created', width: 160, render: (_, t) => (t.issuedAt ? fmtTime(t.issuedAt) : '—') },
+          { title: '', width: 80, render: (_, t) => (
+            <Popconfirm title="Delete this token?" description="git commands that use it will stop working." onConfirm={() => remove.mutate(t.id)}>
+              <Button size="small" danger>Delete</Button>
+            </Popconfirm>
+          ) },
+        ]} />
+      <div style={{ marginTop: 16 }}>
         <CommandBlock lines={[
-          `git config --global user.name "${user?.displayName ?? user?.giteaUsername ?? ''}"`,
+          `git config --global user.name "${user?.displayName ?? username}"`,
           'git config --global user.email "you@example.com"',
           'git config --global credential.helper manager   # Windows: remembers the token after the first use',
-          `# Username: ${user?.giteaUsername ?? ''}   Password: your token`,
+          `# Username: ${username}   Password: your token`,
         ]} />
       </div>
-      <div style={{ color: gh.muted, fontSize: 12, marginTop: 8 }}>Gitea {server.data?.version}</div>
+      <Modal open={open} title="Generate new token" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending} okText="Generate token">
+        <Form form={form} layout="vertical" initialValues={{ scope: 'write:repository' }} onFinish={create.mutate}>
+          <Form.Item name="name" label="Name" extra="What it's for, e.g. the PC that uses it." rules={[{ required: true, message: 'Enter a name' }, { pattern: /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,49}$/, message: "Up to 50 letters, digits, space, '.', '_', '-'" }]}>
+            <Input placeholder="e.g. Work laptop" maxLength={50} />
+          </Form.Item>
+          <Form.Item name="scope" label="Scope">
+            <Select options={list.data?.scopes ?? []} />
+          </Form.Item>
+        </Form>
+      </Modal>
+      <Modal open={!!created} title={`Token "${created?.name ?? ''}" generated`} onCancel={() => setCreated(null)} maskClosable={false}
+        footer={<Button type="primary" onClick={() => setCreated(null)}>I copied it</Button>}>
+        <Alert type="warning" showIcon message="Copy this token now. You won't be able to see it again." style={{ marginBottom: 12 }} />
+        <Typography.Paragraph copyable={{ text: created?.token ?? '' }} style={{ fontFamily: 'monospace', wordBreak: 'break-all', background: gh.subtle, padding: 8, borderRadius: 6 }}>
+          {created?.token}
+        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+          The first time git asks, enter <Typography.Text code>{username}</Typography.Text> as the username and this token as the password.
+        </Typography.Paragraph>
+      </Modal>
     </Box>
   );
 }

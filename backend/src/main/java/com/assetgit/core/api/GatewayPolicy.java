@@ -25,7 +25,7 @@ public final class GatewayPolicy {
             rule(WRITE, R + "/pulls/\\d+/merge$", Mode.DENY, "Merge from the pull request page (it checks approvals and DB checks)."),
             rule(ANY, R + "/hooks/git(/.*)?$", Mode.DENY, "Server-side git hooks are not available."),
             rule(ANY, "^/user/applications(/.*)?$", Mode.DENY, "OAuth apps are not available."),
-            rule(ANY, "^/users/[^/]+/tokens(/.*)?$", Mode.DENY, "Create personal access tokens yourself in Gitea."),
+            rule(ANY, "^/users/[^/]+/tokens(/.*)?$", Mode.DENY, "Use Settings → Access tokens to create or delete git tokens."),
             // 포털 관리자만
             rule(ANY, "^/admin(/.*)?$", Mode.ADMIN, null),
             rule("DELETE", R + "$", Mode.ADMIN, null),

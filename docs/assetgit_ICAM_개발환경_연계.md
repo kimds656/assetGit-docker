@@ -15,7 +15,7 @@
 | 구분 | 된 것 | 안 된 것 |
 |---|---|---|
 | 서버 | assetGit 화면·서버, 플랫폼 DB(PostgreSQL), Gitea 28.4, 백업을 한 벌의 compose(`deploy/assetgit`)로 | 사내 서버 배치, HTTPS, 실행기 VM |
-| 화면 | 저장소·코드·커밋·브랜치·PR·리뷰·병합, 이슈·위키·릴리스·프로젝트 보드, 조직·팀·협업자, 사용자(이메일)·알림 메일, Gitea 사이트 관리, DB 접속 정보·DB 환경·스키마 만들기 요청, 작업 선점 | 배포 승인·환경 화면, git 토큰 발급 화면 |
+| 화면 | 저장소·코드·커밋·브랜치·PR·리뷰·병합, 이슈·위키·릴리스·프로젝트 보드, 조직·팀·협업자, 사용자(이메일)·알림 메일, Gitea 사이트 관리, DB 접속 정보·DB 환경·스키마 만들기 요청, 작업 선점 | 배포 승인·환경 화면 |
 | Gitea 설정 | `ops/00~04`(관리 토큰, 조직·팀, 사용자, 저장소, 브랜치 보호), 템플릿 저장소(CODEOWNERS·워크플로) | 실제 Gitea에 적용, 시험 T1~T10 |
 | DB 도구 | `db` 명령(apply·diff·restore·verify·deploy·admin), 스키마 이름 바꿔 넣기(`CURRENT_SCHEMA`) | 실제 Tibero에서 시험 |
 | 워크플로 | `db-pr`, `db-deploy-dev`, `db-admin`(+ 다시 채우기 `@work-op rebuild`), `db-work-compare`, `db-prod-snapshot`, `db-drift`, `db-overlay-report`, `db-deploy-prod`, `hello` | 웹 `build`, `deploy-dev`, `deploy-prod` |
@@ -132,7 +132,7 @@ cp users.txt.example users.txt   # 실제 명단 작성 (저장소에 올리지 
 
 | 할 일 | 방법 |
 |---|---|
-| git | 내 설정 → git 토큰 안내대로 사용자 이름·이메일·토큰 |
+| git | 내 설정 → Access tokens 에서 토큰 발급, 안내대로 사용자 이름·이메일·토큰 |
 | SSH(선택) | 내 설정 → SSH 키 |
 | 복제 | 저장소 화면의 복제 주소 |
 | db 도구 | `db-tools/db.cmd`. 접속은 환경변수 `DB_WORK_JDBC_URL`·`DB_WORK_USER`·`DB_WORK_PASSWORD`, `DB_WORK_SCHEMA_MAP=ICAM=ICAM_WORK,…` |
@@ -171,7 +171,7 @@ cp users.txt.example users.txt   # 실제 명단 작성 (저장소에 올리지 
 | 2 | 실제 Tibero 시험(스키마 생성, `db apply`·`verify`) | 4단계 |
 | 3 | ~~`db-work-rebuild`, `db-drift` 워크플로~~ → 다시 채우기 요청·`db-drift`·`db-overlay-report` 구현(2026-12-23), 실제 시험 남음 | 작업 스키마 운영 |
 | 4 | `build`, `deploy-dev` 워크플로 | 개발서버 자동 배포 |
-| 5 | git 토큰 발급 화면, 배포 승인·환경 화면 | 개발자가 Gitea 화면 없이 작업 |
+| 5 | ~~git 토큰 발급 화면~~ → 구현(2026-12-28), 배포 승인·환경 화면 | 개발자가 Gitea 화면 없이 작업 |
 | 6 | 자체 계정(협력사) 2단계 인증 | 운영에서 LOCAL 계정 사용 |
 | 7 | `deploy-prod`, 운영 전용 실행기 | 운영 반영 |
 

@@ -215,7 +215,7 @@ CODEOWNERS(승인 팀): `db/admin/**`·`db/config/**` → `dba`, `db/**` → `db
 
 | 언제 | 할 일 | 어디서 |
 |---|---|---|
-| 처음 1번 | git 설치·저장소 받기, Gitea 개인 토큰 발급, db 도구·설정 파일, 개인 스키마 요청(관리자에게), `db overlay sync`, 로컬 웹 `CURRENT_SCHEMA` | PC, assetGit 내 설정 |
+| 처음 1번 | git 설치·저장소 받기, git 토큰 발급(내 설정), db 도구·설정 파일, 개인 스키마 요청(관리자에게), `db overlay sync`, 로컬 웹 `CURRENT_SCHEMA` | PC, assetGit 내 설정 |
 | 매일 | 이슈 → 브랜치 → (표·트리거는 선점) → 수정 → `db apply` → 로컬 시험 → 푸시 → PR | PC, assetGit |
 | PR 뒤 | `db-pr` 결과 확인·수정, 리뷰 반영 | assetGit PR 화면 |
 | 표 변경 | 열 추가·삭제는 "열 추가·삭제 요청" 화면 또는 V/U 직접 작성. 호환 안 되는 변경은 미리 공지 | assetGit DB 형상 |
@@ -336,7 +336,7 @@ GRANT CREATE VIEW, CREATE SYNONYM, CREATE PROCEDURE, CREATE TYPE TO ICAM_DEV01;
    cd icam-web
    git config user.name "홍길동"; git config user.email "dev01@사내도메인"
    ```
-   푸시 비밀번호 자리에는 **Gitea 개인 토큰**(내 설정 → 토큰 안내)을 쓴다 [미구현: 토큰 발급 화면 — 지금은 안내만].
+   푸시 비밀번호 자리에는 **개인 git 토큰**(내 설정 → Access tokens 에서 발급)을 쓴다.
 2. 첫 비밀번호 바꾸기 (본인 계정이라 직접 가능)
    ```sql
    ALTER USER ICAM_DEV01 IDENTIFIED BY <새 비밀번호>;
@@ -777,7 +777,6 @@ db overlay add ICAM/procedure/SP_SETTLE_BATCH
 | 가림 규칙 실제 열 목록(개인정보 담당) | [확인 필요] |
 | 운영 전용 실행기 `icam-prod`·운용 DB 비밀값 위치 | [확인 필요] |
 | ICAM 로컬 웹 `CURRENT_SCHEMA`·매퍼 `ICAM.` 접두어 제거 | ICAM 쪽 작업 |
-| Gitea 개인 토큰 발급 화면 | [미구현] |
 | `db-drift`·`db-overlay-report`·`db-deploy-prod` 워크플로, 공용·CI 다시 채우기 | 구현 — 실제 Tibero·실행기에서 [확인 필요] (Gitea 태그 보호 API·흡수 PR 푸시 권한 포함) |
 | 웹 `build`·`deploy-dev`·`deploy-prod` 워크플로 | [미구현] (ICAM 웹 빌드 방식 확정 뒤) |
 | 협력사 자체 계정 2단계 인증 | [미구현] |
