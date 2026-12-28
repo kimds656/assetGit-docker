@@ -23,6 +23,7 @@ public class LoginDefaultsController {
     public Map<String, String> defaults() {
         Map<String, String> out = new LinkedHashMap<>();
         var auth = props.auth();
+        out.put("mode", auth == null || auth.mode() == null ? "ad" : auth.mode());   // 화면 안내 문구·사용자 추가 기본값용
         if (auth == null || !"local".equals(auth.mode()) || auth.devUsers() == null) return out;
         auth.devUsers().stream()
                 .filter(u -> u.roles() != null && u.roles().contains("PORTAL_ADMIN"))

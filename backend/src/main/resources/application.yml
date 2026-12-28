@@ -44,7 +44,7 @@ management:
 
 assetgit:
   auth:
-    mode: ${ASSETGIT_AUTH_MODE:${ASSET_CMS_AUTH_MODE:ad}}        # ad | local
+    mode: ${ASSETGIT_AUTH_MODE:${ASSET_CMS_AUTH_MODE:ad}}        # ad | accounts(사내 AD 없음: 자체 계정만) | local(개발 PC)
     ad:
       domain: ${AD_DOMAIN:}
       url: ${AD_URL:}                      # ldaps://<ad-host>:636

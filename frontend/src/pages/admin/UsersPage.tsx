@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Checkbox, Form, Input, Modal, Radio, Select, Space, Table, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, post } from '../../api/client';
 import { GTeam, enc, g } from '../../api/gitea';
 import { useSession } from '../../store/session';
@@ -70,6 +70,10 @@ function UserModal({ view, onClose }: { view: View | null; onClose: () => void }
   const me = useSession((s) => s.user);
   const [form] = Form.useForm();
   const u = view?.user;
+  // 사내 AD 가 없는 서버(mode=accounts)는 자체 계정만 만든다
+  const authMode = useQuery({ queryKey: ['auth-mode'], queryFn: () => api<{ mode?: string }>('/auth/defaults') }).data?.mode;
+  const noAd = authMode === 'accounts';
+  useEffect(() => { if (noAd && !u) form.setFieldsValue({ source: 'LOCAL' }); }, [noAd, u, form]);
   const mode = !u ? 'new' : u.status === 'PENDING' ? 'approve' : 'edit';
   const save = useMutation({
     mutationFn: (v: Record<string, unknown>) => {
@@ -84,17 +88,17 @@ function UserModal({ view, onClose }: { view: View | null; onClose: () => void }
   });
   const init = u
     ? { displayName: u.displayName, email: u.email, giteaUsername: u.giteaUsername ?? u.loginName.split('@')[0], roles: view!.roles, status: u.status }
-    : { source: 'AD', roles: [] };
+    : { source: noAd ? 'LOCAL' : 'AD', roles: [] };
   const title = mode === 'new' ? 'Add user' : mode === 'approve' ? `Approve sign-up: ${u!.loginName}` : `User: ${u!.loginName}`;
   return (
     <Modal open title={title} onCancel={onClose} onOk={() => form.submit()} confirmLoading={save.isPending} okText={mode === 'approve' ? 'Approve' : 'Save'}>
       <Form form={form} layout="vertical" initialValues={init} onFinish={save.mutate}>
         {mode === 'new' && (
           <>
-            <Form.Item name="source" label="Account type">
+            <Form.Item name="source" label="Account type" hidden={noAd}>
               <Radio.Group options={[{ value: 'AD', label: 'Corporate AD (sign in with AD password)' }, { value: 'LOCAL', label: 'Local account (contractors, etc.)' }]} />
             </Form.Item>
-            <Form.Item name="loginName" label="Login (for AD, use the AD username as is)" rules={[{ required: true, pattern: /^[a-z0-9][a-z0-9._@-]{1,99}$/, message: 'Lowercase letters, digits, . _ - @' }]}><Input /></Form.Item>
+            <Form.Item name="loginName" label={noAd ? 'Login ID' : 'Login (for AD, use the AD username as is)'} rules={[{ required: true, pattern: /^[a-z0-9][a-z0-9._@-]{1,99}$/, message: 'Lowercase letters, digits, . _ - @' }]}><Input /></Form.Item>
           </>
         )}
         <Form.Item name="displayName" label="Name"><Input /></Form.Item>
@@ -108,7 +112,8 @@ function UserModal({ view, onClose }: { view: View | null; onClose: () => void }
         )}
         <Form.Item noStyle shouldUpdate>
           {({ getFieldValue }) => ((mode === 'new' && getFieldValue('source') === 'LOCAL') || (mode === 'edit' && u!.source === 'LOCAL')) && (
-            <Form.Item name="password" label={mode === 'edit' ? 'New password (only to change)' : 'Password'} rules={[{ required: mode === 'new', min: 10, message: 'At least 10 characters, mixing letters and digits' }]}>
+            <Form.Item name="password" label={mode === 'edit' ? 'New password (only to change)' : 'Initial password'}
+              extra={mode === 'new' ? 'Give it to the user; they change it in Settings → Password.' : 'For a forgotten password: set a new one and give it to the user.'} rules={[{ required: mode === 'new', min: 10, message: 'At least 10 characters, mixing letters and digits' }]}>
               <Input.Password autoComplete="new-password" />
             </Form.Item>
           )}

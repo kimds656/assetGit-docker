@@ -230,7 +230,8 @@ public class UserAdminController {
         return e;
     }
 
-    private static String checkPassword(String pw) {
+    /** 자체 계정 비밀번호 규칙(관리자 지정·본인 변경 공통). */
+    public static String checkPassword(String pw) {
         if (pw == null || pw.length() < 10 || pw.length() > 72 || !pw.matches(".*[A-Za-z].*") || !pw.matches(".*[0-9].*")) {
             throw bad("E_PASSWORD", "Password must be 10-72 characters and include both letters and digits.");
         }

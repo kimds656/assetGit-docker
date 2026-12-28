@@ -13,7 +13,7 @@ export default function LoginPage() {
   // 개발 PC(가짜 계정 모드)면 서버가 주는 기본 아이디·비밀번호를 채운다. 운영은 빈 값.
   useEffect(() => {
     api<{ username?: string; password?: string }>('/auth/defaults')
-      .then((d) => { if (d.username) form.setFieldsValue(d); })
+      .then((d) => { if (d.username) form.setFieldsValue({ username: d.username, password: d.password }); })
       .catch(() => undefined);
   }, [form]);
 

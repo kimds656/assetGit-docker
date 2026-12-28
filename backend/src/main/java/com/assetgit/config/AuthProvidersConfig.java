@@ -1,5 +1,6 @@
 package com.assetgit.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,8 +15,9 @@ import java.util.List;
 
 /**
  * 로그인 수단. assetgit.auth.mode 로 하나만 켠다.
- * - local: 개발 PC 전용 가짜 계정
- * - ad   : 사내 AD(LDAPS). 협력사·비상 관리자 자체 계정(TOTP)은 다음 차수
+ * - local   : 개발 PC 전용 가짜 계정
+ * - ad      : 사내 AD(LDAPS)
+ * - accounts: 사내 AD 가 없을 때. 관리 → 사용자에서 만든 자체 계정(LOCAL)만
  */
 @Configuration
 public class AuthProvidersConfig {
@@ -37,11 +39,11 @@ public class AuthProvidersConfig {
     }
 
     /**
-     * 자체 계정(관리 → 사용자에서 source=LOCAL 로 만든 사람, 예: 협력사). assetgit.auth.local-accounts=true 일 때만.
-     * 운영에서 켜려면 TOTP(2단계 인증)를 먼저 붙인다(설계서 D4 다음 차수).
+     * 자체 계정(관리 → 사용자에서 source=LOCAL 로 만든 사람). mode=accounts 이거나 assetgit.auth.local-accounts=true 일 때.
+     * 비밀번호는 BCrypt 해시만 저장하고, 연속 실패는 LoginThrottle 이 잠근다.
      */
     @Bean
-    @ConditionalOnProperty(name = "assetgit.auth.local-accounts", havingValue = "true")
+    @ConditionalOnExpression("'${assetgit.auth.mode:ad}' == 'accounts' or '${assetgit.auth.local-accounts:false}' == 'true'")
     AuthenticationProvider localAccountProvider(com.assetgit.core.admin.UserAdminMapper users) {
         var provider = new DaoAuthenticationProvider(PasswordEncoderFactories.createDelegatingPasswordEncoder());
         provider.setUserDetailsService(login -> {

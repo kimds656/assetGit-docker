@@ -64,7 +64,8 @@ F=/data/assetGit-docker/deploy/assetgit/setup.vars
 [ -f "$F" ] || cat > "$F" <<'VARS'
 # ▼ 서버에 맞게 고칠 값 ─────────────────────────────
 SERVER_HOST="<서버 호스트 이름 또는 IP>"
-AD_DOMAIN="<corp.local>"
+AUTH_MODE="ad"                            # ad: 사내 AD 계정 | accounts: 사내 AD 없음(assetGit 자체 계정)
+AD_DOMAIN="<corp.local>"                  # AD 3개는 AUTH_MODE="ad" 일 때만. accounts 면 "" 로
 AD_URL="ldaps://<AD서버>:636"
 AD_ROOT_DN="<DC=corp,DC=local>"
 MAIL_DOMAIN="<사내 메일 도메인>"           # Gitea 서비스 계정 이메일용
@@ -106,7 +107,7 @@ S
 
 | 파일 | 내용 | 없으면 |
 |---|---|---|
-| `certs/ad-ca.crt` | AD(LDAPS) 사내 CA 인증서 | 블록이 멈춘다. 올린 뒤 다시 실행 |
+| `certs/ad-ca.crt` | AD(LDAPS) 사내 CA 인증서. `AUTH_MODE="ad"` 일 때만 | ad 면 블록이 멈춘다(올린 뒤 다시 실행). accounts 면 필요 없음 |
 | `certs/server.crt`, `certs/server.key` | 화면 HTTPS 사내 인증서 | 시험용 자체 서명 인증서를 만든다 |
 
 ```bash
@@ -128,6 +129,7 @@ GITEA_DOMAIN=${SERVER_HOST}
 GITEA_ROOT_URL=http://${SERVER_HOST}:${GITEA_HTTP_PORT:-3000}/
 GITEA_DEFAULT_ACTIONS_URL=self
 GITEA_WEBHOOK_ALLOWED_HOSTS=private
+ASSETGIT_AUTH_MODE=${AUTH_MODE:-ad}
 AD_DOMAIN=${AD_DOMAIN}
 AD_URL=${AD_URL}
 AD_ROOT_DN=${AD_ROOT_DN}
@@ -154,10 +156,17 @@ fi
 chmod 600 certs/server.key
 [ -d certs/truststore.p12 ] && rmdir certs/truststore.p12
 if [ ! -s certs/truststore.p12 ]; then
-  [ -s certs/ad-ca.crt ] || { echo "!! certs/ad-ca.crt 없음: 올린 뒤 이 블록 다시 실행"; exit 1; }
-  docker run --rm -v "$PWD/certs:/c" eclipse-temurin:21-jre \
-    keytool -importcert -noprompt -alias ad-ca -file /c/ad-ca.crt \
-    -keystore /c/truststore.p12 -storetype PKCS12 -storepass changeit >/dev/null
+  if [ "${AUTH_MODE:-ad}" = ad ]; then
+    [ -s certs/ad-ca.crt ] || { echo "!! certs/ad-ca.crt 없음: 올린 뒤 이 블록 다시 실행"; exit 1; }
+    docker run --rm -v "$PWD/certs:/c" eclipse-temurin:21-jre \
+      keytool -importcert -noprompt -alias ad-ca -file /c/ad-ca.crt \
+      -keystore /c/truststore.p12 -storetype PKCS12 -storepass changeit >/dev/null
+  else
+    # AD 없음: Java 기본 공인 CA 목록을 그대로 truststore 로(compose 가 이 파일을 꼭 붙이므로)
+    docker run --rm -v "$PWD/certs:/c" eclipse-temurin:21-jre sh -c \
+      'keytool -importkeystore -noprompt -srckeystore "$JAVA_HOME/lib/security/cacerts" -srcstorepass changeit \
+       -destkeystore /c/truststore.p12 -deststoretype PKCS12 -deststorepass changeit' >/dev/null 2>&1
+  fi
   chmod 644 certs/truststore.p12; echo "== truststore.p12 만듦"
 fi
 
@@ -173,9 +182,9 @@ S
 
 | 만들어지는 것 | 설명 |
 |---|---|
-| `.env` | 이미지 이름·버전, Gitea 주소, AD 값. 비밀값 없음 |
+| `.env` | 이미지 이름·버전, Gitea 주소, 로그인 방식(`ASSETGIT_AUTH_MODE`)·AD 값. 비밀값 없음 |
 | `secrets/` | 플랫폼·Gitea DB 비밀번호, 웹훅 비밀값, 마스터 키(잃으면 화면에 저장한 비밀값을 모두 다시 넣어야 함). 빈 파일 3개는 5·10단계에서 채움 |
-| `certs/truststore.p12` | backend 가 믿는 사내 CA(비밀번호 `changeit` 은 compose 와 맞춤). 이 파일이 없는 채로 compose 를 올리면 Docker 가 같은 이름의 빈 폴더를 만들어 backend 가 뜨지 않는다 |
+| `certs/truststore.p12` | backend 가 믿는 CA: ad 면 사내 CA, accounts 면 Java 기본 공인 CA(비밀번호 `changeit` 은 compose 와 맞춤). 이 파일이 없는 채로 compose 를 올리면 Docker 가 같은 이름의 빈 폴더를 만들어 backend 가 뜨지 않는다 |
 | `data/gitea`, `backups/` | 소유자 uid 1000 (Gitea·Gitea 백업) |
 | `data/mirrors`, `data/intake` | 소유자 = 이미지 안 app 사용자 |
 | `data/cms-db`, `data/gitea-db` | 만들지 않는다. PostgreSQL 이 처음 시작할 때 만든다 |
@@ -237,7 +246,51 @@ S
 
 이미지를 서버에서 빌드했으므로 `docker compose pull` 은 하지 않는다(받을 곳이 없어 실패한다).
 
-## 7. 첫 로그인 → 첫 관리자 승인 (한 번)
+## 7. 첫 관리자 만들기 (한 번)
+
+`AUTH_MODE` 에 따라 7-A 또는 7-B 하나만 한다.
+
+### 7-A. `AUTH_MODE="accounts"` (사내 AD 없음)
+
+AD 가 없으므로 첫 관리자 계정을 DB 에 직접 만든다. 세 값을 채워 실행하면 비밀번호를 두 번 묻는다(화면에 보이지 않음). 비밀번호는 10~72자, 영문과 숫자를 섞는다.
+
+```bash
+bash -e <<'S'
+LOGIN="<로그인 아이디, 소문자. 예: hong>"
+GITEA_ID="<Gitea 아이디 = 스키마 아이디, 소문자, 바꾸지 않음. 보통 LOGIN 과 같게>"
+EMAIL="<본인 이메일>"
+read -rs -p "비밀번호: " PW </dev/tty; echo
+read -rs -p "한 번 더: " PW2 </dev/tty; echo
+[ "$PW" = "$PW2" ] || { echo "!! 두 비밀번호가 다름"; exit 1; }
+[ ${#PW} -ge 10 ] && [ ${#PW} -le 72 ] && [[ $PW =~ [A-Za-z] ]] && [[ $PW =~ [0-9] ]] \
+  || { echo "!! 10~72자, 영문과 숫자를 섞을 것"; exit 1; }
+Q=${PW//\\/\\\\}; Q=${Q//\'/\'\'}
+cd /data/assetGit-docker/deploy/assetgit
+{ printf "\\\\set pw '%s'\n" "$Q"; cat <<'SQL'; } | docker compose exec -T cms-db psql -q -v ON_ERROR_STOP=1 -U assetcms -d assetcms -v login="$LOGIN" -v gid="$GITEA_ID" -v mail="$EMAIL"
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+INSERT INTO scm_user (login_name, source, email, gitea_username, status, approved_by, approved_at, password_hash)
+SELECT :'login', 'LOCAL', :'mail', :'gid', 'ACTIVE', 'bootstrap', now(), '{bcrypt}' || crypt(:'pw', gen_salt('bf', 10))
+ WHERE NOT EXISTS (SELECT 1 FROM scm_user WHERE login_name = :'login');
+INSERT INTO scm_user_role (user_id, role)
+SELECT user_id, 'PORTAL_ADMIN' FROM scm_user WHERE login_name = :'login'
+ON CONFLICT DO NOTHING;
+DROP EXTENSION pgcrypto;
+SELECT login_name, source, gitea_username, status FROM scm_user WHERE login_name = :'login';
+SQL
+docker exec -u 1000 gitea gitea admin user create --username "$GITEA_ID" \
+  --email "$EMAIL" --random-password --must-change-password=false >/dev/null \
+  && echo "== Gitea 계정 $GITEA_ID 만듦"
+S
+```
+
+브라우저로 `https://<서버>:<HTTPS_PORT>` 에 이 아이디·비밀번호로 로그인하면 머리글에 관리 메뉴가 보인다.
+
+- 다음 사람부터는 **관리 → 사용자 → Add user** 에서 아이디·이메일·Gitea 아이디·초기 비밀번호를 정해 만들고, 초기 비밀번호를 본인에게 따로 전한다.
+- 본인은 로그인 후 **내 설정 → Password** 에서 바꾼다. 잊으면 관리자가 같은 화면(Edit)에서 새 비밀번호를 정해 준다.
+- 15분 안에 5번 틀리면 그 아이디는 15분 동안 로그인이 막힌다(backend 를 다시 시작하면 풀림).
+- 관리자 비밀번호를 잊었고 다른 관리자도 없으면, 위 블록의 `INSERT INTO scm_user ...` 대신 `UPDATE scm_user SET password_hash = '{bcrypt}' || crypt(:'pw', gen_salt('bf', 10)) WHERE login_name = :'login';` 로 바꿔 실행한다.
+
+### 7-B. `AUTH_MODE="ad"` (사내 AD 계정)
 
 브라우저로 `https://<서버>` 에 본인 AD 계정으로 로그인한다. "가입 대기" 가 나오면 정상이다. 서버에서:
 

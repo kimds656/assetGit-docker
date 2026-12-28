@@ -40,10 +40,10 @@ services:
       CMS_DB_URL: jdbc:postgresql://cms-db:5432/assetcms
       CMS_DB_USER: assetcms
       CMS_DB_PASSWORD_FILE: /run/secrets/cms_db_password
-      ASSETGIT_AUTH_MODE: ad
-      AD_DOMAIN: ${AD_DOMAIN}
-      AD_URL: ${AD_URL}
-      AD_ROOT_DN: ${AD_ROOT_DN}
+      ASSETGIT_AUTH_MODE: ${ASSETGIT_AUTH_MODE:-ad}   # ad(사내 AD) | accounts(AD 없음: assetGit 자체 계정)
+      AD_DOMAIN: ${AD_DOMAIN:-}
+      AD_URL: ${AD_URL:-}
+      AD_ROOT_DN: ${AD_ROOT_DN:-}
       # 같은 compose 네트워크의 Gitea. 화면(관리 → Gitea 서버)에서 저장하면 그 값이 우선
       GITEA_BASE_URL: http://gitea:3000
       GITEA_SERVICE_TOKEN_FILE: /run/secrets/gitea_service_token

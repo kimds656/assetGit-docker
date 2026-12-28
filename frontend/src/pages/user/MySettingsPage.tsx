@@ -18,15 +18,19 @@ interface Org { id: number; username: string; full_name: string; description: st
 /** 내 설정(GitHub Settings): 프로필·이메일·SSH 키·GPG 키·git 토큰 발급·소속 팀·별표·지켜보는 저장소. */
 export default function MySettingsPage() {
   const [sec, setSec] = useState('profile');
+  // 자체 계정(LOCAL)만 여기서 비밀번호를 바꾼다. AD 계정은 메뉴를 보이지 않는다.
+  const pw = useQuery({ queryKey: ['my-password'], queryFn: () => api<{ changeable: boolean }>('/me/password') });
   return (
     <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
       <Menu mode="inline" selectedKeys={[sec]} onClick={(e) => setSec(e.key)} style={{ width: 200, flex: 'none', borderInlineEnd: 'none' }}
         items={[
-          { key: 'profile', label: 'Public profile' }, { key: 'emails', label: 'Emails' }, { key: 'ssh', label: 'SSH keys' }, { key: 'gpg', label: 'GPG keys' },
+          { key: 'profile', label: 'Public profile' }, ...(pw.data?.changeable ? [{ key: 'password', label: 'Password' }] : []),
+          { key: 'emails', label: 'Emails' }, { key: 'ssh', label: 'SSH keys' }, { key: 'gpg', label: 'GPG keys' },
           { key: 'token', label: 'Access tokens' }, { key: 'teams', label: 'Organizations and teams' }, { key: 'stars', label: 'Starred repositories' }, { key: 'watching', label: 'Watched repositories' },
         ]} />
       <div style={{ flex: 1, minWidth: 0, maxWidth: 960 }}>
         {sec === 'profile' && <Profile />}
+        {sec === 'password' && <ChangePassword />}
         {sec === 'emails' && <Emails />}
         {sec === 'ssh' && <SshKeys />}
         {sec === 'gpg' && <GpgKeys />}
@@ -57,6 +61,38 @@ function Profile() {
         <Form.Item name="hide_email" label="Hide email"><Select options={[{ value: true, label: 'Hidden' }, { value: false, label: 'Visible' }]} /></Form.Item>
         <Form.Item name="hide_activity" label="Hide activity"><Select options={[{ value: true, label: 'Hidden' }, { value: false, label: 'Visible' }]} /></Form.Item>
         <GreenButton htmlType="submit" loading={save.isPending}>Save</GreenButton>
+      </Form>
+    </Box>
+  );
+}
+
+/** 자체 계정 비밀번호 바꾸기. 현재 비밀번호가 맞아야 한다(틀리면 로그인 실패처럼 잠금 횟수에 들어감). */
+function ChangePassword() {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const save = useMutation({
+    mutationFn: (v: { current: string; next: string }) => post('/me/password', { current: v.current, next: v.next }),
+    onSuccess: () => { form.resetFields(); message.success('Password changed'); },
+    onError: (e: Error) => message.error(e.message),
+  });
+  return (
+    <Box title="Change password">
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+        10–72 characters with both letters and digits. Git commands use an access token, not this password.
+      </Typography.Paragraph>
+      <Form form={form} layout="vertical" style={{ maxWidth: 360 }} onFinish={save.mutate}>
+        <Form.Item name="current" label="Current password" rules={[{ required: true }]}>
+          <Input.Password autoComplete="current-password" />
+        </Form.Item>
+        <Form.Item name="next" label="New password"
+          rules={[{ required: true }, { min: 10, max: 72, message: '10–72 characters' }, { pattern: /(?=.*[A-Za-z])(?=.*\d)/, message: 'Use both letters and digits' }]}>
+          <Input.Password autoComplete="new-password" />
+        </Form.Item>
+        <Form.Item name="confirm" label="Confirm new password" dependencies={['next']}
+          rules={[{ required: true }, ({ getFieldValue }) => ({ validator: (_, v) => (v === getFieldValue('next') ? Promise.resolve() : Promise.reject(new Error('Passwords do not match'))) })]}>
+          <Input.Password autoComplete="new-password" />
+        </Form.Item>
+        <GreenButton htmlType="submit" loading={save.isPending}>Update password</GreenButton>
       </Form>
     </Box>
   );

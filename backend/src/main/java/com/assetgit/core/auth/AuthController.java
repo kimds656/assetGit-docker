@@ -33,14 +33,16 @@ public class AuthController {
     private final UserMapper users;
     private final AuditService audit;
     private final CurrentUserService current;
+    private final LoginThrottle throttle;
 
     public AuthController(AuthenticationManager authManager, SecurityContextRepository contextRepo,
-                          UserMapper users, AuditService audit, CurrentUserService current) {
+                          UserMapper users, AuditService audit, CurrentUserService current, LoginThrottle throttle) {
         this.authManager = authManager;
         this.contextRepo = contextRepo;
         this.users = users;
         this.audit = audit;
         this.current = current;
+        this.throttle = throttle;
     }
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
@@ -48,12 +50,16 @@ public class AuthController {
     @PostMapping("/login")
     public CurrentUser login(@Valid @RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
         String login = body.username().strip().toLowerCase();
+        if (throttle.lockedFor(login) != null) throw locked(throttle.lockedFor(login));
         try {
             authManager.authenticate(new UsernamePasswordAuthenticationToken(login, body.password()));
         } catch (AuthenticationException e) {
-            audit.record(login, "LOGIN_FAIL", null, null, Map.of());
+            boolean nowLocked = throttle.failed(login);
+            audit.record(login, nowLocked ? "LOGIN_LOCKED" : "LOGIN_FAIL", null, null, Map.of());
+            if (nowLocked) throw locked(throttle.lockedFor(login));
             throw new ApiException(HttpStatus.UNAUTHORIZED, "E_BAD_CREDENTIALS", "Incorrect username or password.");
         }
+        throttle.succeeded(login);
 
         UserMapper.UserRow row = users.findByLogin(login);
         if (row == null) {
@@ -81,5 +87,11 @@ public class AuthController {
     @GetMapping("/me")
     public CurrentUser me() {
         return current.get();
+    }
+
+    private static ApiException locked(java.time.Duration left) {
+        long min = left == null ? 1 : Math.max(1, (left.toSeconds() + 59) / 60);
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "E_LOCKED",
+                "Too many failed sign-ins. Try again in " + min + " minute" + (min == 1 ? "" : "s") + ", or ask an admin to reset your password.");
     }
 }
