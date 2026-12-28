@@ -9,7 +9,7 @@
 ```
 /data/assetGit-docker/              ← git clone (backend·frontend·db-tools 소스 = 이미지 빌드용)
 └─ deploy/assetgit/                 ← 여기서 docker compose 실행
-   ├─ .env, secrets/, certs/        ← 서버에서 만듦 (git 에 올라가지 않음)
+   ├─ setup.vars, .env, secrets/, certs/  ← 서버에서 만듦 (git 에 올라가지 않음)
    └─ data/, backups/               ← 컨테이너 데이터 (git 에 올라가지 않음)
 ```
 
@@ -18,30 +18,7 @@
 
 ---
 
-## 0. 변수 파일 (한 번)
-
-```bash
-cat > /root/assetgit.vars <<'VARS'
-# ▼ 서버에 맞게 고칠 값 ─────────────────────────────
-GIT_URL="https://github.com/kimds656/assetGit-docker.git"
-GIT_BRANCH="feat/dialect"                 # main 병합 후에는 main
-SERVER_HOST="<서버 호스트 이름 또는 IP>"
-AD_DOMAIN="<corp.local>"
-AD_URL="ldaps://<AD서버>:636"
-AD_ROOT_DN="<DC=corp,DC=local>"
-MAIL_DOMAIN="<사내 메일 도메인>"           # Gitea 서비스 계정 이메일용
-# ▲ ──────────────────────────────────────────────────
-SRC=/data/assetGit-docker
-DEPLOY=$SRC/deploy/assetgit
-IMAGE_PATH=platform
-ASSETGIT_VERSION=0.1.0
-DB_TOOLS_VERSION=0.1.0
-VARS
-chmod 600 /root/assetgit.vars
-vi /root/assetgit.vars
-```
-
-## 1. 사전 점검
+## 0. 사전 점검
 
 ```bash
 bash -e <<'S'
@@ -54,18 +31,53 @@ S
 
 `!!` 줄이 있으면 먼저 해결한다. 이미지 빌드에 수 GB, 데이터·백업에 그 이상이 필요하다.
 
-## 2. GitHub 에서 받기 → 이미지·db-tools 빌드
+## 1. GitHub 에서 받기 → 변수 파일
+
+받기 (브랜치는 `main` 병합 전이면 `feat/dialect`, 병합 후에는 `main`):
 
 ```bash
 bash -e <<'S'
-. /root/assetgit.vars
+GIT_BRANCH="feat/dialect"
+SRC=/data/assetGit-docker
 if [ -d "$SRC/.git" ]; then
   cd "$SRC" && git fetch origin && git switch "$GIT_BRANCH" && git pull --ff-only
 else
-  git clone -b "$GIT_BRANCH" "$GIT_URL" "$SRC"
+  git clone -b "$GIT_BRANCH" https://github.com/kimds656/assetGit-docker.git "$SRC"
 fi
+cd "$SRC" && git log --oneline -1
+S
+```
+
+GitHub 저장소가 비공개면 비밀번호 자리에 GitHub 개인 토큰(PAT)을 넣는다.
+
+변수 파일 `deploy/assetgit/setup.vars` — `.env` 옆에 두고 git 에는 올리지 않는다(`.gitignore`). 이후 블록이 모두 이 파일을 읽는다. 비밀값은 넣지 않는다.
+
+```bash
+F=/data/assetGit-docker/deploy/assetgit/setup.vars
+[ -f "$F" ] || cat > "$F" <<'VARS'
+# ▼ 서버에 맞게 고칠 값 ─────────────────────────────
+SERVER_HOST="<서버 호스트 이름 또는 IP>"
+AD_DOMAIN="<corp.local>"
+AD_URL="ldaps://<AD서버>:636"
+AD_ROOT_DN="<DC=corp,DC=local>"
+MAIL_DOMAIN="<사내 메일 도메인>"           # Gitea 서비스 계정 이메일용
+# ▲ ──────────────────────────────────────────────────
+SRC=/data/assetGit-docker
+DEPLOY=$SRC/deploy/assetgit
+IMAGE_PATH=platform
+ASSETGIT_VERSION=0.1.0
+DB_TOOLS_VERSION=0.1.0
+VARS
+chmod 600 "$F"
+vi "$F"
+```
+
+## 2. 이미지·db-tools 빌드
+
+```bash
+bash -e <<'S'
+. /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$SRC"
-git log --oneline -1
 docker build -t $IMAGE_PATH/assetgit-backend:$ASSETGIT_VERSION  backend
 docker build -t $IMAGE_PATH/assetgit-frontend:$ASSETGIT_VERSION frontend
 docker run --rm -v "$SRC/db-tools:/src" -w /src -v assetgit-m2:/root/.m2 \
@@ -75,7 +87,6 @@ docker images | grep assetgit
 S
 ```
 
-- GitHub 저장소가 비공개면 clone 때 비밀번호 자리에 GitHub 개인 토큰(PAT)을 넣는다.
 - 처음 빌드는 Maven·npm 의존성을 받느라 몇 분 걸린다.
 
 ## 3. `.env`·`secrets/`·`certs/`·`data/`·`backups/`
@@ -89,7 +100,7 @@ S
 
 ```bash
 bash -e <<'S'
-. /root/assetgit.vars
+. /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$DEPLOY"
 if [ ! -f .env ]; then
   cat > .env <<ENV
@@ -168,7 +179,7 @@ chmod 644 /opt/jdbc/*.jar; ls -l /opt/jdbc
 
 ```bash
 bash -e <<'S'
-. /root/assetgit.vars
+. /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$DEPLOY"
 docker compose up -d gitea-db gitea
 echo "== Gitea healthy 기다림"
@@ -196,7 +207,7 @@ S
 
 ```bash
 bash -e <<'S'
-. /root/assetgit.vars
+. /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$DEPLOY"
 docker compose up -d
 for i in $(seq 60); do
@@ -253,7 +264,7 @@ DB 워크플로가 Gitea 패키지 `platform/generic/db-tools/<버전>` 에서 j
 
 ```bash
 bash -e <<'S'
-. /root/assetgit.vars
+. /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$DEPLOY"
 H="Authorization: token $(cat secrets/gitea_service_token)"
 API=http://localhost:3000/api/v1
@@ -301,7 +312,7 @@ Runners 화면에 2개가 Idle 이면 끝. 실행기는 `docker.sock` 으로 서
 
 ```bash
 bash -e <<'S'
-. /root/assetgit.vars
+. /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$SRC" && git pull --ff-only
 docker build -t $IMAGE_PATH/assetgit-backend:$ASSETGIT_VERSION  backend
 docker build -t $IMAGE_PATH/assetgit-frontend:$ASSETGIT_VERSION frontend
