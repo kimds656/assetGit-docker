@@ -1,0 +1,17 @@
+{
+  "name": "assetgit-e2e",
+  "private": true,
+  "description": "assetGit 화면 기능·이벤트 점검 (Edge headless)",
+  "type": "commonjs",
+  "scripts": {
+    "smoke": "node smoke.js",
+    "global": "node ev_global.js",
+    "repo": "node ev_repo.js",
+    "forms": "node ev_forms.js",
+    "more": "node ev_more.js",
+    "all": "node smoke.js && node ev_global.js && node ev_repo.js && node ev_forms.js && node ev_more.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

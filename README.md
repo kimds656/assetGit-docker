@@ -1,4 +1,4 @@
-# 형상관리 구축 자료 (cms-docker)
+# 형상관리 구축 자료 (assetGit-docker)
 
 ICAM 저장소(icam-web, 지금 PC 폴더 이름은 icam-docker)에서 형상관리 구축에 필요한 자료만 복사했습니다.
 - 복사일: 2026-12-20

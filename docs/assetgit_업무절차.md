@@ -72,7 +72,7 @@
 | `dba` | 쓰기 | `db/admin`·`db/config`·`risk_` 변경 승인 |
 | `release` | 쓰기 | 운영 반영 요청·승인(태그 `v*` 는 assetGit 서비스 계정만 만든다) |
 
-견본 저장소가 아직 없으면 서버에서 한 번 만든다: `ORG=icam ops/03-repos.sh create <대상 저장소> "설명"` (대상 저장소 + 견본 저장소, 견본에는 cms-docker 의 저장소 견본 파일이 들어감).
+견본 저장소가 아직 없으면 서버에서 한 번 만든다: `ORG=icam ops/03-repos.sh create <대상 저장소> "설명"` (대상 저장소 + 견본 저장소, 견본에는 assetGit-docker 의 저장소 견본 파일이 들어감).
 
 #### ③ 개발 사용자 등록
 

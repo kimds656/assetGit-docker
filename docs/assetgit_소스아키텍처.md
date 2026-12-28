@@ -8,7 +8,7 @@
 ## 1. 저장소 구조
 
 ```
-cms-docker/
+assetGit-docker/
   backend/                  assetGit 서버 (Spring Boot 3.4, Java 21, Maven, MyBatis, Flyway)
   frontend/                 assetGit 화면 (React 18, TypeScript, Vite, Ant Design 5, TanStack Query, Zustand)
   db-tools/                 db 도구 (Java 21 명령줄, 의존성 없음): apply·diff·restore(개발자), verify·deploy·admin(파이프라인)
