@@ -12,13 +12,15 @@ x-logging: &logging
 
 services:
   # ── assetGit ─────────────────────────────────────────────
-  # HTTPS 종단(D5: AD 비밀번호가 오가므로 운영 전 필수). 화면은 443
+  # HTTPS 종단(D5: AD 비밀번호가 오가므로 운영 전 필수). 화면은 443(다른 시스템이 쓰면 .env HTTPS_PORT·HTTP_PORT)
   proxy:
     image: ${REGISTRY}nginx:1.27-alpine
     depends_on: [web]
-    ports: ["443:443", "80:80"]
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-443}          # proxy.conf 의 http→https 넘김 주소에 들어감
+    ports: ["${HTTPS_PORT:-443}:443", "${HTTP_PORT:-80}:80"]
     volumes:
-      - ./nginx/proxy.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/proxy.conf:/etc/nginx/templates/default.conf.template:ro   # 시작할 때 ${HTTPS_PORT} 를 채워 conf.d 로
       - ./certs:/etc/nginx/certs:ro          # 사내 인증서(server.crt, server.key)
     restart: always
     logging: *logging
@@ -118,7 +120,7 @@ services:
       GITEA__server__DOMAIN: ${GITEA_DOMAIN}
       GITEA__server__ROOT_URL: ${GITEA_ROOT_URL}       # 개발 PC 가 git clone 에 쓰는 주소
       GITEA__server__SSH_DOMAIN: ${GITEA_DOMAIN}
-      GITEA__server__SSH_PORT: "2222"
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:-2222}
       GITEA__security__INSTALL_LOCK: "true"
       # 계정 정책: 가입 차단, 로그인해야 열람, 아이디 변경·SSH 키 관리 금지,
       # 개인 저장소·조직 생성 금지, 이메일 숨김, 세션 30분
@@ -141,8 +143,8 @@ services:
     volumes:
       - ./data/gitea:/data
     ports:
-      - "3000:3000"      # 웹·API·git(http). 운영 전 앞단 HTTPS 권고
-      - "2222:22"        # git(ssh)
+      - "${GITEA_HTTP_PORT:-3000}:3000"      # 웹·API·git(http). 운영 전 앞단 HTTPS 권고. 바꾸면 GITEA_ROOT_URL 도
+      - "${GITEA_SSH_PORT:-2222}:22"         # git(ssh)
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/healthz || exit 1"]
       interval: 10s

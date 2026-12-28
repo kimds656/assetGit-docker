@@ -31,6 +31,13 @@ S
 
 `!!` 줄이 있으면 먼저 해결한다. 이미지 빌드에 수 GB, 데이터·백업에 그 이상이 필요하다.
 
+포트가 사용 중이면 무엇이 쓰는지 본다: `ss -ltnp | grep -E ':(80|443|3000|2222) '`, `docker ps --format '{{.Names}}\t{{.Ports}}'`.
+
+| 쓰는 것 | 할 일 |
+|---|---|
+| 같은 서버의 다른 시스템(예: 다른 nginx 가 80·443) | 멈추지 않는다. 1단계 `setup.vars` 의 포트를 비어 있는 번호로 바꾼다(예 `HTTPS_PORT=18443`, `HTTP_PORT=18080`). 화면 주소가 `https://<서버>:18443` 이 된다 |
+| 예전에 따로 세운 Gitea(`gitea-docker` 등) | 저장소를 옮길지 정한다(README "기존 Gitea 이전"). 옮기지 않으면 그 폴더에서 `docker compose down` — 컨테이너 이름 `gitea` 가 겹쳐 멈춘 컨테이너도 남기면 안 된다. 데이터 폴더는 지우지 않고 둔다 |
+
 ## 1. GitHub 에서 받기 → 변수 파일
 
 받기 (브랜치는 `main` 병합 전이면 `feat/dialect`, 병합 후에는 `main`):
@@ -61,6 +68,10 @@ AD_DOMAIN="<corp.local>"
 AD_URL="ldaps://<AD서버>:636"
 AD_ROOT_DN="<DC=corp,DC=local>"
 MAIL_DOMAIN="<사내 메일 도메인>"           # Gitea 서비스 계정 이메일용
+HTTPS_PORT=443                            # 0단계에서 사용 중이면 비어 있는 번호로(예 18443)
+HTTP_PORT=80                              #   (예 18080)
+GITEA_HTTP_PORT=3000
+GITEA_SSH_PORT=2222
 # ▲ ──────────────────────────────────────────────────
 SRC=/data/assetGit-docker
 DEPLOY=$SRC/deploy/assetgit
@@ -109,8 +120,12 @@ IMAGE_PATH=${IMAGE_PATH}
 ASSETGIT_VERSION=${ASSETGIT_VERSION}
 GITEA_TAG=28.4
 ACT_RUNNER_TAG=0.6.1
+HTTPS_PORT=${HTTPS_PORT:-443}
+HTTP_PORT=${HTTP_PORT:-80}
+GITEA_HTTP_PORT=${GITEA_HTTP_PORT:-3000}
+GITEA_SSH_PORT=${GITEA_SSH_PORT:-2222}
 GITEA_DOMAIN=${SERVER_HOST}
-GITEA_ROOT_URL=http://${SERVER_HOST}:3000/
+GITEA_ROOT_URL=http://${SERVER_HOST}:${GITEA_HTTP_PORT:-3000}/
 GITEA_DEFAULT_ACTIONS_URL=self
 GITEA_WEBHOOK_ALLOWED_HOSTS=private
 AD_DOMAIN=${AD_DOMAIN}
@@ -215,7 +230,7 @@ for i in $(seq 60); do
 done
 docker compose ps
 docker compose logs backend 2>&1 | grep -q "Started AssetGitApplication" \
-  && echo "== backend 시작 완료: https://${SERVER_HOST}" \
+  && echo "== backend 시작 완료: https://${SERVER_HOST}:${HTTPS_PORT:-443}" \
   || { echo "!! backend 로그 확인: docker compose logs --tail 100 backend"; exit 1; }
 S
 ```
@@ -267,7 +282,8 @@ bash -e <<'S'
 . /data/assetGit-docker/deploy/assetgit/setup.vars
 cd "$DEPLOY"
 H="Authorization: token $(cat secrets/gitea_service_token)"
-API=http://localhost:3000/api/v1
+G=http://localhost:${GITEA_HTTP_PORT:-3000}
+API=$G/api/v1
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "$H" $API/orgs/platform)
 if [ "$code" != 200 ]; then
   curl -fsS -o /dev/null -H "$H" -H 'Content-Type: application/json' -X POST $API/orgs \
@@ -275,7 +291,7 @@ if [ "$code" != 200 ]; then
   echo "== 조직 platform 만듦"
 fi
 curl -fsS -o /dev/null -H "$H" -T "$SRC/db-tools/target/db-tools.jar" \
-  "http://localhost:3000/api/packages/platform/generic/db-tools/$DB_TOOLS_VERSION/db-tools.jar" \
+  "$G/api/packages/platform/generic/db-tools/$DB_TOOLS_VERSION/db-tools.jar" \
   && echo "== db-tools $DB_TOOLS_VERSION 올림" \
   || echo "!! 이미 같은 버전이 있으면 실패함(Gitea 패키지는 덮어쓰지 않음): 버전을 올리거나 화면에서 지운 뒤 다시"
 S
@@ -285,8 +301,8 @@ S
 
 ## 9. 화면 설정
 
-1. **관리 → Gitea 서버**: API 주소 `http://gitea:3000`, 복제 주소 `http://<서버>:3000`, 웹훅 비밀값(`cat secrets/webhook_secret`) → 연결 시험 → 저장.
-2. **Gitea 화면 `http://<서버>:3000` → 사이트 관리 → 시스템 웹훅**: 주소 `http://backend:8080/api/hooks/gitea`, 비밀값은 1번과 같게. Gitea 에 들어갈 계정은 7단계 Gitea 계정에 `docker exec -u 1000 gitea gitea admin user change-password --username <아이디> --password <비밀번호>` 로 비밀번호를 정해 쓴다.
+1. **관리 → Gitea 서버**: API 주소 `http://gitea:3000`(compose 안 주소라 포트를 바꿔도 3000), 복제 주소 `http://<서버>:<GITEA_HTTP_PORT>`, 웹훅 비밀값(`cat secrets/webhook_secret`) → 연결 시험 → 저장.
+2. **Gitea 화면 `http://<서버>:<GITEA_HTTP_PORT>` → 사이트 관리 → 시스템 웹훅**: 주소 `http://backend:8080/api/hooks/gitea`, 비밀값은 1번과 같게. Gitea 에 들어갈 계정은 7단계 Gitea 계정에 `docker exec -u 1000 gitea gitea admin user change-password --username <아이디> --password <비밀번호>` 로 비밀번호를 정해 쓴다.
 
 ## 10. 실행기 (DB 워크플로를 돌릴 때)
 
