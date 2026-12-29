@@ -9,12 +9,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.SecureRandom;
@@ -179,6 +181,42 @@ public class UserAdminController {
         }
         audit.record(actor, "USER_UPDATE", null, r.loginName(), Map.of("changed", changed));
         return view(id);
+    }
+
+    /**
+     * 사용자 삭제. 본인은 못 지움. 객체 잠금을 잡고 있으면 거절(먼저 풀기). deleteGitea 면 같은 이름의 Gitea 계정도 지우는데,
+     * Gitea 가 거절하면(저장소·조직을 소유) assetGit 삭제도 되돌린다. 감사 기록은 남는다.
+     * 개인 스키마 같은 DB 계정은 건드리지 않는다(DBA 가 db/admin 스크립트로).
+     */
+    @DeleteMapping("/{id}")
+    @Transactional
+    public void delete(@PathVariable long id, @RequestParam(defaultValue = "true") boolean deleteGitea) {
+        String actor = admin.require();
+        UserAdminMapper.Row r = must(id);
+        if (r.loginName().equals(actor)) throw bad("E_SELF", "You can't delete yourself.");
+        String gu = r.giteaUsername();
+        if (gu != null) {
+            int locks = users.locksHeldBy(gu);
+            if (locks > 0) throw new ApiException(HttpStatus.CONFLICT, "E_USER_LOCKS",
+                    r.loginName() + " still holds " + locks + " object lock(s). Release them in Object locks first.");
+        }
+        users.deleteTokens(id);
+        users.delete(id);
+        boolean giteaDeleted = false;
+        if (deleteGitea && gu != null) {
+            GiteaClient.Calls g = gitea.admin();
+            if (g.exists("/users/{u}", gu)) {
+                try {
+                    g.delete("/admin/users/{u}", gu);
+                    giteaDeleted = true;
+                } catch (GiteaException e) {
+                    throw new ApiException(HttpStatus.CONFLICT, "E_GITEA_USER",
+                            "Gitea refused to delete account " + gu + " (" + e.getMessage() + "). It may still own repositories or organizations: "
+                                    + "transfer or delete them, or untick 'Also delete the Gitea account'.");
+                }
+            }
+        }
+        audit.record(actor, "USER_DELETE", null, r.loginName(), Map.of("gitea", gu == null ? "-" : gu, "giteaDeleted", giteaDeleted));
     }
 
     // ------------------------------------------------------------------

@@ -70,6 +70,17 @@ public interface UserAdminMapper {
     @Delete("DELETE FROM scm_user_role WHERE user_id = #{id}")
     void clearRoles(@Param("id") long id);
 
+    /** 사용자 삭제 전 확인: 이 사람이 잡고 있는 객체 잠금 수(holder = Gitea 아이디). */
+    @Select("SELECT count(*) FROM scm_db_lock WHERE holder = #{gitea}")
+    int locksHeldBy(@Param("gitea") String giteaUsername);
+
+    @Delete("DELETE FROM scm_git_token WHERE user_id = #{id}")
+    void deleteTokens(@Param("id") long id);
+
+    /** 역할(scm_user_role)은 ON DELETE CASCADE. 감사 기록은 아이디 글자만 들고 있어 남는다. */
+    @Delete("DELETE FROM scm_user WHERE user_id = #{id}")
+    int delete(@Param("id") long id);
+
     @Insert("INSERT INTO scm_user_role (user_id, role) VALUES (#{id}, #{role})")
     void addRole(@Param("id") long id, @Param("role") String role);
 

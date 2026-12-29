@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Checkbox, Form, Input, Modal, Radio, Select, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { api, post } from '../../api/client';
+import { ApiError, api, del, post } from '../../api/client';
+import { Link } from 'react-router-dom';
 import { GTeam, enc, g } from '../../api/gitea';
 import { useSession } from '../../store/session';
 import { Box, GreenButton, gh } from '../../theme';
@@ -22,6 +23,8 @@ export default function UsersPage() {
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<View | 'new' | null>(null);
   const [teamsFor, setTeamsFor] = useState<View | null>(null);
+  const [removing, setRemoving] = useState<View | null>(null);
+  const me = useSession().user?.loginName;
   const rows = (list.data?.users ?? []).filter((v) => (filter === 'all' || v.user.status === filter) &&
     (!q || [v.user.loginName, v.user.displayName, v.user.email, v.user.giteaUsername].some((s) => s?.toLowerCase().includes(q.toLowerCase()))));
   const pending = (list.data?.users ?? []).filter((v) => v.user.status === 'PENDING').length;
@@ -45,10 +48,11 @@ export default function UsersPage() {
           { title: 'Roles', render: (_, v) => v.roles.map((r) => <Tag key={r} color="red">{ROLE_LABEL[r] ?? r}</Tag>) },
           { title: 'Status', width: 90, render: (_, v) => <Tag color={STATUS[v.user.status]?.[1]}>{STATUS[v.user.status]?.[0] ?? v.user.status}</Tag> },
           { title: 'Last Gitea login', width: 130, render: (_, v) => ago(v.gitea?.lastLogin && !v.gitea.lastLogin.startsWith('0001') ? v.gitea.lastLogin : null) },
-          { title: '', width: 170, render: (_, v) => (
+          { title: '', width: 240, render: (_, v) => (
             <Space>
               <Button size="small" type={v.user.status === 'PENDING' ? 'primary' : 'default'} onClick={() => setEdit(v)}>{v.user.status === 'PENDING' ? 'Approve' : 'Edit'}</Button>
               {v.user.giteaUsername && <Button size="small" onClick={() => setTeamsFor(v)}>Teams</Button>}
+              {v.user.loginName !== me && <Button size="small" danger onClick={() => setRemoving(v)}>Delete</Button>}
             </Space>) },
         ]} />
       {(list.data?.giteaOnly.length ?? 0) > 0 && (
@@ -60,6 +64,7 @@ export default function UsersPage() {
       )}
       {edit && <UserModal view={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
       {teamsFor && <TeamsModal view={teamsFor} onClose={() => setTeamsFor(null)} />}
+      {removing && <DeleteUserModal view={removing} onClose={() => setRemoving(null)} />}
     </Space>
   );
 }
@@ -151,6 +156,45 @@ function TeamsModal({ view, onClose }: { view: View; onClose: () => void }) {
           { title: 'Permission', dataIndex: 'permission', width: 90 },
           { title: 'Member', width: 80, render: (_, t) => <Checkbox checked={!!member.data?.[t.id]} onChange={(e) => toggle.mutate({ t, on: e.target.checked })} /> },
         ]} />
+    </Modal>
+  );
+}
+
+/** 사용자 삭제 확인. 아이디를 쳐야 삭제. 로그인만 막으려면 Suspended(기록·계정 유지). */
+function DeleteUserModal({ view, onClose }: { view: View; onClose: () => void }) {
+  const u = view.user;
+  const [typed, setTyped] = useState('');
+  const [withGitea, setWithGitea] = useState(true);
+  const qc = useQueryClient();
+  const { message } = App.useApp();
+  const remove = useMutation({
+    mutationFn: () => del(`/admin/users/${u.userId}?deleteGitea=${withGitea}`),
+    onSuccess: () => { message.success(`Deleted ${u.loginName}.`); qc.invalidateQueries({ queryKey: ['admin', 'users'] }); onClose(); },
+  });
+  const err = remove.error as Error | null;
+  const code = err instanceof ApiError ? err.code : '';
+  return (
+    <Modal open width={640} title={`Delete user ${u.loginName}`} onCancel={onClose} okText="Delete"
+      okButtonProps={{ danger: true, disabled: typed !== u.loginName }} confirmLoading={remove.isPending} onOk={() => remove.mutate()}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Typography.Paragraph style={{ margin: 0 }}>
+          Removes the assetGit login, roles and token records. History (audit log, commits, reviews) is kept.
+          To only block sign-in and keep the account, use <b>Edit → Status: Suspended</b> instead.
+        </Typography.Paragraph>
+        <ul style={{ margin: 0, paddingLeft: 20 }}>
+          <li>Refused while the user holds object locks.</li>
+          <li>DB accounts such as the personal schema are not removed — ask the DBA.</li>
+        </ul>
+        {u.giteaUsername && (
+          <Checkbox checked={withGitea} onChange={(e) => setWithGitea(e.target.checked)}>
+            Also delete the Gitea account <b>{u.giteaUsername}</b> (refused if it still owns repositories or organizations)
+          </Checkbox>
+        )}
+        <div>Type <Typography.Text code>{u.loginName}</Typography.Text> to confirm:</div>
+        <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={u.loginName} autoFocus />
+        {err && <Alert type="error" showIcon message={err.message}
+          description={code === 'E_USER_LOCKS' ? <Link to="/ext/dbconfig/locks" target="_blank">Open Object locks →</Link> : undefined} />}
+      </Space>
     </Modal>
   );
 }
