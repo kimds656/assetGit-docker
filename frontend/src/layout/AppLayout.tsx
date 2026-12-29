@@ -57,6 +57,19 @@ export default function AppLayout() {
   const fromMenu = useRef(false);
   const [trail, setTrail] = useState<string[]>(loadTrail);
   const go = (to: string) => { fromMenu.current = true; nav(to); };
+  // Git Guides 는 하던 화면을 두고 볼 수 있게 새 창(탭)으로
+  const NEW_WINDOW = new Set(['/guides']);
+  const pick = (to: string) => (NEW_WINDOW.has(to) ? window.open(to, '_blank', 'noopener') : go(to));
+  // 머리글을 위에 고정. 높이(줄바꿈되면 커짐)를 재서 왼쪽 패널·위치 표시를 그 아래에 붙인다
+  const header = useRef<HTMLElement>(null);
+  const [hdr, setHdr] = useState(57);
+  useEffect(() => {
+    const el = header.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHdr(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     const t = nextTrail(loadTrail(), loc.pathname + loc.search, { fromMenu: fromMenu.current });
     fromMenu.current = false;
@@ -161,7 +174,7 @@ export default function AppLayout() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>
-      <header style={{ background: gh.subtle, borderBottom: bare && loc.pathname.startsWith('/repos/') ? 'none' : `1px solid ${gh.border}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <header ref={header} style={{ position: 'sticky', top: 0, zIndex: 100, background: gh.subtle, borderBottom: bare && loc.pathname.startsWith('/repos/') ? 'none' : `1px solid ${gh.border}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => (wide ? setPinned((v) => !v) : setDrawer(true))} />
         <Link to="/" aria-label="assetGit home" style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</Link>
         <Context path={loc.pathname} />
@@ -198,16 +211,16 @@ export default function AppLayout() {
         title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</span>}
         styles={{ body: { padding: '8px 8px 8px 16px' } }}
       >
-        <SideNav items={globalItems} active={active} onSelect={(k) => { setDrawer(false); go(k); }} />
+        <SideNav items={globalItems} active={active} onSelect={(k) => { setDrawer(false); pick(k); }} />
       </Drawer>
       <div style={{ display: 'flex', alignItems: 'flex-start' }}>
         {panel && (
-          <aside style={{ width: 240, flex: '0 0 240px', position: 'sticky', top: 0, maxHeight: '100vh', overflowY: 'auto', borderRight: `1px solid ${gh.border}`, padding: '8px 8px 16px 12px', alignSelf: 'stretch', minHeight: 'calc(100vh - 57px)' }}>
-            <SideNav items={globalItems} active={active} onSelect={(k) => go(k)} />
+          <aside style={{ width: 240, flex: '0 0 240px', position: 'sticky', top: hdr, maxHeight: `calc(100vh - ${hdr}px)`, overflowY: 'auto', borderRight: `1px solid ${gh.border}`, padding: '8px 8px 16px 12px', alignSelf: 'flex-start', minHeight: `calc(100vh - ${hdr}px)`, boxSizing: 'border-box' }}>
+            <SideNav items={globalItems} active={active} onSelect={(k) => pick(k)} />
           </aside>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          {loc.pathname !== '/' && <Breadcrumbs crumbs={crumbsFromTrail(trail, loc.pathname, menuLabels)} />}
+          {loc.pathname !== '/' && <div style={{ position: 'sticky', top: hdr, zIndex: 90, background: '#fff' }}><Breadcrumbs crumbs={crumbsFromTrail(trail, loc.pathname, menuLabels)} /></div>}
           <main style={bare ? undefined : { padding: 24, maxWidth: 1280, margin: '0 auto' }}>
             <Outlet />
           </main>

@@ -704,7 +704,7 @@ function GuideView({ g }: { g: Guide }) {
         <div style={{ color: gh.muted, fontSize: 16 }}>{g.summary}</div>
       </header>
       {g.sections.map((s) => (
-        <section key={s.h} id={anchorOf(s.h)} style={{ display: 'flex', flexDirection: 'column', gap: 8, scrollMarginTop: 72, borderRadius: 6 }}>
+        <section key={s.h} id={anchorOf(s.h)} style={{ display: 'flex', flexDirection: 'column', gap: 8, scrollMarginTop: 120, borderRadius: 6 }}>
           <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{s.h}</h2>
           {s.body && <div style={{ fontSize: 14, lineHeight: 1.6 }}>{s.body}</div>}
           {s.cmd && <CommandBlock lines={s.cmd} />}
