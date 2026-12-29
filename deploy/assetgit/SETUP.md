@@ -60,8 +60,8 @@ ls -l /data/assetGit-docker/{backend,frontend,db-tools}/pom.xml /data/assetGit-d
 
 ```bash
 cd /data/assetGit-docker/deploy/assetgit
-bash dev_update.sh           # 개발 서버: .env 가 없으면 .env_dev.sample 을 .env 로 복사하고 멈춤
-# bash mng_update.sh 1.0.0   # 운용 서버: .env_mng.sample 을 복사
+cp -f .env_dev.sample .env && chmod 600 .env    # 개발 서버 (PC 에서 값을 채워 올린 견본)
+# cp .env_mng.sample .env && chmod 600 .env     # 운용 서버
 vi .env
 ```
 

@@ -13,8 +13,8 @@ assetGit 은 **개발 서버**와 **운용 서버**에 같은 자료를 FTP 로 
 | 업데이트 셸 | `bash dev_update.sh` | `bash mng_update.sh <버전>` |
 | `.env` 견본 | `.env_dev.sample` | `.env_mng.sample` |
 
-- `.env` 가 없으면 셸이 견본을 `.env` 로 복사하고 멈춘다 → `vi .env` 로 `<...>` 값을 채우고 같은 셸을 다시 실행.
-- `.env` 가 있으면 그대로 쓰고, 견본에 새로 생긴 항목만 끝에 덧붙인다(있는 값은 그대로).
+- **개발 서버**: `dev_update.sh` 가 매번 `cp -f .env_dev.sample .env` 로 `.env` 를 새로 만든다(지금 버전 `ASSETGIT_VERSION` 만 이어 받고, 이전 것은 `.env.bak`). 개발 서버 설정은 **PC 의 `.env_dev.sample` 을 고쳐 FTP 로 올린다** — 서버에서 `.env` 를 고쳐도 다음 업데이트 때 덮인다.
+- **운용 서버**: `.env` 가 없으면 `mng_update.sh` 가 `.env_mng.sample` 을 복사하고 멈춘다 → `vi .env` 로 `<...>` 값을 채우고 다시 실행. 있으면 그대로 쓰고 견본에 새로 생긴 항목만 끝에 덧붙인다.
 - 다른 서버용 셸을 실행하면(개발 서버에서 `mng_update.sh` 등) `.env` 의 `SERVER_ROLE` 을 보고 멈춘다.
 - `<`·`>` 가 남았거나 주소에 `///` 가 있으면 멈추고 그 줄을 알려 준다.
 
@@ -41,7 +41,7 @@ PC 저장소 폴더 → 서버 `/data/assetGit-docker/` 아래 **같은 경로**
 
 | 올리지 않음 | 까닭 |
 |---|---|
-| `deploy/assetgit/.env`, `secrets/`, `certs/`, `data/`, `backups/`, `ops/users.txt` | 서버에만 있는 설정·비밀값·데이터. 덮어쓰면 바뀌거나 사라진다 |
+| `deploy/assetgit/.env`, `.env.bak`, `secrets/`, `certs/`, `data/`, `backups/`, `ops/users.txt` | 서버에만 있는 설정·비밀값·데이터. 덮어쓰면 바뀌거나 사라진다 |
 | `node_modules/`, `target/`, `dist/`, `frontend/e2e/`, `docs/`, `.git/` | 빌드 결과·PC 시험용·문서 — 서버 빌드에 필요 없음 |
 
 바뀐 파일만 올릴 때는 PC 에서 목록을 뽑는다. 서버마다 마지막으로 올린 커밋에 표(태그)를 붙여 둔다:
