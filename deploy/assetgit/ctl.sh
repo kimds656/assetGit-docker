@@ -6,37 +6,26 @@
 #   ./ctl.sh restart [서비스]   다시 시작(예: backend)
 #   ./ctl.sh ps                상태
 #   ./ctl.sh logs [서비스]      로그 따라 보기(Ctrl+C 로 끝)
-#   ./ctl.sh build [옵션]      서버에서 컴파일·이미지 빌드 = ./build.sh (예: ./ctl.sh build --pull --up)
+#   ./ctl.sh build [옵션]      서버에서 컴파일·이미지 빌드 = ./build.sh (예: ./ctl.sh build 1.0.0 --up)
 #   ./ctl.sh versions          서버에 있는 assetGit 이미지 버전과 지금 버전
 #   ./ctl.sh rollback <버전>   이전 버전 이미지로 되돌림(web·backend)
 #   ./ctl.sh dbtools [jar]     db-tools.jar 를 Gitea 패키지에 올림(같은 버전이 있으면 지우고 다시)
 #   ./ctl.sh prune [남길 수]    오래된 assetGit 이미지 지움(기본: 최근 3개 남김, 지금 것은 늘 남김)
-#   --yes                      운용 서버(setup.vars SERVER_ROLE="prod")에서 확인을 묻지 않음
+#   --yes                      운용 서버(.env SERVER_ROLE=prod)에서 확인을 묻지 않음
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); done
 set -- ${args[@]+"${args[@]}"}
-. "$HERE/role.sh"                     # setup.vars 와 서버 구분
+. "$HERE/role.sh"                     # .env 와 서버 구분(SERVER_ROLE)
 DEPLOY="$HERE"
 export ASSUME_YES
-IMAGE_PATH="${IMAGE_PATH:-platform}"
-DB_TOOLS_VERSION="${DB_TOOLS_VERSION:-0.1.0}"
 
 say()  { echo "== $*"; }
 die()  { echo "!! $*" >&2; exit 1; }
 dc()   { (cd "$DEPLOY" && docker compose "$@"); }
-need_env() { [ -f "$DEPLOY/.env" ] || die "$DEPLOY/.env 가 없습니다. 처음이면 SETUP.md 3단계부터 하세요."; }
-current() { [ -f "$DEPLOY/.env" ] && sed -n 's/^ASSETGIT_VERSION=//p' "$DEPLOY/.env" | tail -1 || true; }
+current() { ( load_env; echo "${ASSETGIT_VERSION:-}" ); }
 
-set_version() {   # .env 와 setup.vars 의 ASSETGIT_VERSION 을 v 로
-  local v="$1" f
-  for f in "$DEPLOY/.env" "$DEPLOY/setup.vars"; do
-    [ -f "$f" ] || continue
-    if grep -q '^ASSETGIT_VERSION=' "$f"; then sed -i "s/^ASSETGIT_VERSION=.*/ASSETGIT_VERSION=$v/" "$f"
-    else echo "ASSETGIT_VERSION=$v" >> "$f"; fi
-  done
-}
 
 has_image() { docker image inspect "$IMAGE_PATH/assetgit-$1:$2" >/dev/null 2>&1; }
 
@@ -72,7 +61,7 @@ cmd_rollback() {
   need_env
   has_image backend "$v" && has_image frontend "$v" || die "$v 이미지가 서버에 없습니다."
   confirm_prod "버전 $(current) → $v 로 되돌림"
-  set_version "$v"
+  set_env ASSETGIT_VERSION "$v"
   dc up -d web backend
   wait_backend || true
   say "버전 $v 로 되돌림. DB 이력(Flyway)은 되돌리지 않습니다 — 새 버전에서 DB 표가 바뀌었으면 되돌리기 전에 확인하세요."

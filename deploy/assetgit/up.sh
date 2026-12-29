@@ -9,9 +9,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); done
 set -- ${args[@]+"${args[@]}"}
 . ./role.sh
-[ -f .env ] || { echo "!! .env 가 없습니다. SETUP.md 3단계부터 하세요." >&2; exit 1; }
+need_env
 
-banner "올림: ${*:-모두} (버전 $(sed -n 's/^ASSETGIT_VERSION=//p' .env | tail -1))"
+banner "올림: ${*:-모두} (버전 ${ASSETGIT_VERSION:-})"
 confirm_prod "올림(${*:-모두})"
 if [ "${1:-}" = runner ]; then
   docker compose --profile runner up -d
@@ -31,5 +31,4 @@ if [ $# -eq 0 ] || [ "${1:-}" = runner ] || [[ " $* " == *" backend "* ]]; then
   done
 fi
 docker compose --profile runner ps
-port=$(sed -n 's/^HTTPS_PORT=//p' .env | tail -1)
-banner "화면: https://${SERVER_HOST:-<서버>}:${port:-443}"
+banner "화면: https://${SERVER_HOST:-<서버>}:${HTTPS_PORT:-443}"

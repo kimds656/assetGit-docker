@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); done
 set -- ${args[@]+"${args[@]}"}
 . ./role.sh
-[ -f .env ] || { echo "!! .env 가 없습니다(올라간 적 없음)." >&2; exit 1; }
+need_env
 
 banner "내림: ${*:-모두}"
 confirm_prod "내림(${*:-모두}) — 그동안 사용자가 접속할 수 없음"
