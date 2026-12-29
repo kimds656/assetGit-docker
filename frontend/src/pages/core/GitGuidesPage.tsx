@@ -6,7 +6,7 @@ import { SideNav, SidebarLayout, type SideItem } from '../../layout/GhNav';
 import { CommandBlock, gh } from '../../theme';
 import { setPageTitles } from '../../layout/pageTitles';
 import { ArchDiagram, ArchLegend, FLOW_TEXT, FlowSteps, PARTS_TEXT } from './ArchDiagram';
-import { MENUMAP_TEXT, MenuMap, SETUP_TEXT, SetupFlow } from './SetupFlow';
+import { AdminTree, MENUMAP_TEXT, MenuMap, SETUP_TEXT, SetupFlow, TREE_TEXT } from './SetupFlow';
 import { anchorOf, searchGuides, termsOf, type SearchHit } from './guideSearch';
 
 /**
@@ -198,8 +198,9 @@ const ADMIN: Guide[] = [
   {
     slug: 'admin-menus-map', group: 'Administration', title: 'How the admin menus fit together',
     summary: 'Target systems, Organizations, Manage organizations, DB connections, DB environments — what each one is, and how they differ.',
-    keywords: `관리 메뉴 관계 차이 비교 구성 조직 대상 시스템 조직 관리 DB 환경 DB 접속 차이점 ${MENUMAP_TEXT}`,
+    keywords: `관리 메뉴 관계 차이 비교 구성 조직 대상 시스템 조직 관리 DB 환경 DB 접속 차이점 트리 포함 구조 ${MENUMAP_TEXT} ${TREE_TEXT}`,
     sections: [
+      { h: 'What contains what', body: <><AdminTree /><p style={{ margin: '8px 0 0' }}>Each box is a guide — click its name. A box inside another belongs to it: an organization and its DB environments belong to one target system.</p></> },
       { h: 'Two sides: assetGit and Gitea', body: <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <MenuMap />
         <Meaning>
@@ -661,14 +662,19 @@ function Overview() {
       {groups.map((grp) => (
         <section key={grp}>
           <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 12px' }}>{grp}</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
+          {grp === 'Administration' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 14, color: gh.muted }}>What contains what — click a name to open its guide. Also: <Link to="/guides/admin-menus-map">How the admin menus fit together</Link>.</div>
+              <AdminTree />
+            </div>
+          ) : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
             {GUIDES.filter((g) => g.group === grp).map((g) => (
               <Link key={g.slug} to={`/guides/${g.slug}`} style={{ display: 'block', border: `1px solid ${gh.border}`, borderRadius: 6, padding: 16, color: gh.fg, background: '#fff' }}>
                 <div style={{ fontWeight: 600, color: gh.accent, marginBottom: 4 }}>{g.title}</div>
                 <div style={{ fontSize: 14, color: gh.muted }}>{g.summary}</div>
               </Link>
             ))}
-          </div>
+          </div>}
         </section>
       ))}
     </div>

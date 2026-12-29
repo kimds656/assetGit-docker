@@ -161,3 +161,64 @@ export function MenuMap() {
 }
 
 export const MENUMAP_TEXT = 'Target system DB connections DB environments Organization Actions secrets Webhook 1 system = 1 organization Sync secrets same data';
+
+/* ---------- 관리 메뉴 포함 구조(트리): 무엇이 무엇 안에 들어 있는지 ---------- */
+
+interface TNode { title: string; slug?: string; note: string; children?: TNode[] }
+
+const TREE: TNode = {
+  title: 'assetGit server', note: 'Installed once. Everything below lives on it.', children: [
+    { title: 'Gitea server', slug: 'admin-gitea-server', note: 'The link from assetGit to Gitea' },
+    { title: 'Gitea site admin', slug: 'admin-site', note: 'Runners, pipelines, cron, emails' },
+    { title: 'Users', slug: 'admin-users', note: 'People and roles — shared by every system' },
+    {
+      title: 'Target system', slug: 'admin-target-systems', note: 'One per project (e.g. test app)', children: [
+        {
+          title: 'Organization', slug: 'organizations', note: 'Its Gitea workspace. Admins see all of them in Manage organizations.', children: [
+            { title: 'Teams & members', slug: 'organizations', note: 'developers, db-approvers, dba, release, admins — filled from Users' },
+            { title: 'Repositories', slug: 'organizations', note: 'SQL files and workflows, from the template' },
+            { title: 'assetGit webhook', slug: 'admin-orgs', note: 'Connected in Manage organizations' },
+          ],
+        },
+        {
+          title: 'DB environments', slug: 'admin-db-environments', note: 'One card per purpose', children: [
+            { title: 'DB connections', slug: 'admin-db-connections', note: 'One account per card: ADMIN, DEV, WORK, CI, PROD, READONLY' },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const TREE_TEXT = (function flat(n: TNode): string { return `${n.title} ${n.note} ${(n.children ?? []).map(flat).join(' ')}`; })(TREE);
+
+const DEPTH = [
+  { fill: '#f6f8fa', stroke: '#8c959f' },
+  { fill: '#fbefff', stroke: '#c297ff' },
+  { fill: '#dafbe1', stroke: '#4ac26b' },
+  { fill: '#ffffff', stroke: '#d1d9e0' },
+];
+
+function TreeBox({ n, depth }: { n: TNode; depth: number }) {
+  const c = DEPTH[Math.min(depth, DEPTH.length - 1)];
+  const leaf = !n.children?.length;
+  return (
+    <div style={{ flex: leaf ? '1 1 180px' : '1 1 100%', border: `1.5px solid ${c.stroke}`, background: c.fill, borderRadius: 8, padding: leaf ? '8px 12px' : 12, minWidth: 0 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        {n.slug ? <Link to={`/guides/${n.slug}`} style={{ fontWeight: 600 }}>{n.title}</Link> : <b>{n.title}</b>}
+        <span style={{ fontSize: 12, color: gh.muted }}>{n.note}</span>
+      </div>
+      {!leaf && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          {/* 잎(하위 없는 것)을 먼저 한 줄에, 하위가 있는 것은 아래에 넓게 */}
+          {[...n.children!].sort((a, b) => Number(!!a.children) - Number(!!b.children)).map((ch) => <TreeBox key={ch.title} n={ch} depth={depth + 1} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 관리 메뉴를 포함 관계로: 서버 ⊃ 대상 시스템 ⊃ 조직(팀·저장소·웹훅) / DB 환경 ⊃ DB 접속 */
+export function AdminTree() {
+  return <TreeBox n={TREE} depth={0} />;
+}
