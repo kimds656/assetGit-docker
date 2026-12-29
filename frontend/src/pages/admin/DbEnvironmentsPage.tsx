@@ -86,11 +86,15 @@ export default function DbEnvironmentsPage() {
 
       {sys && <WorkOpsBox system={sys} work={byEnv('WORK')?.username} />}
 
+      {systems.isSuccess && !systems.data?.length && (
+        <Alert type="warning" showIcon message="No target system yet"
+          description={<>Schemas belong to a target system. Register one first in <Link to="/admin/systems">Administration → Target systems</Link>, then come back here.</>} />
+      )}
       {list.isError && <Alert type="error" message={(list.error as Error).message} />}
       <Row gutter={[16, 16]}>
         {ENVS.map((e) => (
           <Col key={e.code} xs={24} md={12}>
-            <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} onRequest={() => setRequesting(e.code)} />
+            <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} noSystem={!sys} onRequest={() => setRequesting(e.code)} />
           </Col>
         ))}
       </Row>
@@ -103,7 +107,7 @@ export default function DbEnvironmentsPage() {
   );
 }
 
-function EnvCard({ env, conn, loading, onRequest }: { env: (typeof ENVS)[number]; conn?: DbConn; loading: boolean; onRequest: () => void }) {
+function EnvCard({ env, conn, loading, noSystem, onRequest }: { env: (typeof ENVS)[number]; conn?: DbConn; loading: boolean; noSystem: boolean; onRequest: () => void }) {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -148,8 +152,8 @@ function EnvCard({ env, conn, loading, onRequest }: { env: (typeof ENVS)[number]
         <Space direction="vertical">
           <Typography.Text type="secondary">No connection configured.</Typography.Text>
           <Space>
-            {env.creatable && <Button size="small" onClick={onRequest}>Request new schema</Button>}
-            <Button size="small" onClick={() => nav('/admin/db-connections')}>{env.creatable ? 'Register existing schema' : 'Register'}</Button>
+            {env.creatable && <Button size="small" disabled={noSystem} title={noSystem ? 'Register a target system first' : undefined} onClick={onRequest}>Request new schema</Button>}
+            <Button size="small" disabled={noSystem} title={noSystem ? 'Register a target system first' : undefined} onClick={() => nav('/admin/db-connections')}>{env.creatable ? 'Register existing schema' : 'Register'}</Button>
           </Space>
         </Space>
       )}

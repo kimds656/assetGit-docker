@@ -114,12 +114,13 @@ export default function DbConnectionsPage() {
       <ServerPlacement conns={list.data ?? []} />
       <Table<DbConn>
         rowKey="connId"
+        scroll={{ x: 'max-content' }}
         loading={list.isLoading}
         dataSource={list.data}
         pagination={false}
         columns={[
           { title: 'System', dataIndex: 'systemId', width: 90 },
-          { title: 'Purpose', dataIndex: 'envCode', render: (v: string) => ENV_LABEL[v] ?? v },
+          { title: 'Purpose', dataIndex: 'envCode', width: 160, render: (v: string) => ENV_LABEL[v] ?? v },
           { title: 'DB', dataIndex: 'dbType', width: 110 },
           { title: 'JDBC URL', dataIndex: 'jdbcUrl', ellipsis: true },
           { title: 'Account', dataIndex: 'username', width: 120 },
