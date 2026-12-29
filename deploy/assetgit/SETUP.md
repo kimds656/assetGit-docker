@@ -67,7 +67,7 @@ S
 | 쓰는 것 | 할 일 |
 |---|---|
 | 같은 서버의 다른 시스템(예: 다른 nginx 가 80·443) | 멈추지 않는다. 2단계 `.env` 의 포트를 비어 있는 번호로 바꾼다(예 `HTTPS_PORT=18443`, `HTTP_PORT=18080`). 화면 주소가 `https://<서버>:18443` 이 된다 |
-| 예전에 따로 세운 Gitea(`gitea-docker` 등) | 저장소를 옮길지 정한다(README "기존 Gitea 이전"). 옮기지 않으면 그 폴더에서 `docker compose down` — 컨테이너 이름 `gitea` 가 겹쳐 멈춘 컨테이너도 남기면 안 된다. 데이터 폴더는 지우지 않고 둔다 |
+| 예전에 따로 세운 Gitea(`gitea-docker` 등) | 저장소를 옮길지 정한다(README "기존 Gitea 이전"). 옮기지 않으면 그 폴더에서 `docker compose down` — 컨테이너 이름 `gitea` 가 겹쳐 멈춘 컨테이너도 남기면 안 된다(assetGit 컨테이너 이름은 `gitea`·`assetgit-*` 로 고정, README 0-3). 데이터 폴더는 지우지 않고 둔다 |
 
 ## 1. FTP 로 올리기
 

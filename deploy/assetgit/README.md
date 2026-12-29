@@ -96,6 +96,17 @@ git tag -f deployed-dev HEAD
 
 - 업데이트 순서(`dev_update.sh`·`mng_update.sh` → 공통 `update.sh`): 셸·`.env` 줄바꿈(CRLF→LF)·실행 권한 정리 → 서버에서 컴파일·이미지 빌드 → (운용) 플랫폼 DB 백업 → 기존 컨테이너 내림(`down.sh`) → 올림(실행기가 떠 있었으면 함께) → db-tools 올림. 빌드가 실패하면 내리지 않으므로 돌고 있는 버전은 그대로다. 내림~올림 사이(보통 1~2분)는 화면에 접속할 수 없다.
 - 중지(`down.sh`)는 컨테이너만 지운다. `data/`·`secrets/`·`backups/`·이미지는 남아서 `./up.sh` 로 그대로 이어진다.
+- 컨테이너 이름은 `docker-compose.yml` 의 `container_name` 으로 고정했다(뒤에 `-1` 이 붙지 않음). 셸은 서비스 이름(`docker compose logs backend` 등)으로 다루고, `docker` 명령으로 직접 볼 때는 아래 컨테이너 이름을 쓴다(예: `docker logs -f assetgit-backend`). 이름이 고정이라 같은 서버에 같은 이름의 컨테이너가 있으면 올리기가 멈춘다.
+
+| 서비스 | 컨테이너 이름 | 내용 |
+|---|---|---|
+| `proxy` | `assetgit-proxy` | 화면 HTTPS(`HTTPS_PORT`)·HTTP(`HTTP_PORT`) |
+| `web` | `assetgit-web` | 화면(frontend) |
+| `backend` | `assetgit-backend` | assetGit API |
+| `cms-db` · `cms-db-backup` | `assetgit-cms-db` · `assetgit-cms-db-backup` | 플랫폼 DB(PostgreSQL)·매일 백업 |
+| `gitea` | `gitea` | Gitea(`GITEA_HTTP_PORT`·`GITEA_SSH_PORT`) |
+| `gitea-db` · `gitea-backup` | `assetgit-gitea-db` · `assetgit-gitea-backup` | Gitea DB·매일 백업 |
+| `runner-build` · `runner-db` | `assetgit-runner-build` · `assetgit-runner-db` | 실행기(`./up.sh runner` 때만) |
 - 되돌리기는 화면·API 버전만 되돌린다. 새 버전에서 플랫폼 DB 표가 바뀌었으면(Flyway) 운용 서버는 업데이트 직전 백업으로 DB 도 되돌려야 한다 **[확인 필요: 복원 절차는 표가 바뀌는 첫 업데이트 때 정리]**.
 
 | 파일·폴더 | 내용 |
