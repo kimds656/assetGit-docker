@@ -34,13 +34,16 @@ export default function LoginPage() {
       <Card title="Sign in to assetGit" style={{ width: 360 }}>
         {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} />}
         <Form form={form} layout="vertical" onFinish={submit}>
-          <Form.Item name="username" label="Username" rules={[{ required: true }]}>
+          <Form.Item name="username" label="Username or email" rules={[{ required: true }]}>
             <Input autoComplete="username" autoFocus />
           </Form.Item>
           <Form.Item name="password" label="Password" rules={[{ required: true }]}>
             <Input.Password autoComplete="current-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={busy}>Sign in</Button>
+          <div style={{ marginTop: 12, fontSize: 12, color: '#59636e' }}>
+            Forgot your password? Ask an assetGit admin to set a new one (Administration → Users → Edit). AD accounts change it in AD.
+          </div>
         </Form>
       </Card>
     </div>

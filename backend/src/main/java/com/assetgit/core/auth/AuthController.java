@@ -47,9 +47,19 @@ public class AuthController {
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
 
+    /**
+     * 이메일로도 로그인: '@' 가 있고 그 값이 아이디로 등록돼 있지 않으면(AD 의 user@domain 아이디는 그대로 둠)
+     * 그 이메일을 가진 계정의 아이디로 바꾼다. 같은 이메일 계정이 둘 이상이면 바꾸지 않는다(아이디로 로그인).
+     */
+    String resolveLogin(String input) {
+        if (!input.contains("@") || users.findByLogin(input) != null) return input;
+        var found = users.loginsByEmail(input);
+        return found.size() == 1 ? found.get(0) : input;
+    }
+
     @PostMapping("/login")
     public CurrentUser login(@Valid @RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
-        String login = body.username().strip().toLowerCase();
+        String login = resolveLogin(body.username().strip().toLowerCase());
         if (throttle.lockedFor(login) != null) throw locked(throttle.lockedFor(login));
         try {
             authManager.authenticate(new UsernamePasswordAuthenticationToken(login, body.password()));

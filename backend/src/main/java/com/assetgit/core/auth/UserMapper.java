@@ -18,6 +18,10 @@ public interface UserMapper {
             """)
     UserRow findByLogin(@Param("loginName") String loginName);
 
+    /** 이메일로 로그인할 때 아이디 찾기(대소문자 무시). 둘 이상이면 이메일로는 못 들어감. */
+    @Select("SELECT login_name FROM scm_user WHERE lower(email) = lower(#{email}) ORDER BY user_id")
+    List<String> loginsByEmail(@Param("email") String email);
+
     @Select("SELECT role FROM scm_user_role WHERE user_id = #{userId} ORDER BY role")
     List<String> roles(@Param("userId") long userId);
 

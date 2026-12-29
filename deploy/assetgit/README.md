@@ -114,6 +114,7 @@ git tag -f deployed-dev HEAD
 | `docker-compose.yml` | assetGit(proxy·web·backend·assetgit-db) + Gitea(gitea·gitea-db) + 매일 백업 2종 + 실행기 2종(profile `runner`) |
 | `.env_dev.sample`, `.env_mng.sample` | 개발·운용 서버 설정 견본 → 서버에서 `.env` 로 복사 (비밀값 없음) |
 | `dev_install.sh`, `mng_install.sh`, `install.sh`, `init.sh`, `admin_add.sh` | 최초 설치(0장, SETUP.md). `init.sh` = secrets·certs·data, `admin_add.sh` = 관리자 만들기 |
+| `password_reset.sh` | 로컬 계정 비밀번호 초기화(관리자도 로그인 못 할 때). 아이디 또는 이메일 → 새 비밀번호 두 번. 터미널에서 `bash password_reset.sh` |
 | `dev_update.sh`, `mng_update.sh`, `update.sh`, `build.sh`, `up.sh`, `down.sh`, `ctl.sh`, `role.sh` | 서버 업데이트·빌드·시작·중지·운영 (0장) |
 | `nginx/proxy.conf` | assetGit 화면 HTTPS |
 | `ops/` | Gitea API 스크립트: 관리자 토큰, 조직·팀, 사용자, 저장소, 브랜치 보호, Sudo 시험(T1~T4), 토큰 폐기 |
