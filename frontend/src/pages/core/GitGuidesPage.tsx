@@ -86,9 +86,8 @@ const START: Guide[] = [
         [<Link to="/ext/dbconfig/locks">Object locks</Link>, 'Lock the tables you will change before you push. Released automatically when your pull request is merged.'],
       ], ['Menu', 'What it is for']) },
       { h: 'Left menu — Administration (admins only)', body: rows([
-        [<Link to="/admin/systems">Target systems</Link>, 'Register a project: Gitea organization, five default teams, template repository, DB type.'],
+        [<Link to="/admin/systems">Target systems</Link>, 'Register a project (creates its Gitea organization and five teams). Also its teams, webhook and delete; other organizations such as platform are listed below.'],
         [<Link to="/admin/users">Users</Link>, 'Approve sign-ups, add users, link Gitea accounts, grant admin.'],
-        [<Link to="/admin/orgs">Manage organizations</Link>, 'All organizations, and the webhook that connects each one to assetGit.'],
         [<Link to="/admin/db-environments">DB environments</Link>, 'One card per purpose (WORK, CI, DEV, ADMIN, PROD, READONLY). Request new and personal schemas here.'],
         [<Link to="/admin/db-connections">DB connections</Link>, 'The connection list itself: add, test, and sync to Actions secrets. Passwords are encrypted and never shown again.'],
         [<Link to="/admin/gitea-server">Gitea server</Link>, 'How assetGit reaches Gitea: API URL, clone URL, service account token, webhook secret. Test the connection.'],
@@ -141,7 +140,7 @@ const START: Guide[] = [
           ['admins', 'Everything, including merges of protected files'],
         ], ['Team', 'Can'])}</li>
       </Steps> },
-      { h: 'Step 4 — Connect the webhook', body: <><Link to="/admin/orgs">Manage organizations</Link> → the organization → <b>Webhook → Connect</b>. Without it, object locks are not released on merge and no notification emails are sent.</> },
+      { h: 'Step 4 — Connect the webhook', body: <><Link to="/admin/systems">Target systems</Link> → the system's row → <b>Webhook → Connect</b>. Without it, object locks are not released on merge and no notification emails are sent.</> },
       { h: 'Step 5 — Create repositories', body: <><b>+ → New repository</b> in the organization. The template brings the workflows and the <C>db/</C> folders; <C>dev</C> and <C>main</C> are protected (pull requests only).</> },
       { h: 'Step 6 — Database: connections and schemas', body: <Steps>
         <li><Link to="/admin/db-connections">DB connections</Link> → <b>Add connection</b> for accounts that already exist: <b>ADMIN</b> (creates schemas) and <b>DEV</b> (the base schema). Press <b>Test</b>.</li>
@@ -197,7 +196,7 @@ const fields = (r: ReactNode[][]) => rows(r, ['Field', 'What to enter', 'What it
 const ADMIN: Guide[] = [
   {
     slug: 'admin-menus-map', group: 'Administration', title: 'How the admin menus fit together',
-    summary: 'Target systems, Organizations, Manage organizations, DB connections, DB environments — what each one is, and how they differ.',
+    summary: 'Target systems, Organizations, DB connections, DB environments — what each one is, and how they differ.',
     keywords: `관리 메뉴 관계 차이 비교 구성 조직 대상 시스템 조직 관리 DB 환경 DB 접속 차이점 트리 포함 구조 ${MENUMAP_TEXT} ${TREE_TEXT}`,
     sections: [
       { h: 'What contains what', body: <><AdminTree /><p style={{ margin: '8px 0 0' }}>Each box is a guide — click its name. A box inside another belongs to it: an organization and its DB environments belong to one target system.</p></> },
@@ -209,13 +208,13 @@ const ADMIN: Guide[] = [
           A target system and its organization are the same project seen from the two sides.
         </Meaning>
       </div> },
-      { h: 'Target systems vs Organizations vs Manage organizations', body: rows([
-        ['Who sees it', 'Admins', 'Everyone (only organizations you belong to)', 'Admins (every organization in Gitea)'],
-        ['What it is', 'assetGit\u2019s project record', 'The Gitea workspace of a project', 'An admin list of all Gitea workspaces'],
-        ['Holds', 'Name, DB type, template, status', 'Repositories, teams, people, settings', 'Organization list, webhook status'],
-        ['Use it to', 'Register a project (creates the organization)', 'Daily: repositories, team members, permissions', 'Connect the webhook, create a special organization, jump to Teams & members'],
-        ['Example', 'test app (Tibero)', 'testapp → Repositories / Teams', 'platform, testapp → assetGit webhook'],
-      ], ['', 'Target systems', 'Organizations', 'Manage organizations']) },
+      { h: 'Target systems vs Organizations', body: rows([
+        ['Who uses it', 'Admins', 'Everyone (only organizations you belong to)'],
+        ['What it is', 'The admin\u2019s project list: one row per project, with everything to set it up', 'The Gitea workspace of a project, for daily work'],
+        ['Holds', 'Name, DB type, template, status, webhook — plus "Other organizations" such as platform', 'Repositories, teams, people, settings'],
+        ['Use it to', 'Register or delete a project, open its teams, connect its webhook', 'Work in repositories, add team members, set permissions'],
+        ['Example', 'test app (Tibero) → Teams & members · Webhook · Delete', 'testapp → Repositories / Teams'],
+      ], ['', 'Target systems', 'Organizations']) },
       { h: 'DB connections vs DB environments', body: <>
         {rows([
           ['What it is', 'The address book: every DB account, one row each', 'The same accounts arranged by purpose, one card each, per system'],
@@ -232,7 +231,7 @@ const ADMIN: Guide[] = [
     keywords: '조직 구성원 팀 저장소 권한 멤버 설정 organization',
     sections: [
       { h: 'What it means', body: <Meaning>An organization is the <b>shared folder of a project</b> in Gitea. Repositories belong to it, and <b>teams</b> inside it decide who can do what. One target system = one organization (e.g. system "test app" → organization <C>testapp</C>).</Meaning> },
-      { h: 'Open', body: <>{open('/orgs', 'Organizations')} You only see organizations you are a member of. Admins see all of them in <Link to="/guides/admin-orgs">Manage organizations</Link>.</> },
+      { h: 'Open', body: <>{open('/orgs', 'Organizations')} You only see organizations you are a member of. Admins manage them from <Link to="/guides/admin-target-systems">Target systems</Link>.</> },
       { h: 'Tabs', body: rows([
         ['Repositories', 'The project\u2019s repositories. New ones come from the template.'],
         ['Projects · Packages', 'Boards and published packages (optional).'],
@@ -253,7 +252,7 @@ const ADMIN: Guide[] = [
   {
     slug: 'admin-target-systems', group: 'Administration', title: 'Target systems',
     summary: 'Register each project assetGit manages. Always the first step for a new project.',
-    keywords: '대상 시스템 등록 프로젝트 조직 팀 템플릿 DB 종류 관리자 시스템 ID',
+    keywords: '대상 시스템 등록 프로젝트 조직 조직 관리 팀 템플릿 DB 종류 관리자 시스템 ID 웹훅 삭제 platform',
     sections: [
       { h: 'What it means', body: <Meaning>A target system is <b>one project under configuration management</b> (e.g. an order system). Registering it tells assetGit "manage this project": it creates the Gitea organization and teams, and later DB connections and schemas are attached to it. Everything starts here.</Meaning> },
       { h: 'Open', body: open('/admin/systems', 'Administration → Target systems') },
@@ -271,32 +270,24 @@ const ADMIN: Guide[] = [
       { h: 'After saving', body: (
         <ul style={ulStyle}>
           <li>Gitea organization + 5 teams are created; you are added to <C>admins</C>.</li>
-          <li>Next: <Link to="/guides/admin-users">Users</Link> → <Link to="/guides/admin-orgs">webhook</Link> → repository → <Link to="/guides/admin-db-connections">DB connections</Link>.</li>
+          <li>Next: <Link to="/guides/admin-users">Users</Link> → webhook (on the same row) → repository → <Link to="/guides/admin-db-connections">DB connections</Link>.</li>
           <li>Organization link says "not found"? <b>Edit → Save</b> once: it repairs missing teams and your membership.</li>
         </ul>
       ) },
-    ],
-  },
-  {
-    slug: 'admin-orgs', group: 'Administration', title: 'Manage organizations',
-    summary: 'Admin list of every Gitea organization, with the webhook that connects each one to assetGit.',
-    keywords: '조직 관리 웹훅 연결 공개 비공개 팀 권한 차이 Organizations 와 차이',
-    sections: [
-      { h: 'What it means', body: <Meaning><b>Organizations</b> is the member's view: only the organizations you belong to, for daily work. <b>Manage organizations</b> is the admin's control panel: <i>every</i> organization in Gitea, even ones you are not in, plus the <b>assetGit webhook</b> — the wire through which Gitea reports events back to assetGit.</Meaning> },
-      { h: 'Open', body: open('/admin/orgs', 'Administration → Manage organizations') },
       { h: 'Buttons on each row', body: rows([
-        ['Teams & members', 'Opens the organization\u2019s Teams tab — add people to teams.'],
-        ['assetGit webhook', 'Connect (first time) or Resync (if broken). Once per organization.'],
-        ['New organization', 'Only for shared things like platform. Project organizations come from Target systems.'],
+        ['Edit', 'Change name, template, DB type, status (Inactive hides a finished project).'],
+        ['Teams & members', 'Opens the organization\u2019s Teams tab — put people into developers, db-approvers, dba, release, admins.'],
+        ['Webhook', 'Connect once per system (Resync if broken). The Webhook column shows Connected / Not connected.'],
+        ['Delete', 'Stops managing the project. Refused while DB connections or object locks remain (with links to fix). Tick the box to delete the empty organization too.'],
       ], ['Button', 'What it does']) },
       { h: 'Why the webhook matters', body: (
         <ul style={ulStyle}>
           <li>Pull request merged → assetGit releases the object locks of that branch.</li>
           <li>Review requested, pipeline failed, release approved → notification emails.</li>
-          <li>Without it these silently do not happen. Check it shows <b>Connected</b>.</li>
+          <li>Without it these silently do not happen.</li>
         </ul>
       ) },
-      { h: 'Visibility', body: <><b>Private</b> (members only — normal for projects), <b>Internal</b> (every signed-in user, e.g. <C>platform</C>), <b>Public</b> (anyone).</> },
+      { h: 'Other organizations', body: <>Below the systems: Gitea organizations that are not a project. <C>platform</C> holds db-tools.jar that every DB workflow downloads — created by the install script, cannot be deleted. Create another one there only for shared things.</> },
     ],
   },
   {

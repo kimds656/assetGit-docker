@@ -127,7 +127,6 @@ export default function AppLayout() {
       { divider: true }, { group: 'Administration' },
       { key: '/admin/systems', label: 'Target systems', icon: <AppstoreOutlined /> },
       { key: '/admin/users', label: 'Users', icon: <TeamOutlined /> },
-      { key: '/admin/orgs', label: 'Manage organizations', icon: <TeamOutlined /> },
       { key: '/admin/db-environments', label: 'DB environments', icon: <DatabaseOutlined /> },
       { key: '/admin/db-connections', label: 'DB connections', icon: <DatabaseOutlined /> },
       { key: '/admin/gitea-server', label: 'Gitea server', icon: <SettingOutlined /> },
@@ -141,7 +140,7 @@ export default function AppLayout() {
   }
 
   const createItems: MenuProps['items'] = [
-    ...(admin ? [{ key: '/repos/new', label: 'New repository' }, { key: '/admin/orgs', label: 'New organization' }] : []),
+    ...(admin ? [{ key: '/repos/new', label: 'New repository' }, { key: '/admin/systems', label: 'New target system' }] : []),
     ...(hasExt('dbconfig') ? [{ key: '/ext/dbconfig/locks', label: 'New object lock' }] : []),
   ];
 

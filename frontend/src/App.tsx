@@ -25,7 +25,6 @@ import OrgPage from './pages/org/OrgPage';
 import NotificationsPage from './pages/user/NotificationsPage';
 import MySettingsPage from './pages/user/MySettingsPage';
 import UsersPage from './pages/admin/UsersPage';
-import OrgsAdminPage from './pages/admin/OrgsAdminPage';
 import SystemsAdminPage from './pages/admin/SystemsAdminPage';
 import SiteAdminPage from './pages/admin/SiteAdminPage';
 
@@ -66,7 +65,7 @@ export default function App() {
         {isPortalAdmin(user) && (
           <>
             <Route path="admin/users" element={<UsersPage />} />
-            <Route path="admin/orgs" element={<OrgsAdminPage />} />
+            <Route path="admin/orgs" element={<Navigate to="/admin/systems" replace />} />
             <Route path="admin/systems" element={<SystemsAdminPage />} />
             <Route path="admin/site" element={<SiteAdminPage />} />
             <Route path="admin/gitea-server" element={<GiteaServerPage />} />

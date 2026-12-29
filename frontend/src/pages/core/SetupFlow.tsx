@@ -30,8 +30,8 @@ const PHASES: Phase[] = [
         doIt: 'Approve sign-ups or Add user. Then Organizations → the organization → Teams: add members.',
         why: 'Teams decide who may push, who reviews DB changes, who approves production.',
         result: 'Everyone can sign in and sees the organization.' },
-      { n: 4, title: 'Connect the webhook', menu: { to: '/admin/orgs', name: 'Manage organizations' }, who: 'Admin',
-        doIt: 'On the organization row: assetGit webhook → Connect.',
+      { n: 4, title: 'Connect the webhook', menu: { to: '/admin/systems', name: 'Target systems' }, who: 'Admin',
+        doIt: 'On the system row: Webhook → Connect.',
         why: 'Gitea tells assetGit what happened (merge, review, release).',
         result: 'Locks are released on merge; notification emails go out.' },
       { n: 5, title: 'Create the repository', menu: { to: '/repos', name: '+ New repository' }, who: 'Admin',
@@ -142,12 +142,12 @@ export function MenuMap() {
       <T x={639} y={104} anchor="middle" lines={['same data']} />
 
       <rect x={10} y={265} width={940} height={195} rx={10} fill="#dafbe1" stroke="#4ac26b" />
-      <text x={24} y={452} fontSize={13} fontWeight={600} fill={gh.fg}>Gitea — where the work happens (Organizations menu for everyone, Manage organizations for admins)</text>
+      <text x={24} y={452} fontSize={13} fontWeight={600} fill={gh.fg}>Gitea — where the work happens (Organizations menu)</text>
       <B x={30} y={280} w={260} h={145} title="Organization" menu="Organizations → testapp"
         lines={['e.g. "testapp"', 'Repositories', 'Teams: developers, db-approvers,', '  dba, release, admins']} />
       <B x={350} y={280} w={260} h={145} title="Actions secrets" menu="Organization → Settings → Actions"
         lines={['DB_WORK_JDBC_URL, _USER,', '_PASSWORD …', 'read only by workflows', 'never shown to people']} />
-      <B x={670} y={280} w={260} h={145} title="Webhook" menu="Manage organizations → assetGit webhook"
+      <B x={670} y={280} w={260} h={145} title="Webhook" menu="Target systems → Webhook"
         lines={['sends events to assetGit:', 'merge, review, release, push', '→ locks released', '→ notification emails']} />
 
       <line x1={160} y1={192} x2={160} y2={276} stroke={gh.muted} strokeWidth={1.5} markerEnd="url(#mm-arrow)" />
@@ -174,10 +174,10 @@ const TREE: TNode = {
     {
       title: 'Target system', slug: 'admin-target-systems', note: 'One per project (e.g. test app)', children: [
         {
-          title: 'Organization', slug: 'organizations', note: 'Its Gitea workspace. Admins see all of them in Manage organizations.', children: [
+          title: 'Organization', slug: 'organizations', note: 'Its Gitea workspace (Organizations menu).', children: [
             { title: 'Teams & members', slug: 'organizations', note: 'developers, db-approvers, dba, release, admins — filled from Users' },
             { title: 'Repositories', slug: 'organizations', note: 'SQL files and workflows, from the template' },
-            { title: 'assetGit webhook', slug: 'admin-orgs', note: 'Connected in Manage organizations' },
+            { title: 'assetGit webhook', slug: 'admin-target-systems', note: 'Connected on the Target systems row' },
           ],
         },
         {
