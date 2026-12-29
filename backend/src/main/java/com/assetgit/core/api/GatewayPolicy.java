@@ -32,7 +32,7 @@ public final class GatewayPolicy {
             rule("POST", R + "/transfer(/.*)?$", Mode.ADMIN, null),
             rule(ANY, "^/repos/migrate$", Mode.ADMIN, null),
             rule("POST", "^/orgs$", Mode.ADMIN, null),
-            rule("DELETE", "^/orgs/[^/]+$", Mode.ADMIN, null),
+            rule("DELETE", "^/orgs/[^/]+$", Mode.DENY, "Delete organizations in Administration → Manage organizations (it checks linked systems and repositories)."),
             rule("POST", "^/orgs/[^/]+/repos$", Mode.ADMIN, null),
             rule("POST", "^/user/repos$", Mode.ADMIN, null),
             // 사용자로서

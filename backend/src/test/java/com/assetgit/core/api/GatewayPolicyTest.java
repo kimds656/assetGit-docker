@@ -38,6 +38,8 @@ class GatewayPolicyTest {
         assertEquals(DENY, m("POST", "/repos/icam/icam-web/pulls/4/merge"));
         assertEquals(DENY, m("GET", "/repos/icam/icam-web/hooks/git"));
         assertEquals(DENY, m("POST", "/users/dev01/tokens"));
+        assertEquals(DENY, m("DELETE", "/orgs/icam"));  // 관리 → 조직 관리(연결 시스템·저장소 확인)
+        assertEquals(USER, m("DELETE", "/orgs/icam/members/dev01"));
         assertEquals(DENY, m("DELETE", "/users/dev01"));
         assertEquals(DENY, m("GET", "/swagger"));
     }

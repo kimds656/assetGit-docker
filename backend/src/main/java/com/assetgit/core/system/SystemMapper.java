@@ -1,5 +1,6 @@
 package com.assetgit.core.system;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
@@ -47,4 +48,18 @@ public interface SystemMapper {
             + "ON CONFLICT (system_id, ext_id) DO UPDATE SET enabled = EXCLUDED.enabled, "
             + "config = scm_system_ext.config || EXCLUDED.config, updated_by = EXCLUDED.updated_by, updated_at = now()")
     void upsertDbConfig(@Param("systemId") String systemId, @Param("dbKind") String dbKind, @Param("actor") String actor);
+
+    /** 삭제 전 확인: 이 시스템에 걸린 DB 접속 수 · 잡혀 있는 객체 잠금 수 */
+    @Select("SELECT count(*) FROM scm_db_connection WHERE system_id = #{id}")
+    int countConnections(@Param("id") String systemId);
+
+    @Select("SELECT count(*) FROM scm_db_lock WHERE system_id = #{id}")
+    int countLocks(@Param("id") String systemId);
+
+    @Delete("DELETE FROM scm_system_ext WHERE system_id = #{id}")
+    int deleteExtensions(@Param("id") String systemId);
+
+    /** 기록(감사·알림·운영 반영 요청)은 system_id 만 들고 있어 남는다. */
+    @Delete("DELETE FROM scm_system WHERE system_id = #{id}")
+    int delete(@Param("id") String systemId);
 }

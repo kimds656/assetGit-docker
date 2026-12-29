@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, Modal, Radio, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, post } from '../../api/client';
+import { api, del, post } from '../../api/client';
 import { enc, g } from '../../api/gitea';
 import { GreenButton, gh } from '../../theme';
 
@@ -14,6 +14,10 @@ export default function OrgsAdminPage() {
   const orgs = useQuery({ queryKey: ['admin', 'orgs'], queryFn: () => g.get<Org[]>('/admin/orgs?limit=100', { admin: true }) });
   const [open, setOpen] = useState(false);
   const [hookOrg, setHookOrg] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  // 대상 시스템에 연결된 조직은 여기서 지우지 않고 Target systems 에서(시스템과 함께)
+  const systems = useQuery({ queryKey: ['admin', 'systems'], queryFn: () => api<{ systemId: string; giteaOrg: string }[]>('/admin/systems') });
+  const linked = (org: string) => systems.data?.find((s) => s.giteaOrg === org)?.systemId;
   const nav = useNavigate();
   const qc = useQueryClient();
   const { message } = App.useApp();
@@ -36,10 +40,11 @@ export default function OrgsAdminPage() {
           { title: 'Name', dataIndex: 'full_name' },
           { title: 'Email', dataIndex: 'email' },
           { title: 'Visibility', width: 90, render: (_, o) => <Tag>{o.visibility === 'private' ? 'Private' : o.visibility === 'limited' ? 'Internal' : 'Public'}</Tag> },
-          { title: '', width: 260, render: (_, o) => (
+          { title: '', width: 340, render: (_, o) => (
             <Space>
               <Button size="small" onClick={() => nav(`/orgs/${o.username}?tab=teams`)}>Teams & members</Button>
               <Button size="small" onClick={() => setHookOrg(o.username)}>assetGit webhook</Button>
+              <Button size="small" danger onClick={() => setRemoving(o.username)}>Delete</Button>
             </Space>) },
         ]} />
       <Modal open={open} title="New organization" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
@@ -52,6 +57,8 @@ export default function OrgsAdminPage() {
         </Form>
       </Modal>
       {hookOrg && <HookModal org={hookOrg} onClose={() => setHookOrg(null)} />}
+      {removing && <DeleteOrgModal org={removing} system={linked(removing)} onClose={() => setRemoving(null)}
+        onDone={() => { setRemoving(null); qc.invalidateQueries({ queryKey: ['admin', 'orgs'] }); }} />}
     </Space>
   );
 }
@@ -74,6 +81,43 @@ function HookModal({ org, onClose }: { org: string; onClose: () => void }) {
       {st.data && (st.data.connected ? <Alert type="success" showIcon message={`Connected: ${st.data.url}${st.data.active ? '' : ' (inactive)'}`} /> : <Alert type="warning" showIcon message="Not connected" />)}
       <Input style={{ marginTop: 12 }} placeholder={st.data?.url ?? st.data?.defaultUrl} value={url} onChange={(e) => setUrl(e.target.value)} />
       <div style={{ color: gh.muted, fontSize: 12, marginTop: 4 }}>On the same Docker network, keep the default ({st.data?.defaultUrl}).</div>
+    </Modal>
+  );
+}
+
+/** 조직 삭제 확인. 시스템에 연결된 조직·platform·저장소가 남은 조직은 서버가 거절한다(여기서도 미리 안내). */
+function DeleteOrgModal({ org, system, onClose, onDone }: { org: string; system?: string; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState('');
+  const { message } = App.useApp();
+  const nav = useNavigate();
+  const repos = useQuery({ queryKey: ['admin', 'orgrepos', org], queryFn: () => g.get<{ name: string }[]>(`/orgs/${enc(org)}/repos?limit=50`, { admin: true }) });
+  const remove = useMutation({
+    mutationFn: () => del(`/admin/orgs/${enc(org)}`),
+    onSuccess: () => { message.success(`Deleted organization ${org}.`); onDone(); },
+  });
+  const n = repos.data?.length ?? 0;
+  const blocked = !!system || org === 'platform' || n > 0;
+  return (
+    <Modal open title={`Delete organization ${org}`} onCancel={onClose}
+      okText="Delete" okButtonProps={{ danger: true, disabled: blocked || typed !== org }} confirmLoading={remove.isPending} onOk={() => remove.mutate()}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        {system ? (
+          <Alert type="warning" showIcon message={`Belongs to target system ${system}`}
+            description={<>Delete it together with the system: <a onClick={() => nav('/admin/systems')}>Target systems</a> → Delete → tick "Also delete the Gitea organization".</>} />
+        ) : org === 'platform' ? (
+          <Alert type="warning" showIcon message="Used by assetGit itself (db-tools releases). It cannot be deleted." />
+        ) : n > 0 ? (
+          <Alert type="warning" showIcon message={`Still has ${n}${n >= 50 ? '+' : ''} repositor${n === 1 ? 'y' : 'ies'}`}
+            description={<>Delete or transfer them first (repository → Settings): {repos.data!.slice(0, 5).map((r) => r.name).join(', ')}{n > 5 ? ', …' : ''}</>} />
+        ) : (
+          <>
+            <Typography.Paragraph style={{ margin: 0 }}>Its teams, members and webhook are deleted with it. This cannot be undone.</Typography.Paragraph>
+            <div>Type <Typography.Text code>{org}</Typography.Text> to confirm:</div>
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={org} autoFocus />
+          </>
+        )}
+        {remove.isError && <Alert type="error" showIcon message={(remove.error as Error).message} />}
+      </Space>
     </Modal>
   );
 }

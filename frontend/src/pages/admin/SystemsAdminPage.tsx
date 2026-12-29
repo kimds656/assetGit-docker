@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, post, put } from '../../api/client';
+import { api, del, post, put } from '../../api/client';
 import { GreenButton } from '../../theme';
 
 interface SystemRow { systemId: string; name: string; giteaOrg: string; status: string; templateRepo?: string; dbKind?: string }
@@ -18,6 +18,7 @@ const DB_KINDS = [
 export default function SystemsAdminPage() {
   const list = useQuery({ queryKey: ['admin', 'systems'], queryFn: () => api<SystemRow[]>('/admin/systems') });
   const [edit, setEdit] = useState<SystemRow | 'new' | null>(null);
+  const [removing, setRemoving] = useState<SystemRow | null>(null);
   const [form] = Form.useForm();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -56,7 +57,11 @@ export default function SystemsAdminPage() {
           { title: 'Template repository', dataIndex: 'templateRepo' },
           { title: 'DB type', render: (_, s) => s.dbKind ? <Tag>{s.dbKind}</Tag> : <Typography.Text type="secondary">No DB versioning</Typography.Text> },
           { title: 'Status', width: 90, render: (_, s) => <Tag color={s.status === 'ACTIVE' ? 'green' : undefined}>{s.status === 'ACTIVE' ? 'Active' : 'Inactive'}</Tag> },
-          { title: '', width: 90, render: (_, s) => <Button size="small" onClick={() => { form.setFieldsValue(s); setEdit(s); }}>Edit</Button> },
+          { title: '', width: 150, render: (_, s) => (
+            <Space>
+              <Button size="small" onClick={() => { form.setFieldsValue(s); setEdit(s); }}>Edit</Button>
+              <Button size="small" danger onClick={() => setRemoving(s)}>Delete</Button>
+            </Space>) },
         ]} />
       <Modal open={edit !== null} title={isNew ? 'New target system' : 'Edit target system'} onCancel={() => setEdit(null)} onOk={() => form.submit()}
         confirmLoading={create.isPending || update.isPending}>
@@ -75,6 +80,38 @@ export default function SystemsAdminPage() {
           {!isNew && <Form.Item name="status" label="Status"><Select options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Inactive' }]} /></Form.Item>}
         </Form>
       </Modal>
+      {removing && <DeleteSystemModal s={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); done(); }} />}
     </Space>
+  );
+}
+
+/** 시스템 삭제 확인. 시스템 ID 를 직접 쳐야 삭제. 조직은 고를 때만, 저장소가 없을 때만 함께 지움(서버가 확인). */
+function DeleteSystemModal({ s, onClose, onDone }: { s: SystemRow; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState('');
+  const [withOrg, setWithOrg] = useState(false);
+  const { message } = App.useApp();
+  const remove = useMutation({
+    mutationFn: () => del(`/admin/systems/${encodeURIComponent(s.systemId)}?deleteOrg=${withOrg}`),
+    onSuccess: () => { message.success(`Deleted ${s.systemId}${withOrg ? ` and organization ${s.giteaOrg}` : ''}.`); onDone(); },
+  });
+  return (
+    <Modal open title={`Delete target system ${s.systemId}`} onCancel={onClose}
+      okText="Delete" okButtonProps={{ danger: true, disabled: typed !== s.systemId }} confirmLoading={remove.isPending} onOk={() => remove.mutate()}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Typography.Paragraph style={{ margin: 0 }}>
+          assetGit stops managing <b>{s.name}</b>. History (audit log, notifications, release requests) is kept.
+        </Typography.Paragraph>
+        <ul style={{ margin: 0, paddingLeft: 20 }}>
+          <li>Delete its DB connections first (Administration → DB connections) and release its object locks — otherwise this is refused.</li>
+          <li>Repositories are never deleted automatically.</li>
+        </ul>
+        <Checkbox checked={withOrg} onChange={(e) => setWithOrg(e.target.checked)}>
+          Also delete the Gitea organization <b>{s.giteaOrg}</b> (only if it has no repositories)
+        </Checkbox>
+        <div>Type <Typography.Text code>{s.systemId}</Typography.Text> to confirm:</div>
+        <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={s.systemId} autoFocus />
+        {remove.isError && <Alert type="error" showIcon message={(remove.error as Error).message} />}
+      </Space>
+    </Modal>
   );
 }

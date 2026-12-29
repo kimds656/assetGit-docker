@@ -9,12 +9,14 @@ import com.assetgit.core.system.SystemMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -133,6 +135,45 @@ public class SystemAdminController {
         systems.upsertDbConfig(id, dbKind, actor);
         audit.record(actor, "SYSTEM_UPDATE", id, id, Map.of("status", status, "dbKind", dbKind == null ? "-" : dbKind));
         return row(id);
+    }
+
+    /**
+     * 대상 시스템 삭제. DB 접속·객체 잠금이 남아 있으면 거절(먼저 정리). deleteOrg 면 Gitea 조직도 지우는데,
+     * 저장소가 하나라도 있으면 아무것도 지우지 않고 거절한다(저장소는 자동으로 지우지 않음).
+     * 감사·알림·운영 반영 요청 기록은 남는다. Gitea 삭제가 실패하면 DB 삭제도 되돌린다(Gitea 호출을 맨 마지막에).
+     */
+    @DeleteMapping("/{id}")
+    @Transactional
+    public void delete(@PathVariable String id, @RequestParam(defaultValue = "false") boolean deleteOrg) {
+        CurrentUser me = admin.requireUser();
+        var sys = systems.find(id);
+        if (sys == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_SYSTEM", "Target system not found: " + id);
+        int conns = systems.countConnections(id);
+        if (conns > 0) throw new ApiException(HttpStatus.CONFLICT, "E_SYSTEM_IN_USE",
+                id + " still has " + conns + " DB connection(s). Delete them in Administration → DB connections first.");
+        int locks = systems.countLocks(id);
+        if (locks > 0) throw new ApiException(HttpStatus.CONFLICT, "E_SYSTEM_IN_USE",
+                id + " still has " + locks + " object lock(s). Release them in Object locks first.");
+        GiteaClient.Calls g = gitea.admin();
+        String org = sys.giteaOrg();
+        boolean orgExists = deleteOrg && g.exists("/orgs/{o}", org);
+        if (orgExists) requireNoRepos(g, org);
+        systems.deleteExtensions(id);
+        systems.delete(id);
+        if (orgExists) g.delete("/orgs/{o}", org);
+        audit.record(me.loginName(), "SYSTEM_DELETE", id, org, Map.of("orgDeleted", orgExists));
+    }
+
+    /** 조직에 저장소가 있으면 거절. 저장소는 사람이 직접 지우거나 옮긴다. */
+    static void requireNoRepos(GiteaClient.Calls g, String org) {
+        GiteaClient.Page p = g.page("/orgs/" + org + "/repos", Map.of("limit", 50));
+        long n = Math.max(p.total(), p.items().size());
+        if (n > 0) {
+            List<String> names = p.items().stream().limit(5).map(r -> r.path("name").asText()).toList();
+            throw new ApiException(HttpStatus.CONFLICT, "E_ORG_HAS_REPOS", "Organization " + org + " still has " + n
+                    + " repositor" + (n == 1 ? "y" : "ies") + " (" + String.join(", ", names) + (n > 5 ? ", …" : "")
+                    + "). Delete or transfer them first (repository → Settings).");
+        }
     }
 
     /** 없는 기본 팀만 만든다(있으면 그대로). 만든 팀 이름. */
