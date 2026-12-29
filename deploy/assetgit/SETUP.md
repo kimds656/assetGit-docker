@@ -144,7 +144,7 @@ S
 
 | 만들어지는 것 | 설명 |
 |---|---|
-| `secrets/` | 플랫폼·Gitea DB 비밀번호, 웹훅 비밀값, 마스터 키(잃으면 화면에 저장한 비밀값을 모두 다시 넣어야 함). 빈 파일 3개는 5·10단계에서 채움 |
+| `secrets/` | 플랫폼·Gitea DB 비밀번호, 웹훅 비밀값, 마스터 키(잃으면 화면에 저장한 비밀값을 모두 다시 넣어야 함). 빈 파일 3개는 6·11단계에서 채움 |
 | `certs/truststore.p12` | backend 가 믿는 CA: ad 면 사내 CA, accounts 면 Java 기본 공인 CA(비밀번호 `changeit` 은 compose 와 맞춤). 이 파일이 없는 채로 compose 를 올리면 Docker 가 같은 이름의 빈 폴더를 만들어 backend 가 뜨지 않는다 |
 | `data/gitea`, `backups/` | 소유자 uid 1000 (Gitea·Gitea 백업) |
 | `data/mirrors`, `data/intake` | 소유자 = 이미지 안 app 사용자 |
