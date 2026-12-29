@@ -11,11 +11,15 @@
 #   ./ctl.sh rollback <버전>   이전 버전 이미지로 되돌림(web·backend)
 #   ./ctl.sh dbtools [jar]     db-tools.jar 를 Gitea 패키지에 올림(같은 버전이 있으면 지우고 다시)
 #   ./ctl.sh prune [남길 수]    오래된 assetGit 이미지 지움(기본: 최근 3개 남김, 지금 것은 늘 남김)
+#   --yes                      운용 서버(setup.vars SERVER_ROLE="prod")에서 확인을 묻지 않음
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEPLOY="${DEPLOY:-$HERE}"
-[ -f "$DEPLOY/setup.vars" ] && . "$DEPLOY/setup.vars"
+args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); done
+set -- ${args[@]+"${args[@]}"}
+. "$HERE/role.sh"                     # setup.vars 와 서버 구분
+DEPLOY="$HERE"
+export ASSUME_YES
 IMAGE_PATH="${IMAGE_PATH:-platform}"
 DB_TOOLS_VERSION="${DB_TOOLS_VERSION:-0.1.0}"
 
@@ -51,14 +55,14 @@ cmd_up()   { need_env; bash "$DEPLOY/up.sh" "$@"; }      # 같은 일: ./up.sh
 
 cmd_down() { need_env; bash "$DEPLOY/down.sh" "$@"; }    # 같은 일: ./down.sh
 
-cmd_restart() { need_env; if [ $# -gt 0 ]; then dc restart "$@"; else dc restart; fi; dc ps; }
+cmd_restart() { need_env; confirm_prod "다시 시작(${*:-모두})"; if [ $# -gt 0 ]; then dc restart "$@"; else dc restart; fi; dc ps; }
 
 cmd_logs() { need_env; dc logs -f --tail 200 "$@"; }
 
 cmd_build() { bash "$DEPLOY/build.sh" "$@"; }    # 같은 일: ./build.sh
 
 cmd_versions() {
-  echo "지금: $(current || echo '-')"
+  banner "지금: $(current || echo '-')"
   docker images --format '{{.Repository}}:{{.Tag}}  {{.CreatedSince}}  {{.Size}}' | grep "^$IMAGE_PATH/assetgit-" || true
 }
 
@@ -67,6 +71,7 @@ cmd_rollback() {
   [ -n "$v" ] || die "버전을 주세요(./ctl.sh versions 로 확인)."
   need_env
   has_image backend "$v" && has_image frontend "$v" || die "$v 이미지가 서버에 없습니다."
+  confirm_prod "버전 $(current) → $v 로 되돌림"
   set_version "$v"
   dc up -d web backend
   wait_backend || true
@@ -99,12 +104,12 @@ case "${1:-}" in
   up)       shift; cmd_up "$@" ;;
   down)     shift; cmd_down "$@" ;;
   restart)  shift; cmd_restart "$@" ;;
-  ps)       need_env; dc ps ;;
+  ps)       need_env; banner "버전 $(current)"; dc --profile runner ps ;;
   logs)     shift; cmd_logs "$@" ;;
   build)    shift; cmd_build "$@" ;;
   versions) cmd_versions ;;
   rollback) shift; cmd_rollback "$@" ;;
   dbtools)  shift; cmd_dbtools "$@" ;;
   prune)    shift; cmd_prune "$@" ;;
-  *) sed -n '2,13p' "$HERE/ctl.sh" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,14p' "$HERE/ctl.sh" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

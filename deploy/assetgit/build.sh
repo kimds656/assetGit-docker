@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # assetGit 서버에서 컴파일·이미지 빌드. 소스는 $SRC(기본 /data/assetGit-docker) — git pull 또는 FTP 로 먼저 갱신해 둔다.
-#   ./build.sh                 버전 = 지금 시각(yyyyMMdd-HHmm). backend·frontend 이미지 + db-tools.jar
-#   ./build.sh 0.2.0           버전을 정해서
+#   ./build.sh                 버전 = 지금 시각(yyyyMMdd-HHmm). backend·frontend 이미지 + db-tools.jar  (개발 서버만)
+#   ./build.sh 0.2.0           버전을 정해서 (운용 서버는 꼭 정함, 이미 있는 버전은 다시 빌드하지 않음)
 #   ./build.sh --pull          빌드 전에 git pull --ff-only (소스가 git clone 일 때)
 #   ./build.sh --up            빌드 뒤 바로 올림(./up.sh)
 #   ./build.sh --only backend  하나만(backend | frontend | dbtools). 다른 쪽은 지금 이미지에 새 버전 이름을 붙인다
@@ -10,8 +10,9 @@
 # 빌드 중 실패하면 버전을 바꾸지 않는다(지금 돌고 있는 것은 그대로).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-DEPLOY="$(pwd)"
-[ -f setup.vars ] && . ./setup.vars
+args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); done
+set -- ${args[@]+"${args[@]}"}
+. ./role.sh                           # setup.vars 와 서버 구분(SERVER_ROLE)
 DEPLOY="$(pwd)"                       # setup.vars 의 DEPLOY 보다 이 스크립트 위치를 따른다
 SRC="${SRC:-$(cd ../.. && pwd)}"
 IMAGE_PATH="${IMAGE_PATH:-platform}"
@@ -31,7 +32,10 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ -n "$V" ] || V="$(date +%Y%m%d-%H%M)"
+if [ -z "$V" ]; then
+  [ "$SERVER_ROLE" = prod ] && die "운용 서버는 버전을 정해서 빌드합니다: ./build.sh 1.0.0 (지금 버전: ./ctl.sh versions)"
+  V="$(date +%Y%m%d-%H%M)"
+fi
 [[ "$V" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "버전에는 영문·숫자·. _ - 만: $V"
 [ -d "$SRC/backend" ] && [ -d "$SRC/frontend" ] && [ -d "$SRC/db-tools" ] || die "소스가 없습니다: $SRC (backend·frontend·db-tools)"
 
@@ -42,7 +46,11 @@ if [ "$PULL" = 1 ]; then
   git -C "$SRC" pull --ff-only
 fi
 [ -d "$SRC/.git" ] && say "소스: $(git -C "$SRC" log --oneline -1)"
-say "빌드 버전 $V (지금 ${cur:--})"
+if [ "$SERVER_ROLE" = prod ] && [ "$ONLY" != dbtools ] \
+   && docker image inspect "$IMAGE_PATH/assetgit-backend:$V" >/dev/null 2>&1; then
+  die "운용 서버에 이미 $V 이미지가 있습니다. 덮으면 되돌릴 수 없으니 새 버전으로 빌드하세요."
+fi
+banner "빌드 버전 $V (지금 ${cur:--})"
 
 want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 img() { echo "$IMAGE_PATH/assetgit-$1:$V"; }
@@ -79,12 +87,12 @@ if [ "$ONLY" != dbtools ]; then
   done
   say "ASSETGIT_VERSION=$V 로 바꿈 (되돌리기: ./ctl.sh rollback ${cur:-<이전 버전>})"
 fi
-want dbtools && say "db-tools 가 바뀌었으면 Gitea 패키지에도 올리기: ./ctl.sh dbtools"
+want dbtools && [ -z "${IN_UPDATE:-}" ] && say "db-tools 가 바뀌었으면 Gitea 패키지에도 올리기: ./ctl.sh dbtools"
 
 if [ "$UP" = 1 ]; then
   [ -f .env ] || die ".env 가 없어 올리지 않습니다. 처음이면 SETUP.md 3단계부터."
-  bash ./up.sh
+  ASSUME_YES=$ASSUME_YES bash ./up.sh
 else
-  [ -f .env ] && say "올리기: ./up.sh"
+  [ -f .env ] && [ -z "${IN_UPDATE:-}" ] && say "올리기: ./up.sh"
 fi
 say "끝: 버전 $V"

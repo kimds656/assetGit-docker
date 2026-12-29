@@ -63,6 +63,7 @@ GitHub 저장소가 비공개면 비밀번호 자리에 GitHub 개인 토큰(PAT
 F=/data/assetGit-docker/deploy/assetgit/setup.vars
 [ -f "$F" ] || cat > "$F" <<'VARS'
 # ▼ 서버에 맞게 고칠 값 ─────────────────────────────
+SERVER_ROLE="dev"                         # dev: 개발 서버 | prod: 운용 서버(버전 필수·yes 확인·업데이트 전 DB 백업)
 SERVER_HOST="<서버 호스트 이름 또는 IP>"
 AUTH_MODE="ad"                            # ad: 사내 AD 계정 | accounts: 사내 AD 없음(assetGit 자체 계정)
 AD_DOMAIN="<corp.local>"                  # AD 3개는 AUTH_MODE="ad" 일 때만. accounts 면 "" 로
@@ -373,6 +374,8 @@ Runners 화면에 2개가 Idle 이면 끝. 실행기는 `docker.sock` 으로 서
 여기까지가 서버 설치(A 단계)다. 대상 시스템 등록·사용자·저장소·DB 접속·공용·CI 스키마는 [초기 설정 따라 하기](../../docs/assetgit_초기설정_배포_따라하기.md) **B 단계** 부터 화면에서 한다. 견본 저장소가 필요하면 [README](README.md) 3장의 `ops/03-repos.sh`.
 
 ## 운영: 빌드·올리기·내리기·되돌리기 (셸)
+
+개발 서버·운용 서버 구분(`SERVER_ROLE`), FTP 업로드 대상, 서버별 명령 요약은 [README](README.md) 0장.
 
 서버에서 `cd /data/assetGit-docker/deploy/assetgit` 뒤. 컴파일은 서버에서 `build.sh`, 올리기·내리기는 `up.sh`·`down.sh`, 나머지는 `ctl.sh`(`./ctl.sh build`·`up`·`down` 도 같은 일):
 
