@@ -65,7 +65,8 @@ chown 1000:1000 data/gitea backups
 APP_UID=$(docker run --rm --entrypoint id "$img" -u)
 [ -n "$APP_UID" ] || { echo "!! 이미지 안 app 사용자 uid 를 알 수 없습니다" >&2; exit 1; }
 chown "$APP_UID" data/mirrors data/intake
-echo "   준비   data/gitea·mirrors·intake, backups (app uid $APP_UID)"
+secrets_owner
+echo "   준비   data/gitea·mirrors·intake, backups, backend 비밀값 소유자 (app uid $APP_UID)"
 
 docker compose config >/dev/null && echo "== compose 설정 OK"
 echo "!! secrets/master_key 를 서버 밖 안전한 곳에 따로 보관하세요(잃으면 화면에 저장한 비밀값을 모두 다시 넣어야 함)"

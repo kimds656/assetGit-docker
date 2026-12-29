@@ -13,6 +13,7 @@ need_env
 for f in secrets/cms_db_password secrets/gitea_db_password secrets/master_key certs/server.crt certs/truststore.p12; do
   [ -s "$f" ] || { echo "!! $f 가 없습니다. 처음 설치면 bash dev_install.sh (운용 서버 bash mng_install.sh <버전>)." >&2; exit 1; }
 done
+secrets_owner || exit 1     # backend(app 사용자)가 비밀값을 읽을 수 있게
 
 banner "올림: ${*:-모두} (버전 ${ASSETGIT_VERSION:-})"
 confirm_prod "올림(${*:-모두})"

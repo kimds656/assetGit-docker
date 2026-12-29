@@ -70,8 +70,8 @@ else
   ( umask 077
     docker exec -u 1000 gitea gitea admin user generate-access-token --username assetgit \
       --token-name "assetgit-$(date +%Y%m%d%H%M)" --scopes all --raw > secrets/gitea_service_token )
-  chmod 600 secrets/gitea_service_token
   [ -s secrets/gitea_service_token ] || die "서비스 토큰을 만들지 못했습니다"
+  secrets_owner
   echo "   만듦   secrets/gitea_service_token"
   # 토큰 없이 먼저 떠 있던 backend 가 있으면 새 토큰을 읽도록 다시 시작
   [ -n "$(docker compose ps -q backend 2>/dev/null)" ] && docker compose restart backend >/dev/null && echo "   backend 다시 시작(새 토큰)"
