@@ -6,19 +6,22 @@
 
 ## 0. 서버 운영 요약 (개발 서버·운용 서버, FTP 반영)
 
-assetGit 은 **개발 서버**와 **운용 서버**에 같은 자료를 FTP 로 올려 따로 세운다. 서버 설정은 `.env` 하나이고, 서버마다 견본에서 만든다:
-
-```bash
-cd /data/assetGit-docker/deploy/assetgit
-cp .env_dev.sample .env      # 개발 서버
-cp .env_mng.sample .env      # 운용 서버
-chmod 600 .env && vi .env    # <...> 값 채우기 (처음 설치 절차: SETUP.md)
-```
+assetGit 은 **개발 서버**와 **운용 서버**에 같은 자료를 FTP 로 올려 따로 세운다. 서버 설정은 `.env` 하나이고, 업데이트 셸이 서버별로 나뉜다:
 
 | | 개발 서버 | 운용 서버 |
 |---|---|---|
-| `.env` 견본 | `.env_dev.sample` → `SERVER_ROLE=dev` | `.env_mng.sample` → `SERVER_ROLE=prod` |
-| 버전 | 빼면 빌드 시각(`bash update.sh`) | 꼭 정함(`bash update.sh 1.0.0`), 이미 있는 버전은 다시 빌드 안 함 |
+| 업데이트 셸 | `bash dev_update.sh` | `bash mng_update.sh <버전>` |
+| `.env` 견본 | `.env_dev.sample` | `.env_mng.sample` |
+
+- `.env` 가 없으면 셸이 견본을 `.env` 로 복사하고 멈춘다 → `vi .env` 로 `<...>` 값을 채우고 같은 셸을 다시 실행.
+- `.env` 가 있으면 그대로 쓰고, 견본에 새로 생긴 항목만 끝에 덧붙인다(있는 값은 그대로).
+- 다른 서버용 셸을 실행하면(개발 서버에서 `mng_update.sh` 등) `.env` 의 `SERVER_ROLE` 을 보고 멈춘다.
+- `<`·`>` 가 남았거나 주소에 `///` 가 있으면 멈추고 그 줄을 알려 준다.
+
+| | 개발 서버 | 운용 서버 |
+|---|---|---|
+| 서버 구분(`.env`) | `SERVER_ROLE=dev` | `SERVER_ROLE=prod` |
+| 버전 | 빼면 빌드 시각(`bash dev_update.sh`) | 꼭 정함(`bash mng_update.sh 1.0.0`), 이미 있는 버전은 다시 빌드 안 함 |
 | 확인 | 묻지 않음 | 시작·중지·다시 시작·되돌리기·업데이트 전 `yes` 를 묻는다(`--yes` 로 생략) |
 | 업데이트 직전 백업 | 매일 백업만 | 플랫폼 DB 를 `backups/pre-update-from-<이전 버전>-<시각>.dump` 로 한 번 더 |
 | 반영 순서 | 먼저 올려 확인 | 개발 서버에서 확인한 같은 소스(같은 커밋)만 올린다 |
@@ -62,13 +65,13 @@ git tag -f deployed-dev HEAD
 
 | 할 일 | 명령 |
 |---|---|
-| 업데이트 (FTP 로 올린 뒤) | `bash update.sh` |
+| 업데이트 (FTP 로 올린 뒤) | `bash dev_update.sh` |
 | 시작 | `./up.sh` (실행기까지 `./up.sh runner`, 한 서비스 `./up.sh backend`) |
 | 중지 | `./down.sh` (한 서비스 `./down.sh backend`) |
 | 다시 시작 | `./ctl.sh restart backend` |
 | 상태 · 로그 | `./ctl.sh ps` · `./ctl.sh logs backend` (Ctrl+C 로 끝) |
 | 버전 보기 · 되돌리기 | `./ctl.sh versions` · `./ctl.sh rollback <이전 버전>` |
-| 하나만 빌드 | `bash update.sh --only backend` (`frontend`·`dbtools`) |
+| 하나만 빌드 | `bash dev_update.sh --only backend` (`frontend`·`dbtools`) |
 | db-tools 만 다시 올리기 | `./ctl.sh dbtools` |
 | 오래된 이미지 정리 | `./ctl.sh prune` (최근 3개 남김) |
 
@@ -78,7 +81,7 @@ git tag -f deployed-dev HEAD
 
 | 할 일 | 명령 |
 |---|---|
-| 업데이트 (개발 서버에서 확인한 소스를 FTP 로 올린 뒤) | `bash update.sh 1.0.1` ← 버전 필수, 올리기 직전 플랫폼 DB 백업 |
+| 업데이트 (개발 서버에서 확인한 소스를 FTP 로 올린 뒤) | `bash mng_update.sh 1.0.1` ← 버전 필수, 올리기 직전 플랫폼 DB 백업 |
 | 시작 | `./up.sh` |
 | 중지 | `./down.sh` |
 | 다시 시작 | `./ctl.sh restart backend` |
@@ -86,33 +89,15 @@ git tag -f deployed-dev HEAD
 | 버전 보기 · 되돌리기 | `./ctl.sh versions` · `./ctl.sh rollback <이전 버전>` |
 | db-tools 만 다시 올리기 | `./ctl.sh dbtools` |
 
-- `update.sh` 순서: 셸·`.env` 줄바꿈(CRLF→LF)·실행 권한 정리 → 서버에서 컴파일·이미지 빌드 → (운용) 플랫폼 DB 백업 → 올림 → db-tools 올림. 빌드가 실패하면 돌고 있는 버전은 그대로다.
+- 업데이트 순서(`dev_update.sh`·`mng_update.sh` → 공통 `update.sh`): 셸·`.env` 줄바꿈(CRLF→LF)·실행 권한 정리 → 서버에서 컴파일·이미지 빌드 → (운용) 플랫폼 DB 백업 → 올림 → db-tools 올림. 빌드가 실패하면 돌고 있는 버전은 그대로다.
 - 중지(`down.sh`)는 컨테이너만 지운다. `data/`·`secrets/`·`backups/`·이미지는 남아서 `./up.sh` 로 그대로 이어진다.
 - 되돌리기는 화면·API 버전만 되돌린다. 새 버전에서 플랫폼 DB 표가 바뀌었으면(Flyway) 운용 서버는 업데이트 직전 백업으로 DB 도 되돌려야 한다 **[확인 필요: 복원 절차는 표가 바뀌는 첫 업데이트 때 정리]**.
-
-### 0-4. 예전 `setup.vars` 로 세운 서버 옮기기 (한 번)
-
-`setup.vars` 는 없어졌다. 그 값을 지금 `.env` 에 넣는다(있는 `.env`·`secrets/`·데이터는 그대로):
-
-```bash
-bash -e <<'S'
-cd /data/assetGit-docker/deploy/assetgit
-. ./setup.vars
-for kv in "SERVER_ROLE=dev" "SERVER_HOST=$SERVER_HOST" "MAIL_DOMAIN=$MAIL_DOMAIN" "DB_TOOLS_VERSION=${DB_TOOLS_VERSION:-0.1.0}"; do
-  grep -q "^${kv%%=*}=" .env || echo "$kv" >> .env
-done
-grep -E '^(SERVER_ROLE|SERVER_HOST|MAIL_DOMAIN|DB_TOOLS_VERSION|ASSETGIT_VERSION|ASSETGIT_AUTH_MODE)=' .env
-mv setup.vars setup.vars.old
-S
-```
-
-운용 서버라면 첫 줄 `SERVER_ROLE=dev` 를 `SERVER_ROLE=prod` 로 바꿔 실행한다.
 
 | 파일·폴더 | 내용 |
 |---|---|
 | `docker-compose.yml` | assetGit(proxy·web·backend·cms-db) + Gitea(gitea·gitea-db) + 매일 백업 2종 + 실행기 2종(profile `runner`) |
 | `.env_dev.sample`, `.env_mng.sample` | 개발·운용 서버 설정 견본 → 서버에서 `.env` 로 복사 (비밀값 없음) |
-| `update.sh`, `build.sh`, `up.sh`, `down.sh`, `ctl.sh`, `role.sh` | 서버 업데이트·빌드·시작·중지·운영 (0장) |
+| `dev_update.sh`, `mng_update.sh`, `update.sh`, `build.sh`, `up.sh`, `down.sh`, `ctl.sh`, `role.sh` | 서버 업데이트·빌드·시작·중지·운영 (0장) |
 | `nginx/proxy.conf` | assetGit 화면 HTTPS |
 | `ops/` | Gitea API 스크립트: 관리자 토큰, 조직·팀, 사용자, 저장소, 브랜치 보호, Sudo 시험(T1~T4), 토큰 폐기 |
 | `runner/config.yaml` | DB 워크플로 실행기 설정(라벨 `db-dev`, JDBC 드라이버 `/opt/jdbc` 읽기 전용, 동시 1건) |

@@ -26,8 +26,11 @@ need_env() {
   if [ ! -f "$ROLE_DIR/.env" ]; then
     echo "!! .env 가 없습니다. 개발 서버: cp .env_dev.sample .env / 운용 서버: cp .env_mng.sample .env → vi .env" >&2; exit 1
   fi
-  if grep -qE '^[^#]*=[^#]*<' "$ROLE_DIR/.env"; then
-    echo "!! .env 에 아직 채우지 않은 <...> 값이 있습니다:" >&2; grep -nE '^[^#]*=[^#]*<' "$ROLE_DIR/.env" >&2; exit 1
+  if grep -qE '^[^#]*=[^#]*[<>]' "$ROLE_DIR/.env"; then
+    echo "!! .env 에 아직 채우지 않았거나 잘못된 <...> 값이 있습니다:" >&2; grep -nE '^[^#]*=[^#]*[<>]' "$ROLE_DIR/.env" >&2; exit 1
+  fi
+  if grep -qE '^[^#]*=[^#]*https?:///' "$ROLE_DIR/.env"; then
+    echo "!! .env 주소에 / 가 하나 더 있습니다:" >&2; grep -nE '^[^#]*=[^#]*https?:///' "$ROLE_DIR/.env" >&2; exit 1
   fi
 }
 

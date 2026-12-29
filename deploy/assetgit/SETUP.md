@@ -17,7 +17,7 @@
 
 | | 개발 서버 | 운용 서버 |
 |---|---|---|
-| `.env` 견본 | `.env_dev.sample` (`SERVER_ROLE=dev`) | `.env_mng.sample` (`SERVER_ROLE=prod`) |
+| 셸 · `.env` 견본 | `dev_update.sh` · `.env_dev.sample` | `mng_update.sh` · `.env_mng.sample` |
 | 첫 빌드 | `./build.sh 0.1.0` | `./build.sh 1.0.0` |
 | 다른 점 | 확인 없이 진행 | 시작·중지·업데이트 전 `yes` 확인, 버전 필수, 업데이트 직전 DB 백업 |
 
@@ -60,9 +60,8 @@ ls -l /data/assetGit-docker/{backend,frontend,db-tools}/pom.xml /data/assetGit-d
 
 ```bash
 cd /data/assetGit-docker/deploy/assetgit
-cp .env_dev.sample .env      # 개발 서버
-# cp .env_mng.sample .env    # 운용 서버
-chmod 600 .env
+bash dev_update.sh           # 개발 서버: .env 가 없으면 .env_dev.sample 을 .env 로 복사하고 멈춤
+# bash mng_update.sh 1.0.0   # 운용 서버: .env_mng.sample 을 복사
 vi .env
 ```
 
@@ -76,7 +75,7 @@ vi .env
 | `GITEA_DOMAIN`, `GITEA_ROOT_URL` | 개발 PC 가 `git clone` 에 쓰는 주소. `GITEA_HTTP_PORT` 를 바꾸면 URL 포트도 |
 | `ASSETGIT_AUTH_MODE` | `accounts`(사내 AD 없음, 기본) 또는 `ad`. `ad` 면 `AD_DOMAIN`·`AD_URL`·`AD_ROOT_DN` 도 |
 
-`SERVER_ROLE` 은 견본 그대로 둔다(개발 `dev`, 운용 `prod`).
+`SERVER_ROLE` 은 견본 그대로 둔다(개발 `dev`, 운용 `prod`). 처음 설치는 이어서 3~4단계를 하고, 그 뒤 업데이트는 `bash dev_update.sh`(운용 `bash mng_update.sh <버전>`) 하나다.
 
 ## 3. 이미지·db-tools 빌드 (서버에서 컴파일)
 
