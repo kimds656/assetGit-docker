@@ -6,6 +6,7 @@ import { SideNav, SidebarLayout, type SideItem } from '../../layout/GhNav';
 import { CommandBlock, gh } from '../../theme';
 import { setPageTitles } from '../../layout/pageTitles';
 import { ArchDiagram, ArchLegend, FLOW_TEXT, FlowSteps, PARTS_TEXT } from './ArchDiagram';
+import { MENUMAP_TEXT, MenuMap, SETUP_TEXT, SetupFlow } from './SetupFlow';
 import { anchorOf, searchGuides, termsOf, type SearchHit } from './guideSearch';
 
 /**
@@ -114,10 +115,11 @@ const START: Guide[] = [
     ],
   },
   {
-    slug: 'admin-setup', group: 'Start here', title: 'Setting up a system (admins)',
+    slug: 'admin-setup', group: 'Start here', title: 'Setup process (admins)',
     summary: 'The order to follow after the server is installed — from an empty server to developers pushing changes.',
-    keywords: '설정 순서 초기 설정 관리자 셋업 시작 대상 시스템 등록 사용자 팀 저장소 DB 접속 스키마 환경 웹훅 러너 setup order admin',
+    keywords: `설정 순서 초기 설정 관리자 셋업 시작 대상 시스템 등록 사용자 팀 저장소 DB 접속 스키마 환경 웹훅 러너 setup order admin 작업 절차 프로세스 절차도 ${SETUP_TEXT}`,
     sections: [
+      { h: 'The process at a glance', body: <><SetupFlow /><p style={{ margin: '8px 0 0' }}>Not sure how these menus relate? See <Link to="/guides/admin-menus-map">How the admin menus fit together</Link>.</p></> },
       { h: 'Before you start', body: <>The server install script has already created the first admin account, the <C>platform</C> organization and the runners, and uploaded db-tools. Sign in as an admin. Follow the steps in order: each one needs the one before.</> },
       { h: 'Step 1 — Check the Gitea server', body: <Steps>
         <li><Link to="/admin/gitea-server">Gitea server</Link>: <b>Current status</b> shows the service account and a successful last test. If not, check the URLs and press Test.</li>
@@ -185,28 +187,173 @@ const START: Guide[] = [
   },
 ];
 
-/** 관리 메뉴 하나에 안내 하나. 화면을 열기 전에 무엇을 하는 곳인지, 어떤 순서로 쓰는지 */
-const open = (to: string, name: string) => <>Open <Link to={to}>Administration → {name}</Link>.</>;
+/** 관리 메뉴 안내: 처음 보는 사람용. 메뉴마다 "무슨 뜻인지 → 언제 → 어떻게(항목별 의미) → 다음" */
+const open = (to: string, name: string) => <>Open <Link to={to}>{name}</Link>.</>;
+const Meaning = ({ children }: { children: ReactNode }) => (
+  <div style={{ borderLeft: `4px solid ${gh.accent}`, background: '#ddf4ff55', padding: '8px 12px', borderRadius: 4 }}>{children}</div>
+);
+const fields = (r: ReactNode[][]) => rows(r, ['Field', 'What to enter', 'What it means']);
+
 const ADMIN: Guide[] = [
   {
-    slug: 'admin-target-systems', group: 'Administration', title: 'Target systems',
-    summary: 'Register each project (system) that assetGit manages. This is always the first admin step.',
-    keywords: '대상 시스템 등록 프로젝트 조직 팀 템플릿 DB 종류 관리자',
+    slug: 'admin-menus-map', group: 'Administration', title: 'How the admin menus fit together',
+    summary: 'Target systems, Organizations, Manage organizations, DB connections, DB environments — what each one is, and how they differ.',
+    keywords: `관리 메뉴 관계 차이 비교 구성 조직 대상 시스템 조직 관리 DB 환경 DB 접속 차이점 ${MENUMAP_TEXT}`,
     sections: [
-      { h: 'Open', body: open('/admin/systems', 'Target systems') },
-      { h: 'What one system gives you', body: (
+      { h: 'Two sides: assetGit and Gitea', body: <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <MenuMap />
+        <Meaning>
+          <b>assetGit</b> (top) keeps the <i>record</i> of a project: what it is, which DB it uses and how to reach it.
+          <b> Gitea</b> (bottom) is where the actual <i>work</i> happens: repositories, teams, pull requests.
+          A target system and its organization are the same project seen from the two sides.
+        </Meaning>
+      </div> },
+      { h: 'Target systems vs Organizations vs Manage organizations', body: rows([
+        ['Who sees it', 'Admins', 'Everyone (only organizations you belong to)', 'Admins (every organization in Gitea)'],
+        ['What it is', 'assetGit\u2019s project record', 'The Gitea workspace of a project', 'An admin list of all Gitea workspaces'],
+        ['Holds', 'Name, DB type, template, status', 'Repositories, teams, people, settings', 'Organization list, webhook status'],
+        ['Use it to', 'Register a project (creates the organization)', 'Daily: repositories, team members, permissions', 'Connect the webhook, create a special organization, jump to Teams & members'],
+        ['Example', 'test app (Tibero)', 'testapp → Repositories / Teams', 'platform, testapp → assetGit webhook'],
+      ], ['', 'Target systems', 'Organizations', 'Manage organizations']) },
+      { h: 'DB connections vs DB environments', body: <>
+        {rows([
+          ['What it is', 'The address book: every DB account, one row each', 'The same accounts arranged by purpose, one card each, per system'],
+          ['Use it to', 'Add, edit, test, sync an existing account', 'See what is missing and request new schemas (WORK, CI, personal)'],
+          ['Think of it as', 'A list of keys', 'A board showing which doors have keys'],
+        ], ['', 'DB connections', 'DB environments'])}
+        <p style={{ margin: '8px 0 0' }}>A connection added in DB connections appears on the matching card in DB environments, and the card's <b>Edit</b> opens DB connections.</p>
+      </> },
+    ],
+  },
+  {
+    slug: 'organizations', group: 'Administration', title: 'Organizations',
+    summary: 'The Gitea workspace of one project: its repositories, teams and people. Everyone uses this menu.',
+    keywords: '조직 구성원 팀 저장소 권한 멤버 설정 organization',
+    sections: [
+      { h: 'What it means', body: <Meaning>An organization is the <b>shared folder of a project</b> in Gitea. Repositories belong to it, and <b>teams</b> inside it decide who can do what. One target system = one organization (e.g. system "test app" → organization <C>testapp</C>).</Meaning> },
+      { h: 'Open', body: <>{open('/orgs', 'Organizations')} You only see organizations you are a member of. Admins see all of them in <Link to="/guides/admin-orgs">Manage organizations</Link>.</> },
+      { h: 'Tabs', body: rows([
+        ['Repositories', 'The project\u2019s repositories. New ones come from the template.'],
+        ['Projects · Packages', 'Boards and published packages (optional).'],
+        ['People', 'Every member and the teams they are in.'],
+        ['Teams', 'Pick a team on the left; add or remove members; Edit its permission.'],
+        ['Settings', 'General (name, visibility), Labels, Webhooks, Actions secrets and variables. Admins only.'],
+      ], ['Tab', 'What it is for']) },
+      { h: 'Teams and what they mean', body: rows([
+        ['developers', 'Write code: push branches and open pull requests. Most people go here.'],
+        ['db-approvers', 'Review and approve pull requests that change the DB.'],
+        ['dba', 'Approve dangerous scripts (db/admin, db/config, __risk_). Usually 1–2 DB experts.'],
+        ['release', 'Approve production releases. Needs two people — nobody approves their own.'],
+        ['admins', 'Manage the organization and merge protected files.'],
+      ], ['Team', 'Members can']) },
+      { h: 'Team permission', body: <><b>Per feature</b> sets read / write per area (code, issues, pull requests, Actions …); the team list shows the highest one. <b>Admin</b> gives full control of all team repositories — keep it for the admins team.</> },
+    ],
+  },
+  {
+    slug: 'admin-target-systems', group: 'Administration', title: 'Target systems',
+    summary: 'Register each project assetGit manages. Always the first step for a new project.',
+    keywords: '대상 시스템 등록 프로젝트 조직 팀 템플릿 DB 종류 관리자 시스템 ID',
+    sections: [
+      { h: 'What it means', body: <Meaning>A target system is <b>one project under configuration management</b> (e.g. an order system). Registering it tells assetGit "manage this project": it creates the Gitea organization and teams, and later DB connections and schemas are attached to it. Everything starts here.</Meaning> },
+      { h: 'Open', body: open('/admin/systems', 'Administration → Target systems') },
+      { h: 'How to set it up', body: <>
+        <p style={{ margin: '0 0 8px' }}><b>New system</b>, then fill in:</p>
+        {fields([
+          ['System ID', <>short lowercase, e.g. <C>myapp</C></>, 'Permanent key. Used in schema names and secrets; cannot be changed later.'],
+          ['Name', 'e.g. My application', 'Display name in menus and the system selector.'],
+          ['Gitea organization', 'empty = same as system ID', 'The workspace created in Gitea. An existing one is linked as is.'],
+          ['Template repository', <>empty = <C>{'<organization>-template'}</C></>, 'New repositories copy it: workflows and db/ folders.'],
+          ['Target DB type', 'Tibero, Oracle …', 'Which SQL rules the checks use. Empty = no DB versioning (code only).'],
+          ['Status (edit only)', 'Active / Inactive', 'Inactive hides a finished project without deleting anything.'],
+        ])}
+      </> },
+      { h: 'After saving', body: (
         <ul style={ulStyle}>
-          <li>One <b>Gitea organization</b> (the short name you enter, e.g. <C>myapp</C>) that holds all its repositories.</li>
-          <li>Five default teams: <C>developers</C>, <C>db-approvers</C>, <C>dba</C>, <C>release</C>, <C>admins</C>. You are added to <C>admins</C>.</li>
-          <li>A <b>template repository</b>: new repositories start with its workflows and <C>db/</C> folders.</li>
-          <li>A <b>DB type</b> (Tibero, Oracle …) used by the DB checks. Leave it empty for a system without DB versioning.</li>
+          <li>Gitea organization + 5 teams are created; you are added to <C>admins</C>.</li>
+          <li>Next: <Link to="/guides/admin-users">Users</Link> → <Link to="/guides/admin-orgs">webhook</Link> → repository → <Link to="/guides/admin-db-connections">DB connections</Link>.</li>
+          <li>Organization link says "not found"? <b>Edit → Save</b> once: it repairs missing teams and your membership.</li>
         </ul>
       ) },
-      { h: 'Register', body: <Steps>
-        <li><b>New system</b> → organization name, display name, DB type, template repository → Save.</li>
-        <li>Then: <Link to="/guides/admin-users">Users</Link> → repositories → <Link to="/guides/admin-db-connections">DB connections</Link> → <Link to="/guides/admin-db-environments">DB environments</Link>.</li>
+    ],
+  },
+  {
+    slug: 'admin-orgs', group: 'Administration', title: 'Manage organizations',
+    summary: 'Admin list of every Gitea organization, with the webhook that connects each one to assetGit.',
+    keywords: '조직 관리 웹훅 연결 공개 비공개 팀 권한 차이 Organizations 와 차이',
+    sections: [
+      { h: 'What it means', body: <Meaning><b>Organizations</b> is the member's view: only the organizations you belong to, for daily work. <b>Manage organizations</b> is the admin's control panel: <i>every</i> organization in Gitea, even ones you are not in, plus the <b>assetGit webhook</b> — the wire through which Gitea reports events back to assetGit.</Meaning> },
+      { h: 'Open', body: open('/admin/orgs', 'Administration → Manage organizations') },
+      { h: 'Buttons on each row', body: rows([
+        ['Teams & members', 'Opens the organization\u2019s Teams tab — add people to teams.'],
+        ['assetGit webhook', 'Connect (first time) or Resync (if broken). Once per organization.'],
+        ['New organization', 'Only for shared things like platform. Project organizations come from Target systems.'],
+      ], ['Button', 'What it does']) },
+      { h: 'Why the webhook matters', body: (
+        <ul style={ulStyle}>
+          <li>Pull request merged → assetGit releases the object locks of that branch.</li>
+          <li>Review requested, pipeline failed, release approved → notification emails.</li>
+          <li>Without it these silently do not happen. Check it shows <b>Connected</b>.</li>
+        </ul>
+      ) },
+      { h: 'Visibility', body: <><b>Private</b> (members only — normal for projects), <b>Internal</b> (every signed-in user, e.g. <C>platform</C>), <b>Public</b> (anyone).</> },
+    ],
+  },
+  {
+    slug: 'admin-db-connections', group: 'Administration', title: 'DB connections',
+    summary: 'The address book of DB accounts. Passwords are encrypted and only reach workflows as Actions secrets.',
+    keywords: 'DB 접속 정보 연결 등록 비밀번호 테스트 동기화 시크릿 JDBC 계정 의미',
+    sections: [
+      { h: 'What it means', body: <Meaning>Workflows on the server change the database for you, so they need accounts. A DB connection is <b>one account for one purpose</b> (ADMIN, DEV, WORK, CI, PROD …). assetGit keeps the password encrypted and <b>Sync</b> copies it to Gitea as secrets that only workflows can read — people never see it again, and it never appears in files.</Meaning> },
+      { h: 'Open', body: open('/admin/db-connections', 'Administration → DB connections') },
+      { h: 'How to set it up', body: <>
+        <p style={{ margin: '0 0 8px' }}><b>Add connection</b>, then fill in:</p>
+        {fields([
+          ['System', 'the target system', 'Which project this account belongs to.'],
+          ['Purpose', 'ADMIN, DEV, WORK, CI, PROD, READONLY …', 'Which workflow uses it. One connection per purpose.'],
+          ['DB type · JDBC URL', <C>{'jdbc:tibero:thin:@<host>:<port>:<db>'}</C>, 'Where the DB is. No password in the URL.'],
+          ['Account · Password', 'the DB account', 'Encrypted; never shown again.'],
+          ['Sync Actions secrets to', 'Organization-wide (normal)', 'Where the secrets go. PROD and ADMIN only to a dedicated repository (REPO:…). "Do not sync" = assetGit only (e.g. READONLY).'],
+          ['Secret name prefix', <>e.g. <C>DB_WORK</C></>, <>Secrets become <C>DB_WORK_JDBC_URL</C>, <C>_USER</C>, <C>_PASSWORD</C>.</>],
+          ['Enabled', 'on', 'Off = kept but not used.'],
+        ])}
+      </> },
+      { h: 'Then', body: <Steps>
+        <li><b>Test</b> — checks the account can sign in.</li>
+        <li><b>Sync</b> — copies it to Gitea. Without this, workflows can't see it.</li>
+        <li>Password changed in the DB? <b>Edit</b>, type the new one, <b>Sync</b> again.</li>
       </Steps> },
-      { h: 'Edit, deactivate', body: <><b>Edit → Save</b> also repairs the organization: it creates missing teams and adds you to <C>admins</C> (use it if the organization link shows "not found"). Set <b>Inactive</b> to hide a finished project without deleting anything.</> },
+      { h: 'Good to know', body: (
+        <ul style={ulStyle}>
+          <li>Register <b>ADMIN</b> and <b>DEV</b> first — they already exist. WORK and CI are created from <Link to="/guides/admin-db-environments">DB environments</Link>.</li>
+          <li>Delete does not remove secrets already synced to Gitea.</li>
+          <li>The placement check warns when the shared work schema is on a different server from the admin account.</li>
+        </ul>
+      ) },
+    ],
+  },
+  {
+    slug: 'admin-db-environments', group: 'Administration', title: 'DB environments',
+    summary: 'One card per DB purpose for a system. Shows what is missing and creates new schemas through a pull request.',
+    keywords: 'DB 환경 스키마 요청 생성 공용 작업 개인 CI 운영 읽기 전용 관리자 계정 비밀값 동기화 카드 의미',
+    sections: [
+      { h: 'What it means', body: <Meaning>A project needs several schemas, each for one job (see the table). This page shows <b>one card per job</b> for the selected system, so you can see at a glance which are ready. Missing ones are <b>requested</b>, not created by hand: the request becomes a pull request, a dba approves it, and a workflow creates the schema — so every schema has a recorded, reviewed origin.</Meaning> },
+      { h: 'Open', body: <>{open('/admin/db-environments', 'Administration → DB environments')} Choose the system at the top right.</> },
+      { h: 'The cards', body: rows([
+        ['ADMIN', 'Admin account', 'Can create other accounts. Runs db/admin scripts (db-admin).', 'Register (exists)'],
+        ['DEV', 'Base schema', 'What is merged into dev (db-deploy-dev). The development web app uses it.', 'Register (exists)'],
+        ['WORK', 'Shared work schema', 'The team\u2019s common dev DB. Safe table changes land here on push.', 'Request'],
+        ['CI', 'CI schema', 'A scratch copy where pull requests are checked (db-pr).', 'Request'],
+        ['PROD', 'Production', 'Live DB, used only by deploy-prod after an approved release.', 'Later'],
+        ['READONLY', 'Read-only', 'Lets assetGit show change history and drift.', 'Later'],
+      ], ['Card', 'Name', 'What it is for', 'How']) },
+      { h: 'How to set it up', body: <Steps>
+        <li>ADMIN and DEV: register in <Link to="/guides/admin-db-connections">DB connections</Link>; they appear on the cards.</li>
+        <li><b>Request new schema</b> → purpose WORK → schema name (uppercase), password, repository → Create. A pull request <C>{'db/admin/A…__create_<schema>.sql'}</C> opens. Tick "Also register the connection" to skip a step later.</li>
+        <li>dba approves, admin merges → <C>db-admin</C> creates the schema.</li>
+        <li>Back on the card: <b>Test connection</b> → <b>Sync secrets</b>.</li>
+        <li>Repeat for CI. Then <b>Request personal schema</b> for each developer (<C>{'<org>_<ID>'}</C>).</li>
+      </Steps> },
+      { h: 'Advanced', body: <>Appears once WORK is registered: compare the shared work schema with its source, sync differences, reload test data, rebuild or clone the CI schema. Each one is also a request — nothing runs on the DB straight from this page.</> },
     ],
   },
   {
@@ -214,73 +361,18 @@ const ADMIN: Guide[] = [
     summary: 'Approve sign-ups, add accounts, set roles and teams, suspend people who left.',
     keywords: '사용자 계정 가입 승인 권한 역할 팀 정지 AD 로컬 관리자 감사',
     sections: [
-      { h: 'Open', body: open('/admin/users', 'Users') },
+      { h: 'What it means', body: <Meaning>One person = one assetGit login + one Gitea account with the same name. assetGit decides who may sign in; Gitea teams decide what they may do in each project.</Meaning> },
+      { h: 'Open', body: open('/admin/users', 'Administration → Users') },
       { h: 'Add or approve', body: <Steps>
-        <li>New sign-ups wait for approval in the list. Approve them, or use <b>Add user</b>.</li>
-        <li>Login type: <b>Corporate AD</b> (signs in with the AD password) or <b>Local account</b> (contractors, etc.).</li>
-        <li>Each user gets a Gitea account with the same name, used for git push and pull requests.</li>
+        <li>New sign-ups wait in the list: approve them, or <b>Add user</b>.</li>
+        <li>Login type: <b>Corporate AD</b> (AD password) or <b>Local account</b> (contractors, etc.).</li>
+        <li><b>Teams</b> button: put the user into teams of each organization in one place.</li>
       </Steps> },
-      { h: 'Roles and teams', body: rows([
+      { h: 'Roles', body: rows([
         ['Portal admin', 'Sees the Administration menu and can change everything.'],
         ['Auditor', 'Can view records (history, approvals) but not change them.'],
-        ['Teams button', 'Shows and changes the user\u2019s teams in every organization in one place.'],
       ]) },
-      { h: 'Someone leaves', body: <>Set <b>Suspended</b>: it blocks both assetGit and Gitea login but keeps their history. The lower list shows Gitea accounts not linked to an assetGit login (service or old accounts).</> },
-    ],
-  },
-  {
-    slug: 'admin-orgs', group: 'Administration', title: 'Manage organizations',
-    summary: 'All Gitea organizations, and the webhook that connects each one to assetGit.',
-    keywords: '조직 관리 웹훅 연결 공개 비공개 팀 권한',
-    sections: [
-      { h: 'Open', body: open('/admin/orgs', 'Manage organizations') },
-      { h: 'Connect the webhook (once per organization)', body: <>Click the organization's <b>webhook</b> → <b>Connect</b>. It sends pull requests, reviews, releases, pipeline results, pushes and issues to assetGit. Without it object locks are not released on merge and notification emails are not sent. <b>Resync</b> fixes a broken one.</> },
-      { h: 'Teams and members', body: <>Open the organization (<Link to="/orgs">Organizations</Link> → name) → <b>Teams</b>. Pick a team on the left; add members, or <b>Edit</b> its permission per feature (code, issues, pull requests, Actions …).</> },
-      { h: 'New organization', body: <>Normally created by <Link to="/guides/admin-target-systems">Target systems</Link>. Create one here only for shared things such as <C>platform</C>. Visibility: Public, Internal (signed-in users) or Private (members only).</> },
-    ],
-  },
-  {
-    slug: 'admin-db-environments', group: 'Administration', title: 'DB environments',
-    summary: 'One card per DB purpose. Request new schemas here; they are created through a pull request, not by hand.',
-    keywords: 'DB 환경 스키마 요청 생성 공용 작업 개인 CI 운영 읽기 전용 관리자 계정 비밀값 동기화',
-    sections: [
-      { h: 'Open', body: <>{open('/admin/db-environments', 'DB environments')} Choose the system at the top right.</> },
-      { h: 'The cards', body: rows([
-        ['WORK', 'Shared work schema — the team\u2019s common dev DB. Used by db-me on push.'],
-        ['CI', 'CI schema — checks pull requests (db-pr).'],
-        ['DEV', 'Base schema — what is merged into dev (db-deploy-dev).'],
-        ['ADMIN', 'Admin account — runs db/admin scripts such as creating schemas (db-admin).'],
-        ['PROD (later)', 'Production — used only by deploy-prod.'],
-        ['READONLY (later)', 'Read-only account for the change history and drift pages.'],
-      ], ['Card', 'What it is for']) },
-      { h: 'Order', body: <Steps>
-        <li>Register <b>ADMIN</b> and <b>DEV</b> first (existing accounts) in <Link to="/guides/admin-db-connections">DB connections</Link>.</li>
-        <li><b>Request new schema</b> for WORK, then CI. A pull request with <C>{'db/admin/A…__create_<schema>.sql'}</C> opens; dba approves, admins merge, db-admin creates it.</li>
-        <li>On each card: <b>Test connection</b>, then <b>Sync secrets</b>.</li>
-        <li><b>Request personal schema</b> for each developer.</li>
-      </Steps> },
-      { h: 'Advanced', body: <>Shown after WORK is registered: compare the shared work schema with its source, sync differences, reload test data, or rebuild the CI schema. Each opens a request; nothing runs on the DB directly from this page.</> },
-    ],
-  },
-  {
-    slug: 'admin-db-connections', group: 'Administration', title: 'DB connections',
-    summary: 'The list of DB accounts per purpose. Passwords are encrypted and only reach workflows as Actions secrets.',
-    keywords: 'DB 접속 정보 연결 등록 비밀번호 테스트 동기화 시크릿 JDBC',
-    sections: [
-      { h: 'Open', body: open('/admin/db-connections', 'DB connections') },
-      { h: 'Add a connection', body: <Steps>
-        <li><b>Add connection</b>: system, purpose (WORK, CI, DEV, ADMIN, PROD, READONLY, …), JDBC URL, account, password.</li>
-        <li><b>Actions sync</b>: organization-wide secrets (normal), or "Do not sync" for accounts only assetGit uses.</li>
-        <li><b>Test</b>, then <b>Sync</b>. Workflows read <C>{'DB_<PURPOSE>_JDBC_URL · USER · PASSWORD'}</C>.</li>
-      </Steps> },
-      { h: 'Rules', body: (
-        <ul style={ulStyle}>
-          <li>The password is never shown again. To change it, Edit and type a new one, then Sync.</li>
-          <li>Delete does not remove secrets already synced to Gitea.</li>
-          <li>The placement check warns when the shared work schema is on a different server from the admin account.</li>
-          <li>Connection details live only here — never in files, issues or chat.</li>
-        </ul>
-      ) },
+      { h: 'Someone leaves', body: <>Set <b>Suspended</b>: it blocks both assetGit and Gitea login but keeps their history.</> },
     ],
   },
   {
@@ -288,16 +380,16 @@ const ADMIN: Guide[] = [
     summary: 'How assetGit reaches Gitea. Check it first when something between the two stops working.',
     keywords: 'Gitea 서버 연결 설정 주소 토큰 서비스 계정 웹훅 비밀 마스터 키',
     sections: [
-      { h: 'Open', body: open('/admin/gitea-server', 'Gitea server') },
-      { h: 'Current status', body: <>Where the settings come from (config file or saved here), the service account, whether a token and webhook secret are set, the last test and who changed it.</> },
-      { h: 'Connection settings', body: rows([
+      { h: 'What it means', body: <Meaning>assetGit acts in Gitea through its own <b>service account</b>. This page holds where Gitea is and that account's token. Set once at install; you rarely change it.</Meaning> },
+      { h: 'Open', body: open('/admin/gitea-server', 'Administration → Gitea server') },
+      { h: 'Settings', body: rows([
         ['API URL', 'How the assetGit server reaches Gitea (internal address).'],
         ['Clone URL', 'What developers use for git clone (https).'],
         ['SSH clone URL', 'Optional.'],
-        ['Service account token', 'assetGit\u2019s own Gitea account token. Created by the install script.'],
+        ['Service account token', 'assetGit\u2019s Gitea token. Created by the install script.'],
         ['Webhook signing secret', 'Proves webhook calls really come from Gitea.'],
       ]) },
-      { h: 'If saving fails', body: <>"No master key" means the server lacks <C>secrets/master_key</C>. That is fixed on the server by an operator, not here.</> },
+      { h: 'If saving fails', body: <>"No master key" means the server lacks <C>secrets/master_key</C> — an operator fixes it on the server.</> },
     ],
   },
   {
@@ -305,13 +397,13 @@ const ADMIN: Guide[] = [
     summary: 'Gitea itself: runners, pipelines, scheduled tasks, emails and leftover repositories.',
     keywords: 'Gitea 사이트 관리 러너 파이프라인 크론 이메일 시스템 웹훅 미등록 저장소',
     sections: [
-      { h: 'Open', body: open('/admin/site', 'Gitea site admin') },
+      { h: 'Open', body: open('/admin/site', 'Administration → Gitea site admin') },
       { h: 'Tabs', body: rows([
-        ['Runners', 'Build and DB runners and whether they are online. Create a registration token to add one; delete stale ones.'],
+        ['Runners', 'Build and DB runners and whether they are online. Registration token to add one; delete stale ones.'],
         ['All pipelines', 'Every workflow run in every repository — find a stuck or failed run.'],
         ['Cron tasks', 'Gitea\u2019s scheduled jobs. Run now if needed.'],
         ['System webhooks', 'Webhooks for all repositories.'],
-        ['Emails', 'All Gitea account emails. Change them in Users (assetGit is updated too).'],
+        ['Emails', 'All Gitea account emails. Change them in Users.'],
         ['Unadopted repositories', 'Repositories on disk but not in Gitea after a restore: adopt or delete.'],
       ], ['Tab', 'What it is for']) },
     ],
@@ -561,7 +653,7 @@ function Overview() {
         <h1 style={{ fontSize: 32, fontWeight: 600, margin: '0 0 8px' }}>Git Guides</h1>
         <div style={{ color: gh.muted, fontSize: 16 }}>
           How code and DB changes move from your PC to production: feature branch → dev → main → approved release.
-          New here? Start with <Link to="/guides/how-it-works">How assetGit works</Link>. Admins setting up a system: <Link to="/guides/admin-setup">Setting up a system</Link>.
+          New here? Start with <Link to="/guides/how-it-works">How assetGit works</Link>. Admins setting up a system: <Link to="/guides/admin-setup">Setup process</Link> and <Link to="/guides/admin-menus-map">How the admin menus fit together</Link>.
         </div>
       </div>
       <ArchDiagram />
