@@ -1,5 +1,5 @@
 # assetGit 서버 배포 (/data/assetgit) — Gitea 를 포함한 한 벌.
-#   assetGit: proxy(HTTPS) · web(화면) · backend(서버) · cms-db(플랫폼 DB) · cms-db-backup
+#   assetGit: proxy(HTTPS) · web(화면) · backend(서버) · assetgit-db(플랫폼 DB) · assetgit-db-backup
 #   Gitea    : gitea · gitea-db · gitea-backup
 #   실행기    : runner-build(빌드) · runner-db(DB 워크플로, 라벨 db-dev — 모든 대상 시스템 공용)  ← profile "runner", 별도 VM 권고
 # assetGit 이미지는 CI 가 빌드해 Gitea 패키지 저장소에 올린 것을 받는다(한 번 빌드, 승격 배포).
@@ -37,12 +37,12 @@ services:
     container_name: assetgit-backend   # 이름 고정(뒤에 -1 안 붙음)
     image: ${REGISTRY}${IMAGE_PATH}/assetgit-backend:${ASSETGIT_VERSION:?.env 에 ASSETGIT_VERSION 이 없습니다}
     depends_on:
-      cms-db: { condition: service_healthy }
+      assetgit-db: { condition: service_healthy }
       gitea: { condition: service_healthy }
     environment:
-      CMS_DB_URL: jdbc:postgresql://cms-db:5432/assetcms
-      CMS_DB_USER: assetcms
-      CMS_DB_PASSWORD_FILE: /run/secrets/cms_db_password
+      ASSETGIT_DB_URL: jdbc:postgresql://assetgit-db:5432/assetgit
+      ASSETGIT_DB_USER: assetgit
+      ASSETGIT_DB_PASSWORD_FILE: /run/secrets/assetgit_db_password
       ASSETGIT_AUTH_MODE: ${ASSETGIT_AUTH_MODE:-ad}   # ad(사내 AD) | accounts(AD 없음: assetGit 자체 계정)
       AD_DOMAIN: ${AD_DOMAIN:-}
       AD_URL: ${AD_URL:-}
@@ -55,7 +55,7 @@ services:
       JDBC_DRIVER_DIR: /opt/jdbc
       JAVA_OPTS: -Xms256m -Xmx1g -Djavax.net.ssl.trustStore=/opt/certs/truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit
       TZ: Asia/Seoul
-    secrets: [cms_db_password, gitea_service_token, webhook_secret, master_key]
+    secrets: [assetgit_db_password, gitea_service_token, webhook_secret, master_key]
     volumes:
       - /opt/jdbc:/opt/jdbc:ro                                # 대상 DB 종류별 JDBC 드라이버 폴더(상용은 이미지에 넣지 않음)
       - ./certs/truststore.p12:/opt/certs/truststore.p12:ro   # AD(LDAPS) 사내 CA
@@ -64,40 +64,40 @@ services:
     restart: always
     logging: *logging
 
-  cms-db:
-    container_name: assetgit-cms-db   # 이름 고정(뒤에 -1 안 붙음)
+  assetgit-db:
+    container_name: assetgit-db   # 이름 고정(뒤에 -1 안 붙음)
     image: ${REGISTRY}postgres:16
     environment:
-      POSTGRES_DB: assetcms
-      POSTGRES_USER: assetcms
-      POSTGRES_PASSWORD_FILE: /run/secrets/cms_db_password
+      POSTGRES_DB: assetgit
+      POSTGRES_USER: assetgit
+      POSTGRES_PASSWORD_FILE: /run/secrets/assetgit_db_password
       TZ: Asia/Seoul
-    secrets: [cms_db_password]
-    volumes: [./data/cms-db:/var/lib/postgresql/data]
+    secrets: [assetgit_db_password]
+    volumes: [./data/assetgit-db:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U assetcms -d assetcms"]
+      test: ["CMD-SHELL", "pg_isready -U assetgit -d assetgit"]
       interval: 5s
       retries: 20
     restart: always
     logging: *logging
 
   # 매일 플랫폼 DB 덤프(14일 보관). 다른 서버·NAS 복사는 서버 cron 으로
-  cms-db-backup:
-    container_name: assetgit-cms-db-backup   # 이름 고정(뒤에 -1 안 붙음)
+  assetgit-db-backup:
+    container_name: assetgit-db-backup   # 이름 고정(뒤에 -1 안 붙음)
     image: ${REGISTRY}postgres:16
     depends_on:
-      cms-db: { condition: service_healthy }
+      assetgit-db: { condition: service_healthy }
     environment:
       PGPASSFILE: /tmp/.pgpass
-    secrets: [cms_db_password]
+    secrets: [assetgit_db_password]
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        printf 'cms-db:5432:assetcms:assetcms:%s\n' "$$(cat /run/secrets/cms_db_password)" > /tmp/.pgpass && chmod 600 /tmp/.pgpass
+        printf 'assetgit-db:5432:assetgit:assetgit:%s\n' "$$(cat /run/secrets/assetgit_db_password)" > /tmp/.pgpass && chmod 600 /tmp/.pgpass
         while true; do
-          f=/backups/assetcms-$$(date +%Y%m%d).dump
-          if pg_dump -h cms-db -U assetcms -Fc assetcms > "$$f"; then
-            find /backups -name 'assetcms-*.dump' -mtime +14 -delete
+          f=/backups/assetgit-$$(date +%Y%m%d).dump
+          if pg_dump -h assetgit-db -U assetgit -Fc assetgit > "$$f"; then
+            find /backups -name 'assetgit-*.dump' -mtime +14 -delete
           else
             echo "플랫폼 DB 백업 실패" >&2; rm -f "$$f"
           fi
@@ -252,7 +252,7 @@ services:
     logging: *logging
 
 secrets:
-  cms_db_password:     { file: ./secrets/cms_db_password }
+  assetgit_db_password:     { file: ./secrets/assetgit_db_password }
   gitea_db_password:   { file: ./secrets/gitea_db_password }
   gitea_service_token: { file: ./secrets/gitea_service_token }
   webhook_secret:      { file: ./secrets/webhook_secret }

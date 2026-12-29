@@ -10,9 +10,14 @@ args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); don
 set -- ${args[@]+"${args[@]}"}
 . ./role.sh
 need_env
-for f in secrets/cms_db_password secrets/gitea_db_password secrets/master_key certs/server.crt certs/truststore.p12; do
+for f in secrets/assetgit_db_password secrets/gitea_db_password secrets/master_key certs/server.crt certs/truststore.p12; do
   [ -s "$f" ] || { echo "!! $f 가 없습니다. 처음 설치면 bash dev_install.sh (운용 서버 bash mng_install.sh <버전>)." >&2; exit 1; }
 done
+if [ -d data/cms-db ] && [ ! -d data/assetgit-db ]; then
+  echo "!! 예전 이름의 플랫폼 DB 폴더 data/cms-db 가 있습니다(지금 이름 data/assetgit-db, DB assetgit). 그대로 올리면 빈 DB 로 시작합니다." >&2
+  echo "   데이터가 없는 새 설치면: ./down.sh && rm -rf data/cms-db secrets/cms_db_password 뒤 다시 실행" >&2
+  exit 1
+fi
 secrets_owner || exit 1     # backend(app 사용자)가 비밀값을 읽을 수 있게
 
 banner "올림: ${*:-모두} (버전 ${ASSETGIT_VERSION:-})"

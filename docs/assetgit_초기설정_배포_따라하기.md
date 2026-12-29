@@ -41,7 +41,7 @@ flowchart LR
 | A2 | `.env` 작성, `secrets/` 비밀값 생성(DB 비밀번호·웹훅·**마스터 키**), 사내 인증서 | 서버 | 마스터 키는 백업과 **다른 곳**에 따로 보관 |
 | A3 | 대상 DB 종류별 JDBC 드라이버 jar 를 `/opt/jdbc` 에 둠(예: Tibero jar) | 서버 | 상용 드라이버는 이미지에 넣지 않는다 |
 | A4 | `docker compose up -d gitea-db gitea` → 서비스 계정·토큰 → `secrets/gitea_service_token` | 서버 | `docker compose ps gitea` healthy |
-| A5 | `docker compose up -d` (proxy·web·backend·cms-db·백업) | 서버 | 로그에 `Started AssetGitApplication` |
+| A5 | `docker compose up -d` (proxy·web·backend·assetgit-db·백업) | 서버 | 로그에 `Started AssetGitApplication` |
 | A6 | 첫 로그인(AD) → 첫 관리자 승인 | assetGit 화면 | 머리글에 "관리" 메뉴 |
 | A7 | **관리 → Gitea 서버**: API 주소·복제 주소·웹훅 비밀값 → 연결 시험 → 저장 | 화면 | 연결 시험 성공 |
 | A8 | 실행기 등록 토큰(Gitea 사이트 관리 → Actions → Runners, **전역**) → `secrets/runner_token`·`runner_db_token` → `docker compose --profile runner up -d runner-build runner-db` | Gitea 화면 → 서버 | Runners 화면에 `db-dev` 라벨 실행기 Idle |
@@ -257,7 +257,7 @@ sequenceDiagram
 |---|---|---|
 | `db-drift` | 매일 06:00 | 기준·공용 스키마와 저장소 비교 → 다르면 흡수 PR + 공지 |
 | `db-overlay-report` | 매주 월 09:00 | 오래된 개인 덧씌움 공지 |
-| 백업 | 매일 | cms-db·Gitea 백업(마스터 키는 따로) |
+| 백업 | 매일 | assetgit-db·Gitea 백업(마스터 키는 따로) |
 
 ---
 

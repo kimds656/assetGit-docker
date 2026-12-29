@@ -43,8 +43,8 @@ if [ "$SERVER_ROLE" = prod ] && [ "$only" != dbtools ]; then
   install -d backups
   f="backups/pre-update-from-${prev_ver:-unknown}-$(date +%Y%m%d-%H%M).dump"
   say "플랫폼 DB 백업 → $f"
-  docker compose exec -T cms-db pg_dump -U assetcms -d assetcms -Fc > "$f" \
-    || { rm -f "$f"; die "백업 실패: 올리지 않음(새 이미지는 빌드됨). cms-db 상태: ./ctl.sh ps"; }
+  docker compose exec -T assetgit-db pg_dump -U assetgit -d assetgit -Fc > "$f" \
+    || { rm -f "$f"; die "백업 실패: 올리지 않음(새 이미지는 빌드됨). assetgit-db 상태: ./ctl.sh ps"; }
   [ -s "$f" ] || die "백업 파일이 비었습니다: $f"
 fi
 

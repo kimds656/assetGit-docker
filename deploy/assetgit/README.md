@@ -103,7 +103,7 @@ git tag -f deployed-dev HEAD
 | `proxy` | `assetgit-proxy` | 화면 HTTPS(`HTTPS_PORT`)·HTTP(`HTTP_PORT`) |
 | `web` | `assetgit-web` | 화면(frontend) |
 | `backend` | `assetgit-backend` | assetGit API |
-| `cms-db` · `cms-db-backup` | `assetgit-cms-db` · `assetgit-cms-db-backup` | 플랫폼 DB(PostgreSQL)·매일 백업 |
+| `assetgit-db` · `assetgit-db-backup` | `assetgit-db` · `assetgit-db-backup` | 플랫폼 DB(PostgreSQL)·매일 백업 |
 | `gitea` | `gitea` | Gitea(`GITEA_HTTP_PORT`·`GITEA_SSH_PORT`) |
 | `gitea-db` · `gitea-backup` | `assetgit-gitea-db` · `assetgit-gitea-backup` | Gitea DB·매일 백업 |
 | `runner-build` · `runner-db` | `assetgit-runner-build` · `assetgit-runner-db` | 실행기(`./up.sh runner` 때만) |
@@ -111,7 +111,7 @@ git tag -f deployed-dev HEAD
 
 | 파일·폴더 | 내용 |
 |---|---|
-| `docker-compose.yml` | assetGit(proxy·web·backend·cms-db) + Gitea(gitea·gitea-db) + 매일 백업 2종 + 실행기 2종(profile `runner`) |
+| `docker-compose.yml` | assetGit(proxy·web·backend·assetgit-db) + Gitea(gitea·gitea-db) + 매일 백업 2종 + 실행기 2종(profile `runner`) |
 | `.env_dev.sample`, `.env_mng.sample` | 개발·운용 서버 설정 견본 → 서버에서 `.env` 로 복사 (비밀값 없음) |
 | `dev_install.sh`, `mng_install.sh`, `install.sh`, `init.sh`, `admin_add.sh` | 최초 설치(0장, SETUP.md). `init.sh` = secrets·certs·data, `admin_add.sh` = 관리자 만들기 |
 | `dev_update.sh`, `mng_update.sh`, `update.sh`, `build.sh`, `up.sh`, `down.sh`, `ctl.sh`, `role.sh` | 서버 업데이트·빌드·시작·중지·운영 (0장) |
@@ -136,7 +136,7 @@ cp .env_dev.sample .env && vi .env     # 운용 서버는 .env_mng.sample
 install -d -m 700 secrets
 install -d certs data backups
 umask 077
-openssl rand -base64 24 | tr -d '\n' > secrets/cms_db_password
+openssl rand -base64 24 | tr -d '\n' > secrets/assetgit_db_password
 openssl rand -base64 24 | tr -d '\n' > secrets/gitea_db_password
 openssl rand -hex 32     | tr -d '\n' > secrets/webhook_secret
 openssl rand -base64 32  | tr -d '\n' > secrets/master_key     # 잃으면 화면에서 저장한 비밀값을 모두 다시 넣어야 함. 따로 보관
@@ -209,7 +209,7 @@ docker compose --profile runner up -d runner-build runner-db
 
 | 대상 | 방법 |
 |---|---|
-| 플랫폼 DB | `cms-db-backup`이 매일 `backups/assetcms-YYYYMMDD.dump`(14일 보관) |
+| 플랫폼 DB | `assetgit-db-backup`이 매일 `backups/assetgit-YYYYMMDD.dump`(14일 보관) |
 | Gitea | `gitea-backup`이 매일 `backups/gitea-dump-YYYYMMDD.zip`(저장소·DB·설정, 14일 보관) |
 | 다른 서버·NAS 복사 | 서버 cron으로 `backups/`를 복사 |
 | 마스터 키 | `secrets/master_key`를 백업과 **다른 곳**에 따로 보관 |

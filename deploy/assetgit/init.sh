@@ -21,7 +21,7 @@ fi
 install -d -m 700 secrets
 umask 077
 mk() { [ -s "secrets/$1" ] && echo "   그대로 secrets/$1" || { eval "$2" | tr -d '\n' > "secrets/$1"; echo "   만듦   secrets/$1"; }; }
-mk cms_db_password   'openssl rand -base64 24'
+mk assetgit_db_password   'openssl rand -base64 24'
 mk gitea_db_password 'openssl rand -base64 24'
 mk webhook_secret    'openssl rand -hex 32'
 mk master_key        'openssl rand -base64 32'

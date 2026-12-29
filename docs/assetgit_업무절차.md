@@ -42,7 +42,7 @@
 | 할 일 | 어디서 | 내용 |
 |---|---|---|
 | 서버 준비 | assetGit 서버(Linux) | Docker·compose, `/data/assetgit` 에 `deploy/assetgit` 배치, `secrets/` 값, JDBC 드라이버 폴더 `/opt/jdbc`(대상 DB 종류별 jar) |
-| 기동 | 서버 | `docker compose up -d` → proxy·web·backend·cms-db·gitea·gitea-db·백업 |
+| 기동 | 서버 | `docker compose up -d` → proxy·web·backend·assetgit-db·gitea·gitea-db·백업 |
 | 첫 관리자 | assetGit 화면 | AD 로그인 → 첫 관리자 승인(최초 1회) |
 | Gitea 연동 | **관리 → Gitea 서버** | API 주소·서비스 토큰·웹훅 비밀값 → 연결 시험 → 저장 |
 | 실행기 | 서버 | 등록 토큰은 **Gitea 사이트 관리 → Actions → Runners**(전역). `runner-db`(라벨 `db-dev`, 모든 시스템 공용), `runner-build`. 운영 DB 반영용 `db-prod` 실행기는 운영망에 따로 [확인 필요: 위치] |
@@ -340,7 +340,7 @@ flowchart TB
     PX[proxy nginx HTTPS]
     WEB[web 화면]
     BE[backend API<br/>대상 시스템·사용자·DB 접속·선점·알림]
-    CDB[(cms-db<br/>PostgreSQL)]
+    CDB[(assetgit-db<br/>PostgreSQL)]
     GT[Gitea<br/>조직 = 대상 시스템<br/>저장소·PR·Actions·패키지]
     GDB[(gitea-db)]
     RB[runner-build]
@@ -381,7 +381,7 @@ flowchart TB
 
 | 구성 | 어디 | 비고 |
 |---|---|---|
-| assetGit(web·backend·cms-db) | assetGit 서버 docker | 대상 시스템이 늘어도 한 벌 |
+| assetGit(web·backend·assetgit-db) | assetGit 서버 docker | 대상 시스템이 늘어도 한 벌 |
 | Gitea | 같은 compose | 대상 시스템마다 조직 1개 |
 | 실행기 `db-dev` | 같은 서버(또는 별도 VM 권고) | 모든 시스템 공용. 접속 정보는 저장소마다 비밀값 |
 | 실행기 `db-prod` | 대상 운영망 | 운영 DB 반영·반출만 [확인 필요: 위치] |

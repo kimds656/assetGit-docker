@@ -9,9 +9,9 @@ die() { echo "!! $*" >&2; exit 1; }
 . ./role.sh
 need_env
 { true </dev/tty; } 2>/dev/null || die "입력을 받으므로 터미널에서 실행하세요: ./admin_add.sh"
-[ -n "$(docker compose ps -q cms-db 2>/dev/null)" ] || die "cms-db 가 떠 있지 않습니다: ./up.sh"
+[ -n "$(docker compose ps -q assetgit-db 2>/dev/null)" ] || die "assetgit-db 가 떠 있지 않습니다: ./up.sh"
 ask() { local a; read -r -p "$1${2:+ [$2]}: " a </dev/tty; printf '%s' "${a:-${2:-}}"; }
-psql_() { docker compose exec -T cms-db psql -q -v ON_ERROR_STOP=1 -U assetcms -d assetcms "$@"; }
+psql_() { docker compose exec -T assetgit-db psql -q -v ON_ERROR_STOP=1 -U assetgit -d assetgit "$@"; }
 mode="${ASSETGIT_AUTH_MODE:-ad}"
 banner "관리자 만들기 (로그인 방식 $mode)"
 

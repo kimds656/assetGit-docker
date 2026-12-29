@@ -79,11 +79,11 @@ env_from_sample() {
 }
 
 # backend 는 이미지 안 app 사용자(root 아님)로 돌므로, backend 가 읽는 비밀값 파일을 그 uid 소유로(600 유지).
-# cms-db·Gitea 는 root 로 읽으므로 상관없다. up.sh·init.sh·install.sh 가 부른다.
+# assetgit-db·Gitea 는 root 로 읽으므로 상관없다. up.sh·init.sh·install.sh 가 부른다.
 secrets_owner() {
   local img="${REGISTRY:-}$IMAGE_PATH/assetgit-backend:${ASSETGIT_VERSION:-}" uid f
   uid="$(docker run --rm --entrypoint id "$img" -u 2>/dev/null)" || { echo "!! 이미지 $img 에서 app uid 를 알 수 없습니다" >&2; return 1; }
-  for f in cms_db_password gitea_service_token webhook_secret master_key; do
+  for f in assetgit_db_password gitea_service_token webhook_secret master_key; do
     [ -f "$ROLE_DIR/secrets/$f" ] && chown "$uid" "$ROLE_DIR/secrets/$f" && chmod 600 "$ROLE_DIR/secrets/$f"
   done
   return 0

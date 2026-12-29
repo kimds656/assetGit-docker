@@ -28,7 +28,7 @@ assetGit-docker/
 flowchart LR
   B["브라우저"] --> FE["frontend<br/>Nginx: 정적 화면 + /api 넘김"]
   FE -- "/api" --> BE["backend<br/>Spring Boot :8080"]
-  BE --> DB[("cms-db<br/>PostgreSQL 16")]
+  BE --> DB[("assetgit-db<br/>PostgreSQL 16")]
   BE -- "REST + Sudo" --> G["gitea 28.4"]
   G --> GDB[("gitea-db")]
   G -- "웹훅(HMAC)" --> BE
@@ -110,7 +110,7 @@ flowchart LR
 
 | 값 | 어디에 | 누가 읽나 |
 |---|---|---|
-| 플랫폼 DB 비밀번호 | `secrets/cms_db_password` | backend, cms-db |
+| 플랫폼 DB 비밀번호 | `secrets/assetgit_db_password` | backend, assetgit-db |
 | 마스터 키 | `secrets/master_key` (base64 32바이트) | backend. **잃으면 화면에서 저장한 비밀값을 모두 다시 넣어야 함** |
 | Gitea 서비스 토큰(첫 기동용) | `secrets/gitea_service_token` | backend |
 | 웹훅 비밀값(첫 기동용) | `secrets/webhook_secret` | backend |

@@ -83,7 +83,7 @@ step 4 "assetGit 올리기"
 
 # ── 5 첫 관리자 ──
 step 5 "첫 관리자"
-admins="$(docker compose exec -T cms-db psql -U assetcms -d assetcms -tAc \
+admins="$(docker compose exec -T assetgit-db psql -U assetgit -d assetgit -tAc \
   "SELECT count(*) FROM scm_user_role WHERE role='PORTAL_ADMIN'" | tr -d '[:space:]')"
 need_admin=0
 if [ "${admins:-0}" != 0 ]; then

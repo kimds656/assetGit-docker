@@ -14,9 +14,9 @@ spring:
   application:
     name: assetgit
   datasource:
-    url: ${CMS_DB_URL:jdbc:postgresql://cms-db:5432/assetcms}
-    username: ${CMS_DB_USER:assetcms}
-    password: ${CMS_DB_PASSWORD:}          # compose 에서 secrets/cms_db_password 파일을 읽어 넣는다
+    url: ${ASSETGIT_DB_URL:jdbc:postgresql://assetgit-db:5432/assetgit}
+    username: ${ASSETGIT_DB_USER:assetgit}
+    password: ${ASSETGIT_DB_PASSWORD:}          # compose 에서 secrets/assetgit_db_password 파일을 읽어 넣는다
   flyway:
     locations: classpath:db/migration
   session:

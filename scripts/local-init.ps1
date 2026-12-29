@@ -44,7 +44,10 @@ function Get-RandomText([int]$n) { return [Convert]::ToBase64String((New-RandomB
 
 Write-Host '[1/4] 비밀값 파일'
 New-Item -ItemType Directory -Force (Join-Path $secrets 'jdbc') | Out-Null
-Write-Secret 'cms_db_password' (Get-RandomText 24)
+# 예전 이름 cms_db_password 가 있으면 이름만 바꿈(기존 DB 비밀번호 그대로)
+$old = Join-Path $secrets 'cms_db_password'; $new = Join-Path $secrets 'assetgit_db_password'
+if ((Test-Path $old) -and -not (Test-Path $new)) { Move-Item $old $new; Write-Host '  cms_db_password → assetgit_db_password : 이름 바꿈' }
+Write-Secret 'assetgit_db_password' (Get-RandomText 24)
 Write-Secret 'gitea_db_password' (Get-RandomText 24)
 Write-Secret 'webhook_secret' (Get-RandomText 32)
 Write-Secret 'master_key' ([Convert]::ToBase64String((New-RandomBytes 32)))

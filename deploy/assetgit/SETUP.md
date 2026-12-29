@@ -137,7 +137,7 @@ cd /data/assetGit-docker/deploy/assetgit
 | `certs/truststore.p12` | backend 가 믿는 CA: ad 면 사내 CA, accounts 면 Java 기본 공인 CA(비밀번호 `changeit` 은 compose 와 맞춤). 이 파일이 없는 채로 compose 를 올리면 Docker 가 같은 이름의 빈 폴더를 만들어 backend 가 뜨지 않는다 |
 | `data/gitea`, `backups/` | 소유자 uid 1000 (Gitea·Gitea 백업) |
 | `data/mirrors`, `data/intake` | 소유자 = 이미지 안 app 사용자 |
-| `data/cms-db`, `data/gitea-db` | 만들지 않는다. PostgreSQL 이 처음 시작할 때 만든다 |
+| `data/assetgit-db`, `data/gitea-db` | 만들지 않는다. PostgreSQL 이 처음 시작할 때 만든다 |
 
 ## 5. JDBC 드라이버 (대상 DB 가 정해지면)
 
@@ -205,7 +205,7 @@ read -rs -p "한 번 더: " PW2 </dev/tty; echo
   || { echo "!! 10~72자, 영문과 숫자를 섞을 것"; exit 1; }
 Q=${PW//\\/\\\\}; Q=${Q//\'/\'\'}
 cd /data/assetGit-docker/deploy/assetgit
-{ printf "\\\\set pw '%s'\n" "$Q"; cat <<'SQL'; } | docker compose exec -T cms-db psql -q -v ON_ERROR_STOP=1 -U assetcms -d assetcms -v login="$LOGIN" -v gid="$GITEA_ID" -v mail="$EMAIL"
+{ printf "\\\\set pw '%s'\n" "$Q"; cat <<'SQL'; } | docker compose exec -T assetgit-db psql -q -v ON_ERROR_STOP=1 -U assetgit -d assetgit -v login="$LOGIN" -v gid="$GITEA_ID" -v mail="$EMAIL"
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 INSERT INTO scm_user (login_name, source, email, gitea_username, status, approved_by, approved_at, password_hash)
 SELECT :'login', 'LOCAL', :'mail', :'gid', 'ACTIVE', 'bootstrap', now(), '{bcrypt}' || crypt(:'pw', gen_salt('bf', 10))
@@ -235,7 +235,7 @@ S
 
 ```bash
 cd /data/assetGit-docker/deploy/assetgit
-docker compose exec -T cms-db psql -U assetcms -d assetcms -c \
+docker compose exec -T assetgit-db psql -U assetgit -d assetgit -c \
   "SELECT user_id, login_name, status FROM scm_user ORDER BY user_id;"
 ```
 
@@ -247,7 +247,7 @@ LOGIN="<위 결과의 login_name 그대로>"
 GITEA_ID="<Gitea 아이디 = 스키마 아이디, 소문자, 바꾸지 않음>"
 EMAIL="<본인 이메일>"
 cd /data/assetGit-docker/deploy/assetgit
-docker compose exec -T cms-db psql -v ON_ERROR_STOP=1 -U assetcms -d assetcms \
+docker compose exec -T assetgit-db psql -v ON_ERROR_STOP=1 -U assetgit -d assetgit \
   -v login="$LOGIN" -v gid="$GITEA_ID" -v mail="$EMAIL" <<'SQL'
 UPDATE scm_user SET status='ACTIVE', gitea_username=:'gid', email=:'mail',
        approved_by='bootstrap', approved_at=now()
