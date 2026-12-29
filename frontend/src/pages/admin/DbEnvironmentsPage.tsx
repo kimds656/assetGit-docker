@@ -44,7 +44,7 @@ export default function DbEnvironmentsPage() {
   const byEnv = (code: string) => list.data?.find((c) => c.envCode === code);
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 1100 }}>
+    <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 1500 }}>
       <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
         <div>
           <Typography.Title level={3} style={{ margin: 0 }}>DB environments</Typography.Title>
@@ -60,43 +60,53 @@ export default function DbEnvironmentsPage() {
         </Space>
       </Space>
 
-      <Box title="How schemas are created (all work goes through PR → approve → pipeline)">
-        <Steps size="small" items={[
-          { title: 'Request', description: 'Password goes to repository secrets' },
-          { title: 'PR', description: 'db/admin/A…__create_<schema>.sql' },
-          { title: 'Approve & merge', description: 'dba approves → admins merge (protected files)' },
-          { title: 'Run db-admin', description: 'Admin account (DB_ADMIN_*)' },
-          { title: 'Test connection & sync secrets', description: 'This page' },
-        ]} />
-      </Box>
+      <Row gutter={[24, 24]} align="top">
+        <Col xs={24} xl={16}>
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            {sys && <WorkOpsBox system={sys} work={byEnv('WORK')?.username} />}
 
-      <Box title="Work schema model: ③ shared + personal overlay">
-        <Typography.Paragraph style={{ margin: 0 }}>
-          Tables, data and stable code live in one shared work schema (<Typography.Text code>{byEnv('WORK')?.username ?? '<BASE>_WORK'}</Typography.Text>);
-          each developer's personal schema (<Typography.Text code>{'<BASE>_<ID>'}</Typography.Text>) holds <b>only the code objects they changed</b>.
-          All other names are personal synonyms pointing to the shared schema. The local web app connects with <Typography.Text code>{'CURRENT_SCHEMA=<BASE>_<ID>'}</Typography.Text>
-          to test your changed procedures, while everyone else keeps using the shared (existing) ones.
-        </Typography.Paragraph>
-        <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-          Developer PCs only need git. When a work branch is pushed, <Typography.Text code>db-me</Typography.Text> on the assetGit server puts code into the pusher's personal schema
-          and table changes (V) and triggers into the shared schema (repository variable <Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>).
-          After merging to dev, once db-deploy-dev applies the change to the shared schema, matching personal overlays are dropped on the next push (drop all: run db-me with action=clean).
-        </Typography.Paragraph>
-      </Box>
+            {systems.isSuccess && !systems.data?.length && (
+              <Alert type="warning" showIcon message="No target system yet"
+                description={<>Schemas belong to a target system. Register one first in <Link to="/admin/systems">Administration → Target systems</Link>, then come back here.</>} />
+            )}
+            {list.isError && <Alert type="error" message={(list.error as Error).message} />}
+            <Row gutter={[16, 16]}>
+              {ENVS.map((e) => (
+                <Col key={e.code} xs={24} md={12}>
+                  <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} noSystem={!sys} onRequest={() => setRequesting(e.code)} />
+                </Col>
+              ))}
+            </Row>
+          </Space>
+        </Col>
+        {/* 설명은 오른쪽 열(좁은 화면에서는 아래로) */}
+        <Col xs={24} xl={8}>
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            <Box title="How schemas are created (all work goes through PR → approve → pipeline)">
+              <Steps size="small" direction="vertical" items={[
+                { title: 'Request', description: 'Password goes to repository secrets' },
+                { title: 'PR', description: 'db/admin/A…__create_<schema>.sql' },
+                { title: 'Approve & merge', description: 'dba approves → admins merge (protected files)' },
+                { title: 'Run db-admin', description: 'Admin account (DB_ADMIN_*)' },
+                { title: 'Test connection & sync secrets', description: 'This page' },
+              ]} />
+            </Box>
 
-      {sys && <WorkOpsBox system={sys} work={byEnv('WORK')?.username} />}
-
-      {systems.isSuccess && !systems.data?.length && (
-        <Alert type="warning" showIcon message="No target system yet"
-          description={<>Schemas belong to a target system. Register one first in <Link to="/admin/systems">Administration → Target systems</Link>, then come back here.</>} />
-      )}
-      {list.isError && <Alert type="error" message={(list.error as Error).message} />}
-      <Row gutter={[16, 16]}>
-        {ENVS.map((e) => (
-          <Col key={e.code} xs={24} md={12}>
-            <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} noSystem={!sys} onRequest={() => setRequesting(e.code)} />
-          </Col>
-        ))}
+            <Box title="Work schema model: ③ shared + personal overlay">
+              <Typography.Paragraph style={{ margin: 0 }}>
+                Tables, data and stable code live in one shared work schema (<Typography.Text code>{byEnv('WORK')?.username ?? '<BASE>_WORK'}</Typography.Text>);
+                each developer's personal schema (<Typography.Text code>{'<BASE>_<ID>'}</Typography.Text>) holds <b>only the code objects they changed</b>.
+                All other names are personal synonyms pointing to the shared schema. The local web app connects with <Typography.Text code>{'CURRENT_SCHEMA=<BASE>_<ID>'}</Typography.Text>
+                to test your changed procedures, while everyone else keeps using the shared (existing) ones.
+              </Typography.Paragraph>
+              <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
+                Developer PCs only need git. When a work branch is pushed, <Typography.Text code>db-me</Typography.Text> on the assetGit server puts code into the pusher's personal schema
+                and table changes (V) and triggers into the shared schema (repository variable <Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>).
+                After merging to dev, once db-deploy-dev applies the change to the shared schema, matching personal overlays are dropped on the next push (drop all: run db-me with action=clean).
+              </Typography.Paragraph>
+            </Box>
+          </Space>
+        </Col>
       </Row>
 
       {sys && (
