@@ -16,6 +16,13 @@ interface Repo { id: number; name: string; full_name: string; description: strin
 interface Perm { is_owner: boolean; is_admin: boolean; can_write: boolean; can_read: boolean; can_create_repository: boolean }
 
 const PERM_LABEL: Record<string, string> = { none: 'None', read: 'Read', write: 'Write', admin: 'Admin', owner: 'Owner' };
+/** 팀 권한 표시: owner·admin 은 그대로, 기능별(units_map) 팀은 Gitea 가 permission=none 을 주므로 기능 중 가장 높은 권한. */
+const RANK = ['none', 'read', 'write', 'admin', 'owner'];
+function teamPerm(t: Pick<GTeam, 'permission' | 'units_map'>): string {
+  if (t.permission === 'owner' || t.permission === 'admin') return t.permission;
+  const top = Object.values(t.units_map ?? {}).reduce((a, b) => (RANK.indexOf(b) > RANK.indexOf(a) ? b : a), t.permission ?? 'none');
+  return top;
+}
 const UNITS: [string, string][] = [['repo.code', 'Code'], ['repo.issues', 'Issues'], ['repo.pulls', 'Pull requests'], ['repo.releases', 'Releases'], ['repo.wiki', 'Wiki'], ['repo.projects', 'Projects'], ['repo.packages', 'Packages'], ['repo.actions', 'Actions'], ['repo.ext_issues', 'External issues'], ['repo.ext_wiki', 'External wiki']];
 
 /** 조직(GitHub Organization): 저장소·구성원·팀·프로젝트·패키지·활동·설정. */
@@ -90,19 +97,18 @@ function Members({ org, canAdmin, admin }: { org: string; canAdmin: boolean; adm
 function Teams({ org, canAdmin, admin }: { org: string; canAdmin: boolean; admin: boolean }) {
   const [sp, setSp] = useSearchParams();
   const teams = useG<GTeam[]>(`/orgs/${enc(org)}/teams?limit=100`, { admin });
-  const sel = teams.data?.find((t) => String(t.id) === sp.get('team'));
+  // Settings 탭처럼 처음엔 첫 팀을 보여 준다
+  const sel = teams.data?.find((t) => String(t.id) === sp.get('team')) ?? teams.data?.[0];
   const [edit, setEdit] = useState<Partial<GTeam> | null>(null);
   const pick = (id?: number) => { const n = new URLSearchParams(sp); if (id) n.set('team', String(id)); else n.delete('team'); setSp(n); };
   return (
+    // Settings 탭과 같은 배치: 왼쪽 메뉴(팀) · 오른쪽 상자(선택한 팀)
     <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-      <div style={{ width: 240, flex: 'none' }}>
-        {canAdmin && <GreenButton block onClick={() => setEdit({})} style={{ marginBottom: 8 }}>New team</GreenButton>}
-        <Menu mode="inline" selectedKeys={sel ? [String(sel.id)] : []} onClick={(e) => pick(Number(e.key))} style={{ borderInlineEnd: 'none' }}
-          items={(teams.data ?? []).map((t) => ({ key: String(t.id), label: <span>{t.name} <Tag style={{ marginLeft: 4 }}>{PERM_LABEL[t.permission] ?? t.permission}</Tag></span> }))} />
-      </div>
+      <Menu mode="inline" selectedKeys={sel ? [String(sel.id)] : []} onClick={(e) => pick(Number(e.key))} style={{ width: 200, flex: 'none', borderInlineEnd: 'none' }}
+        items={(teams.data ?? []).map((t) => ({ key: String(t.id), label: t.name }))} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        {sel ? <TeamDetail org={org} team={sel} canAdmin={canAdmin} admin={admin} onEdit={() => setEdit(sel)} onDeleted={() => pick()} />
-          : <Typography.Text type="secondary">Select a team on the left. A team = a set of people + a set of repositories + permissions (read, write, admin; per feature).</Typography.Text>}
+        {sel ? <TeamDetail org={org} team={sel} canAdmin={canAdmin} admin={admin} onNew={() => setEdit({})} onEdit={() => setEdit(sel)} onDeleted={() => pick()} />
+          : <Typography.Text type="secondary">A team = a set of people + a set of repositories + permissions (read, write, admin; per feature).</Typography.Text>}
       </div>
       {edit && <TeamModal org={org} team={edit} admin={admin} onClose={() => setEdit(null)} />}
     </div>
@@ -117,7 +123,8 @@ function TeamModal({ org, team, admin, onClose }: { org: string; team: Partial<G
   const save = useMutation({
     mutationFn: (v: { name: string; description: string; permission: string; units_map: Record<string, string>; includes_all_repositories: boolean; can_create_org_repo: boolean }) => {
       const units_map = v.permission === 'admin' ? Object.fromEntries(UNITS.map(([k]) => [k, 'admin'])) : v.units_map;
-      const body = { ...v, units_map, units: Object.keys(units_map).filter((k) => units_map[k] !== 'none') };
+      // Gitea 는 units 와 units_map 을 함께 받지 않는다 → units_map 만
+      const body = { ...v, units_map };
       return team.id ? g.patch(`/teams/${team.id}`, body, { admin }) : g.post(`/orgs/${enc(org)}/teams`, body, { admin });
     },
     onSuccess: () => { qc.invalidateQueries(); onClose(); },
@@ -161,7 +168,7 @@ function TeamModal({ org, team, admin, onClose }: { org: string; team: Partial<G
   );
 }
 
-function TeamDetail({ org, team, canAdmin, admin, onEdit, onDeleted }: { org: string; team: GTeam; canAdmin: boolean; admin: boolean; onEdit: () => void; onDeleted: () => void }) {
+function TeamDetail({ org, team, canAdmin, admin, onNew, onEdit, onDeleted }: { org: string; team: GTeam; canAdmin: boolean; admin: boolean; onNew: () => void; onEdit: () => void; onDeleted: () => void }) {
   const members = useG<GUser[]>(`/teams/${team.id}/members?limit=100`, { admin });
   const repos = useG<Repo[]>(`/teams/${team.id}/repos?limit=100`, { admin });
   const orgRepos = useGList<Repo>(canAdmin ? `/orgs/${enc(org)}/repos?limit=100` : null);
@@ -177,8 +184,8 @@ function TeamDetail({ org, team, canAdmin, admin, onEdit, onDeleted }: { org: st
   const units = team.units_map ?? {};
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Box title={<>{team.name} <Tag>{PERM_LABEL[team.permission] ?? team.permission}</Tag></>}
-        extra={canAdmin && <Space><Button size="small" onClick={onEdit}>Edit</Button>{team.name !== 'Owners' && <Popconfirm title="Delete this team?" onConfirm={() => remove.mutate()}><Button size="small" danger>Delete</Button></Popconfirm>}</Space>}>
+      <Box title={<>{team.name} <Tag>{PERM_LABEL[teamPerm(team)] ?? teamPerm(team)}</Tag></>}
+        extra={canAdmin && <Space><GreenButton size="small" onClick={onNew}>New team</GreenButton><Button size="small" onClick={onEdit}>Edit</Button>{team.name !== 'Owners' && <Popconfirm title="Delete this team?" onConfirm={() => remove.mutate()}><Button size="small" danger>Delete</Button></Popconfirm>}</Space>}>
         <div style={{ color: gh.muted }}>{team.description}</div>
         <Space wrap style={{ marginTop: 8 }}>
           {UNITS.filter(([k]) => units[k] && units[k] !== 'none').map(([k, l]) => <Tag key={k}>{l}: {PERM_LABEL[units[k]] ?? units[k]}</Tag>)}
