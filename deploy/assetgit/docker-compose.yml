@@ -26,13 +26,13 @@ services:
     logging: *logging
 
   web:
-    image: ${REGISTRY}${IMAGE_PATH}/assetgit-frontend:${ASSETGIT_VERSION:-${ASSET_CMS_VERSION}}
+    image: ${REGISTRY}${IMAGE_PATH}/assetgit-frontend:${ASSETGIT_VERSION:-${ASSET_CMS_VERSION:-}}
     depends_on: [backend]
     restart: always
     logging: *logging
 
   backend:
-    image: ${REGISTRY}${IMAGE_PATH}/assetgit-backend:${ASSETGIT_VERSION:-${ASSET_CMS_VERSION}}
+    image: ${REGISTRY}${IMAGE_PATH}/assetgit-backend:${ASSETGIT_VERSION:-${ASSET_CMS_VERSION:-}}
     depends_on:
       cms-db: { condition: service_healthy }
       gitea: { condition: service_healthy }
