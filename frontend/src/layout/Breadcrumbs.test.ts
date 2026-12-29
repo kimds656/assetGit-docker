@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { crumbsFor } from './Breadcrumbs';
+import { crumbsFor, crumbsFromTrail } from './Breadcrumbs';
 
 const labels = (p: string) => crumbsFor(p).map((c) => c.label);
 
 describe('crumbsFor', () => {
-  it('관리 화면: Administration 은 화면이 없는 묶음', () => {
-    expect(labels('/admin/systems')).toEqual(['Home', 'Administration', 'Target systems']);
-    expect(crumbsFor('/admin/systems')[1].to).toBeUndefined();
-    expect(labels('/admin/orgs')).toEqual(['Home', 'Administration', 'Manage organizations']);
+  it('관리 화면: 묶음 이름 없이 메뉴 이름', () => {
+    expect(labels('/admin/systems')).toEqual(['Home', 'Target systems']);
+    expect(labels('/admin/orgs')).toEqual(['Home', 'Manage organizations']);
+  });
+  it('지나온 경로: Target systems → testapp', () => {
+    const c = crumbsFromTrail(['/admin/systems', '/orgs/testapp'], '/orgs/testapp', { '/admin/systems': 'Target systems' });
+    expect(c.map((x) => x.label)).toEqual(['Home', 'Target systems', 'testapp']);
+    expect(c[1].to).toBe('/admin/systems');
   });
   it('조직·저장소 세부', () => {
     expect(labels('/orgs/icam')).toEqual(['Home', 'Organizations', 'icam']);

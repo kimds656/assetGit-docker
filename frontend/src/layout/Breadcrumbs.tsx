@@ -1,7 +1,7 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 import { Fragment } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { gh } from '../theme';
 
 /** 경로 조각 → 화면 이름(왼쪽 메뉴 이름과 맞춤). */
@@ -28,7 +28,6 @@ export function crumbsFor(path: string): Crumb[] {
     return out;
   }
   if (p[0] === 'admin') {
-    out.push({ label: 'Administration' });
     if (p[1]) out.push({ label: p[1] === 'orgs' ? 'Manage organizations' : (LABEL[p[1]] ?? p[1]), to: `/admin/${p[1]}` });
     return out;
   }
@@ -38,14 +37,26 @@ export function crumbsFor(path: string): Crumb[] {
   return out;
 }
 
-/** 각 화면 위: ← 뒤로 · Home › 묶음 › 화면 › 세부. 마지막 조각은 지금 화면이라 글로만. */
-export default function Breadcrumbs() {
-  const loc = useLocation();
+/** 한 화면 주소의 이름(위치 표시 한 칸). */
+export function labelFor(full: string, menu: Record<string, string>): string {
+  const path = full.split('?')[0];
+  if (menu[path]) return menu[path];
+  const c = crumbsFor(path);
+  return c[c.length - 1].label;
+}
+
+/** 지나온 경로 → 위치 표시. 경로가 없으면(주소로 바로 들어옴) 주소로 만든다. */
+export function crumbsFromTrail(trail: string[], here: string, menu: Record<string, string>): Crumb[] {
+  if (!trail.length || trail[trail.length - 1].split('?')[0] !== here) return crumbsFor(here);
+  return [{ label: 'Home', to: '/' }, ...trail.map((t) => ({ label: labelFor(t, menu), to: t }))];
+}
+
+/** 각 화면 위: ← 뒤로 · Home › 들어온 메뉴 화면 › … › 지금 화면. 앞 칸은 그 단계로 돌아가는 링크, 마지막 칸은 글로만. */
+export default function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   const nav = useNavigate();
-  const crumbs = crumbsFor(loc.pathname);
-  // 바로 이 화면으로 들어왔으면(브라우저 기록 없음) 뒤로 = 한 단계 위 화면
+  // 뒤로 = 위치 표시의 바로 앞 단계 화면
   const parent = [...crumbs.slice(0, -1)].reverse().find((c) => c.to)?.to ?? '/';
-  const back = () => (loc.key === 'default' ? nav(parent) : nav(-1));
+  const back = () => nav(parent);
   return (
     <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 24px', borderBottom: `1px solid ${gh.border}`, fontSize: 13, color: gh.muted, flexWrap: 'wrap' }}>
       <Button size="small" type="text" icon={<ArrowLeftOutlined />} onClick={back} aria-label="Back" title="Back" />

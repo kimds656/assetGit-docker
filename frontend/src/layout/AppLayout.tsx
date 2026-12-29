@@ -12,7 +12,8 @@ import { api, post } from '../api/client';
 import { isPortalAdmin, useSession } from '../store/session';
 import { gh } from '../theme';
 import { SideNav, SideItem } from './GhNav';
-import Breadcrumbs from './Breadcrumbs';
+import Breadcrumbs, { crumbsFromTrail } from './Breadcrumbs';
+import { loadTrail, nextTrail, pathOf, saveTrail } from './trail';
 
 interface SystemView {
   systemId: string;
@@ -52,6 +53,16 @@ export default function AppLayout() {
   const nav = useNavigate();
   const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
+  // 지나온 화면(위치 표시). 메뉴·머리글로 이동하면 새로 시작(go), 화면 안 링크는 이어 붙임
+  const fromMenu = useRef(false);
+  const [trail, setTrail] = useState<string[]>(loadTrail);
+  const go = (to: string) => { fromMenu.current = true; nav(to); };
+  useEffect(() => {
+    const t = nextTrail(loadTrail(), loc.pathname + loc.search, { fromMenu: fromMenu.current });
+    fromMenu.current = false;
+    saveTrail(t);
+    setTrail(t);
+  }, [loc.key]);  // eslint-disable-line react-hooks/exhaustive-deps
   const wide = !!Grid.useBreakpoint().lg;
   const [pinned, setPinned] = useState(() => localStorage.getItem('assetgit.sidenav') !== 'off');
   useEffect(() => { localStorage.setItem('assetgit.sidenav', pinned ? 'on' : 'off'); }, [pinned]);
@@ -137,8 +148,13 @@ export default function AppLayout() {
   const here = loc.pathname.startsWith('/repos/') && loc.pathname.split('/').length >= 4
     ? `/repos/${loc.pathname.split('/').slice(2, 4).join('/')}`
     : loc.pathname;
+  const menuLabels: Record<string, string> = Object.fromEntries(
+    globalItems.flatMap((it) => ('key' in it && typeof it.label === 'string' ? [[it.key, it.label]] : [])));
   const keys = globalItems.map((it) => ('key' in it ? it.key : undefined)).filter((k): k is string => !!k);
-  const active = keys.includes(here) ? here
+  // 들어온 메뉴 화면이 있으면 그 메뉴를 선택(예: Target systems → testapp 조직 화면이어도 Target systems)
+  const root = trail.length && pathOf(trail[trail.length - 1]) === loc.pathname ? pathOf(trail[0]) : null;
+  const active = root && keys.includes(root) ? root
+    : keys.includes(here) ? here
     : keys.filter((k) => k !== '/' && (here === k || here.startsWith(`${k}/`))).sort((a, b) => b.length - a.length)[0] ?? here;
   // 저장소 화면은 머리글 아래 회색 띠(탭)까지 붙어야 해서 바깥 여백을 두지 않는다. 나머지 화면은 여백을 둔다.
   const bare = /^\/repos\/[^/]+\/[^/]+$/.test(loc.pathname) || loc.pathname === '/' || loc.pathname === '/issues' || loc.pathname === '/pulls' || loc.pathname.startsWith('/guides');
@@ -159,19 +175,19 @@ export default function AppLayout() {
         <Input
           ref={search} style={{ width: 280 }} prefix={<SearchOutlined style={{ color: gh.muted }} />}
           placeholder="Type / to search" allowClear
-          onPressEnter={(e) => { const v = (e.target as HTMLInputElement).value.trim(); nav(v ? `/repos?q=${encodeURIComponent(v)}` : '/repos'); }}
+          onPressEnter={(e) => { const v = (e.target as HTMLInputElement).value.trim(); go(v ? `/repos?q=${encodeURIComponent(v)}` : '/repos'); }}
         />
         {createItems.length > 0 && (
-          <Dropdown menu={{ items: createItems, onClick: (e) => nav(e.key) }} trigger={['click']}>
+          <Dropdown menu={{ items: createItems, onClick: (e) => go(e.key) }} trigger={['click']}>
             <Button aria-label="Create new" style={{ ...iconBtn, width: 48 }}><PlusOutlined /> ▾</Button>
           </Dropdown>
         )}
-        <Button aria-label="Your issues" title="Your issues" style={iconBtn} icon={<ExclamationCircleOutlined />} onClick={() => nav('/issues')} />
-        <Button aria-label="Your pull requests" title="Your pull requests" style={iconBtn} icon={<PullRequestOutlined />} onClick={() => nav('/pulls')} />
+        <Button aria-label="Your issues" title="Your issues" style={iconBtn} icon={<ExclamationCircleOutlined />} onClick={() => go('/issues')} />
+        <Button aria-label="Your pull requests" title="Your pull requests" style={iconBtn} icon={<PullRequestOutlined />} onClick={() => go('/pulls')} />
         <Badge dot={!!unread.data?.new || !!newNotices} color={newNotices ? 'orange' : gh.accent} offset={[-4, 4]}>
-          <Button aria-label="Notifications" title="Notifications" style={iconBtn} icon={<BellOutlined />} onClick={() => nav('/notifications')} />
+          <Button aria-label="Notifications" title="Notifications" style={iconBtn} icon={<BellOutlined />} onClick={() => go('/notifications')} />
         </Badge>
-        <Dropdown menu={{ items: accountItems, onClick: (e) => (e.key === 'logout' ? logout() : nav(e.key)) }} trigger={['click']}>
+        <Dropdown menu={{ items: accountItems, onClick: (e) => (e.key === 'logout' ? logout() : go(e.key)) }} trigger={['click']}>
           <button type="button" aria-label={`Account menu for ${who}`} style={{ width: 32, height: 32, borderRadius: '50%', border: 0, background: gh.done, color: '#fff', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
             {who.slice(0, 2).toUpperCase()}
           </button>
@@ -182,16 +198,16 @@ export default function AppLayout() {
         title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</span>}
         styles={{ body: { padding: '8px 8px 8px 16px' } }}
       >
-        <SideNav items={globalItems} active={active} onSelect={(k) => { setDrawer(false); nav(k); }} />
+        <SideNav items={globalItems} active={active} onSelect={(k) => { setDrawer(false); go(k); }} />
       </Drawer>
       <div style={{ display: 'flex', alignItems: 'flex-start' }}>
         {panel && (
           <aside style={{ width: 240, flex: '0 0 240px', position: 'sticky', top: 0, maxHeight: '100vh', overflowY: 'auto', borderRight: `1px solid ${gh.border}`, padding: '8px 8px 16px 12px', alignSelf: 'stretch', minHeight: 'calc(100vh - 57px)' }}>
-            <SideNav items={globalItems} active={active} onSelect={(k) => nav(k)} />
+            <SideNav items={globalItems} active={active} onSelect={(k) => go(k)} />
           </aside>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          {loc.pathname !== '/' && <Breadcrumbs />}
+          {loc.pathname !== '/' && <Breadcrumbs crumbs={crumbsFromTrail(trail, loc.pathname, menuLabels)} />}
           <main style={bare ? undefined : { padding: 24, maxWidth: 1280, margin: '0 auto' }}>
             <Outlet />
           </main>
