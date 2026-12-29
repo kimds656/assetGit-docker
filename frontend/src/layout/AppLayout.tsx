@@ -12,6 +12,7 @@ import { api, post } from '../api/client';
 import { isPortalAdmin, useSession } from '../store/session';
 import { gh } from '../theme';
 import { SideNav, SideItem } from './GhNav';
+import Breadcrumbs from './Breadcrumbs';
 
 interface SystemView {
   systemId: string;
@@ -132,9 +133,13 @@ export default function AppLayout() {
     { type: 'divider' },
     { key: 'logout', label: 'Sign out' },
   ];
-  const active = loc.pathname.startsWith('/repos/') && loc.pathname.split('/').length >= 4
+  // 왼쪽 메뉴 선택 = 주소와 앞부분이 가장 길게 맞는 메뉴(예: /orgs/icam → Organizations, /repos/a/b/pulls/3 → 그 저장소 또는 All repositories)
+  const here = loc.pathname.startsWith('/repos/') && loc.pathname.split('/').length >= 4
     ? `/repos/${loc.pathname.split('/').slice(2, 4).join('/')}`
     : loc.pathname;
+  const keys = globalItems.map((it) => ('key' in it ? it.key : undefined)).filter((k): k is string => !!k);
+  const active = keys.includes(here) ? here
+    : keys.filter((k) => k !== '/' && (here === k || here.startsWith(`${k}/`))).sort((a, b) => b.length - a.length)[0] ?? here;
   // 저장소 화면은 머리글 아래 회색 띠(탭)까지 붙어야 해서 바깥 여백을 두지 않는다. 나머지 화면은 여백을 둔다.
   const bare = /^\/repos\/[^/]+\/[^/]+$/.test(loc.pathname) || loc.pathname === '/' || loc.pathname === '/issues' || loc.pathname === '/pulls' || loc.pathname.startsWith('/guides');
 
@@ -185,9 +190,12 @@ export default function AppLayout() {
             <SideNav items={globalItems} active={active} onSelect={(k) => nav(k)} />
           </aside>
         )}
-        <main style={{ flex: 1, minWidth: 0, ...(bare ? {} : { padding: 24, maxWidth: 1280, margin: '0 auto' }) }}>
-          <Outlet />
-        </main>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {loc.pathname !== '/' && <Breadcrumbs />}
+          <main style={bare ? undefined : { padding: 24, maxWidth: 1280, margin: '0 auto' }}>
+            <Outlet />
+          </main>
+        </div>
       </div>
     </div>
   );

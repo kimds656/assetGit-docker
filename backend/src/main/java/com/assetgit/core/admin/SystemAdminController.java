@@ -96,16 +96,7 @@ public class SystemAdminController {
         String tpl = trim(in.templateRepo()) != null ? trim(in.templateRepo()) : org + "-template";
 
         GiteaClient.Calls g = gitea.admin();
-        boolean orgCreated = false;
-        if (!g.exists("/orgs/" + org)) {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("username", org);
-            body.put("full_name", name);
-            body.put("visibility", "private");
-            body.put("repo_admin_change_team_access", false);
-            g.post("/orgs", body);
-            orgCreated = true;
-        }
+        boolean orgCreated = ensureOrg(g, org, name);
         List<String> teamsCreated = ensureTeams(g, org);
         boolean joined = joinAdmins(g, org, me.giteaUsername());
 
@@ -133,13 +124,12 @@ public class SystemAdminController {
         if (!status.equals("ACTIVE") && !status.equals("INACTIVE")) throw bad("E_STATUS", "Status must be ACTIVE or INACTIVE.");
         String dbKind = dbKind(in.dbKind());
         systems.update(id, name, trim(in.templateRepo()), status);
-        // 예전에 등록한 시스템도 저장하면 빠진 기본 팀을 만들고 저장한 관리자를 admins 팀에 넣는다
+        // 예전에 등록한 시스템도 저장하면 없는 조직·빠진 기본 팀을 만들고 저장한 관리자를 admins 팀에 넣는다
         String org = row(id).giteaOrg();
         GiteaClient.Calls g = gitea.admin();
-        if (g.exists("/orgs/" + org)) {
-            ensureTeams(g, org);
-            joinAdmins(g, org, me.giteaUsername());
-        }
+        ensureOrg(g, org, name);
+        ensureTeams(g, org);
+        joinAdmins(g, org, me.giteaUsername());
         systems.upsertDbConfig(id, dbKind, actor);
         audit.record(actor, "SYSTEM_UPDATE", id, id, Map.of("status", status, "dbKind", dbKind == null ? "-" : dbKind));
         return row(id);
@@ -167,6 +157,18 @@ public class SystemAdminController {
             made.add(e.getKey());
         }
         return made;
+    }
+
+    /** Gitea 조직이 없으면 만든다(private). 만들었으면 true. */
+    private boolean ensureOrg(GiteaClient.Calls g, String org, String fullName) {
+        if (g.exists("/orgs/" + org)) return false;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("username", org);
+        body.put("full_name", fullName);
+        body.put("visibility", "private");
+        body.put("repo_admin_change_team_access", false);
+        g.post("/orgs", body);
+        return true;
     }
 
     /** 조직 admins 팀에 사람을 넣는다(이미 있으면 그대로). 넣었으면 true. Gitea 아이디가 없으면 건너뜀. */
