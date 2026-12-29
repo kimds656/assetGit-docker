@@ -3,7 +3,7 @@
 #   [버전]     운용 서버는 필수
 #   --yes      운용 서버에서 확인을 묻지 않음
 #   --force    이미 설치된 서버(.installed 있음)에서도 다시 돌림(된 단계는 건너뜀)
-# 순서: 1 빌드(이미지가 이미 있으면 건너뜀) → 2 secrets·certs·data(init.sh) → 3 Gitea·서비스 계정·토큰
+# 순서: (예전 이름 cms-db 정리) → 1 빌드(이미지가 이미 있으면 건너뜀, 예전 이미지면 새로 빌드) → 2 secrets·certs·data(init.sh) → 3 Gitea·서비스 계정·토큰
 #       → 4 올림(up.sh) → 5 첫 관리자(admin_add.sh) → 6 platform 조직·db-tools → .installed 남김
 # 단계마다 이미 된 것은 건너뛰므로 중간에 멈추면 고친 뒤 같은 명령을 다시 실행한다.
 set -euo pipefail
@@ -33,12 +33,23 @@ banner "최초 설치 시작 (버전 ${ver:-빌드 시각}, 로그인 방식 ${A
 confirm_prod "최초 설치(빌드 → secrets·certs → Gitea → 올림 → 관리자 → db-tools)"
 export ASSUME_YES=1        # 한 번 확인했으니 아래 단계는 묻지 않음
 
+# ── 예전 이름(cms-db) 정리 — 설치를 끝내지 못한 서버만(데이터가 없으므로 지워도 됨) ──
+if [ -d data/cms-db ] || [ -f secrets/cms_db_password ]; then
+  [ -f .installed ] && die "설치가 끝난 서버에 예전 플랫폼 DB 폴더 data/cms-db 가 있습니다. 데이터가 있을 수 있어 자동으로 지우지 않습니다"
+  echo "== 예전 이름(cms-db) 정리: 컨테이너 내림 → data/cms-db·secrets/cms_db_password 지움"
+  docker compose --profile runner down --remove-orphans
+  rm -rf data/cms-db secrets/cms_db_password
+fi
+
 # ── 1 빌드 ──
 step 1 "이미지·db-tools 빌드"
 target="${ver:-${ASSETGIT_VERSION:-}}"
+# 예전 이미지(옛 환경변수 CMS_DB_*)면 쓰지 않고 새로 빌드
+new_img() { docker run --rm --entrypoint grep "$IMAGE_PATH/assetgit-backend:$1" -q ASSETGIT_DB_PASSWORD_FILE /app/entrypoint.sh >/dev/null 2>&1; }
 if [ -n "$target" ] \
    && docker image inspect "$IMAGE_PATH/assetgit-backend:$target" "$IMAGE_PATH/assetgit-frontend:$target" >/dev/null 2>&1 \
-   && [ -s "$SRC/db-tools/target/db-tools.jar" ]; then
+   && [ -s "$SRC/db-tools/target/db-tools.jar" ] \
+   && { new_img "$target" || { echo "   버전 $target 은 예전 이미지(옛 DB 환경변수) → 새로 빌드"; false; }; }; then
   echo "   이미 빌드됨: 버전 $target (건너뜀)"
   [ "$target" = "${ASSETGIT_VERSION:-}" ] || set_env ASSETGIT_VERSION "$target"
 else
