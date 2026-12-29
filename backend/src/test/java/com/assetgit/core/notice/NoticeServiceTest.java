@@ -19,8 +19,8 @@ class NoticeServiceTest {
 
     @Test
     void assetTalkLinkUsesPublicUrlAndSkipsWhenUnset() {
-        var on = new AssetTalkSender("http://talk.invalid/hook", "", "https://cms.example.invalid/", new ObjectMapper());
-        assertThat(on.body("t", "x", "/repos/icam/app/pulls/3")).containsEntry("link", "https://cms.example.invalid/repos/icam/app/pulls/3");
+        var on = new AssetTalkSender("http://talk.invalid/hook", "", "https://assetgit.example.invalid/", new ObjectMapper());
+        assertThat(on.body("t", "x", "/repos/icam/app/pulls/3")).containsEntry("link", "https://assetgit.example.invalid/repos/icam/app/pulls/3");
         var off = new AssetTalkSender("", "", "", new ObjectMapper());
         assertThat(off.configured()).isFalse();
         assertThat(off.send("t", "x", null)).contains("not configured");

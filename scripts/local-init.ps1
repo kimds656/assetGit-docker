@@ -118,5 +118,5 @@ Write-Host '[4/4] 전체 기동'
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { throw '기동 실패' }
 Write-Host ''
-Write-Host "화면  : http://127.0.0.1:$(if ($env:CMS_WEB_PORT) { $env:CMS_WEB_PORT } else { '18088' })  (dev-admin / dev-admin-pw)"
+Write-Host "화면  : http://127.0.0.1:$(if ($env:ASSETGIT_WEB_PORT) { $env:ASSETGIT_WEB_PORT } else { '18088' })  (dev-admin / dev-admin-pw)"
 Write-Host "Gitea : http://127.0.0.1:$port  (서버 관리자 비상용)"

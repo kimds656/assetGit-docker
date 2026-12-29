@@ -36,7 +36,7 @@ flowchart LR
     GIT["git (저장소 1개)"]
     SQLT["SQL 도구 · 로컬 웹"]
   end
-  subgraph CMS["assetGit 서버 (docker 한 벌)"]
+  subgraph AG["assetGit 서버 (docker 한 벌)"]
     WEB["assetGit 화면<br/>선점 · 요청 · PR · 공지"]
     GT["Gitea<br/>조직 icam / 저장소"]
     RUN["실행기 db-dev<br/>db 도구 · JDBC 드라이버"]

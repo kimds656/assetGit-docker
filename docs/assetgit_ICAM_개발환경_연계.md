@@ -31,7 +31,7 @@ flowchart LR
     WEB["로컬 웹 (Docker)"]
   end
   subgraph SRV["assetGit 서버 (내부망)"]
-    CMS["assetGit 화면·서버"]
+    AG["assetGit 화면·서버"]
     GT["Gitea"]
     RUN["실행기<br/>build · icam-db"]
   end
@@ -43,11 +43,11 @@ flowchart LR
   DEV["개발서버"]
 
   GIT -- "clone·push (개인 토큰)" --> GT
-  DBT -- "선점 확인" --> CMS
+  DBT -- "선점 확인" --> AG
   DBT -- "db apply" --> WORK
   WEB -- "시험" --> WORK
-  CMS -- "Sudo" --> GT
-  GT -- "웹훅" --> CMS
+  AG -- "Sudo" --> GT
+  GT -- "웹훅" --> AG
   GT --> RUN
   RUN -- "PR 검증" --> CI
   RUN -- "dev 병합 적용" --> BASE

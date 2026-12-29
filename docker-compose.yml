@@ -20,7 +20,7 @@ services:
       args: { REGISTRY: "${REGISTRY:-}", NPM_REGISTRY: "${NPM_REGISTRY:-}" }
     image: assetgit-frontend:dev
     depends_on: [backend]
-    ports: ["127.0.0.1:${CMS_WEB_PORT:-18088}:80"]
+    ports: ["127.0.0.1:${ASSETGIT_WEB_PORT:-18088}:80"]
     logging: *logging
 
   backend:
@@ -31,7 +31,7 @@ services:
     depends_on:
       assetgit-db: { condition: service_healthy }
     environment:
-      SPRING_PROFILES_ACTIVE: ${CMS_PROFILE:-local}
+      SPRING_PROFILES_ACTIVE: ${ASSETGIT_PROFILE:-local}
       ASSETGIT_COOKIE_SECURE: "false"
       # DB 이름·계정 assetcms 는 기존 로컬 볼륨(asset-cms_cms-db-data) 안의 것이라 그대로 둔다(서버는 assetgit)
       ASSETGIT_DB_URL: jdbc:postgresql://assetgit-db:5432/assetcms
@@ -47,7 +47,7 @@ services:
       - secrets:/run/secrets:ro
       # 상용 JDBC 드라이버(Tibero 등). 저장소·이미지에 넣지 않는다. local-init 이 JDBC_DRIVER_DIR_HOST 의 jar 를 복사
       - jdbc:/opt/jdbc:ro
-    ports: ["127.0.0.1:${CMS_API_PORT:-18080}:8080"]
+    ports: ["127.0.0.1:${ASSETGIT_API_PORT:-18080}:8080"]
     logging: *logging
 
   assetgit-db:

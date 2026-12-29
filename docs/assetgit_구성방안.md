@@ -34,7 +34,7 @@ flowchart LR
   end
   AD["사내 AD (LDAPS)"]
 
-  subgraph CMS["assetGit (내부망)"]
+  subgraph AG["assetGit (내부망)"]
     PX["리버스 프록시 443"]
     UI["assetGit 화면·서버<br/>React + Spring Boot"]
     PDB[("플랫폼 DB<br/>PostgreSQL 16")]
