@@ -33,8 +33,9 @@ import java.util.zip.GZIPOutputStream;
  * 파일: &lt;표&gt;.snap.gz (머리: 표 이름·열(이름·형식·종류), 몸: 행) + manifest.txt(표별 행 수, 가림 규칙 수).
  */
 public final class Snapshot {
-    /** 파일 형식 표시. 이미 만든 반출 파일을 읽어야 하므로 시스템 이름이 바뀌어도 그대로 둔다. */
-    private static final String MAGIC = "ASSETCMS-SNAP-1";
+    /** 파일 형식 표시. 새로 쓰는 파일은 MAGIC, 읽을 때는 예전 이름(asset-cms 때 만든 파일)도 받는다. */
+    private static final String MAGIC = "ASSETGIT-SNAP-1";
+    private static final String MAGIC_OLD = "ASSETCMS-SNAP-1";
     /** 값 종류: S 문자열, N 숫자, T 날짜·시각, C 긴 문자열. 그 밖(BLOB 등)은 비워서 내보낸다. */
     record Column(String name, String ddl, char kind, int maxLen) {}
 
@@ -165,7 +166,8 @@ public final class Snapshot {
 
     private String loadOne(Connection c, String owner, Path f) throws SQLException, IOException {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(f)), 1 << 16))) {
-            if (!MAGIC.equals(in.readUTF())) throw new ToolException("반출 파일 형식이 아닙니다: " + f.getFileName());
+            String magic = in.readUTF();
+            if (!MAGIC.equals(magic) && !MAGIC_OLD.equals(magic)) throw new ToolException("반출 파일 형식이 아닙니다: " + f.getFileName());
             String t = in.readUTF();
             Applier.q(t);
             int n = in.readInt();

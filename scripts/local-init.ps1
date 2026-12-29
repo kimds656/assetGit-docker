@@ -1,5 +1,5 @@
 ﻿# assetGit 개발 PC 첫 준비 (Windows PowerShell 5.1 이상). 다시 실행해도 된다(있으면 건너뜀).
-#  1) secrets/ 비밀값 파일 만들기(무작위). 값은 화면에 내지 않는다 → Docker 볼륨 asset-cms-secrets 로 복사
+#  1) secrets/ 비밀값 파일 만들기(무작위). 값은 화면에 내지 않는다 → Docker 볼륨 assetgit-secrets 로 복사
 #     (소스 폴더를 붙이지 않는 이유: exFAT·네트워크 드라이브는 Docker Desktop 이 bind mount 하지 못함)
 #  2) Gitea·Gitea DB 기동 → 서비스 계정 assetgit(사이트 관리자) + 토큰 → secrets/gitea_service_token
 #  3) 시험 조직 icam, 팀 developers, 개발 계정 dev-admin·dev01 (application-local.yml 의 가짜 계정과 같은 아이디)
@@ -35,9 +35,9 @@ function Sync-Volume([string]$volume, [string]$from, [string]$filter) {
     }
 }
 function Sync-Secrets {
-    Sync-Volume 'asset-cms-secrets' $secrets '*'
+    Sync-Volume 'assetgit-secrets' $secrets '*'
     $jdbcHost = if ($env:JDBC_DRIVER_DIR_HOST) { $env:JDBC_DRIVER_DIR_HOST } else { Join-Path $secrets 'jdbc' }
-    Sync-Volume 'asset-cms-jdbc' $jdbcHost '*.jar'
+    Sync-Volume 'assetgit-jdbc' $jdbcHost '*.jar'
 }
 
 function Get-RandomText([int]$n) { return [Convert]::ToBase64String((New-RandomBytes $n)).TrimEnd('=').Replace('+', 'A').Replace('/', 'B') }
@@ -56,7 +56,7 @@ foreach ($f in 'gitea_service_token', 'runner_token') {
     if (-not (Test-Path $p)) { [System.IO.File]::WriteAllText($p, '', $utf8) }
 }
 Sync-Secrets
-Write-Host '  볼륨 asset-cms-secrets, asset-cms-jdbc : 복사함'
+Write-Host '  볼륨 assetgit-secrets, assetgit-jdbc : 복사함'
 
 Write-Host '[2/4] Gitea 기동'
 docker compose up -d gitea-db gitea

@@ -39,7 +39,7 @@ flowchart LR
 
 | 환경 | 파일 | 차이 |
 |---|---|---|
-| 개발 PC | `docker-compose.yml` | Gitea까지 한 번에 띄움. `local` 프로필(가짜 계정 `dev-admin`·`dev01`), 포트는 127.0.0.1만. 소스 폴더를 컨테이너에 붙이지 않고, 비밀값·JDBC 드라이버는 볼륨 `asset-cms-secrets`·`asset-cms-jdbc`로 복사해 씀(exFAT·네트워크 드라이브는 Docker Desktop이 bind mount 못 함) |
+| 개발 PC | `docker-compose.yml` | Gitea까지 한 번에 띄움. `local` 프로필(가짜 계정 `dev-admin`·`dev01`), 포트는 127.0.0.1만. 소스 폴더를 컨테이너에 붙이지 않고, 비밀값·JDBC 드라이버는 볼륨 `assetgit-secrets`·`assetgit-jdbc`로 복사해 씀(exFAT·네트워크 드라이브는 Docker Desktop이 bind mount 못 함) |
 | 서버 | `deploy/assetgit/docker-compose.yml` | **Gitea 포함** 한 벌(별도 Gitea compose 없음). HTTPS 프록시, AD 로그인, 매일 백업(플랫폼 DB·Gitea), 실행기는 profile `runner`. assetGit 이미지는 보관소에서 받음(서버에서 빌드 안 함) |
 
 | 서비스 | 개발 PC 주소 |

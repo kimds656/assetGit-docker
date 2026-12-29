@@ -1,12 +1,12 @@
 # assetGit 개발 PC 통합 실행 (전체 구성: 화면·서버·플랫폼 DB + Gitea·Gitea DB, 실행기는 선택)
 #   처음 한 번:  powershell -ExecutionPolicy Bypass -File scripts/local-init.ps1
-#               (비밀값 파일 → 볼륨 asset-cms-secrets, Gitea 서비스 계정·토큰, 시험 조직·사용자, 전체 기동)
+#               (비밀값 파일 → 볼륨 assetgit-secrets, Gitea 서비스 계정·토큰, 시험 조직·사용자, 전체 기동)
 #   그 뒤:      docker compose up -d --build
 #   서버 시험:  docker compose build --build-arg SKIP_TESTS=false backend
 #   실행기:     docker compose --profile runner up -d runner   (secrets/runner_token 을 채운 뒤 local-init 다시 실행)
 # 포트는 127.0.0.1 에만 연다. 운영 서버 배포는 deploy/assetgit/ 를 쓴다.
 # 소스 폴더를 컨테이너에 붙이지(bind mount) 않는다: exFAT·네트워크 드라이브에서는 Docker Desktop 이 붙이지 못한다.
-# 비밀값은 secrets/ 파일을 local-init 이 볼륨 asset-cms-secrets 로 복사해 /run/secrets 에 읽기 전용으로 붙인다.
+# 비밀값은 secrets/ 파일을 local-init 이 볼륨 assetgit-secrets 로 복사해 /run/secrets 에 읽기 전용으로 붙인다.
 name: assetgit
 
 x-logging: &logging
@@ -33,9 +33,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: ${ASSETGIT_PROFILE:-local}
       ASSETGIT_COOKIE_SECURE: "false"
-      # DB 이름·계정 assetcms 는 기존 로컬 볼륨(asset-cms_cms-db-data) 안의 것이라 그대로 둔다(서버는 assetgit)
-      ASSETGIT_DB_URL: jdbc:postgresql://assetgit-db:5432/assetcms
-      ASSETGIT_DB_USER: assetcms
+      ASSETGIT_DB_URL: jdbc:postgresql://assetgit-db:5432/assetgit
+      ASSETGIT_DB_USER: assetgit
       ASSETGIT_DB_PASSWORD_FILE: /run/secrets/assetgit_db_password
       GITEA_BASE_URL: http://gitea:3000
       GITEA_SERVICE_TOKEN_FILE: /run/secrets/gitea_service_token
@@ -53,15 +52,15 @@ services:
   assetgit-db:
     image: ${REGISTRY:-}postgres:16
     environment:
-      POSTGRES_DB: assetcms
-      POSTGRES_USER: assetcms
+      POSTGRES_DB: assetgit
+      POSTGRES_USER: assetgit
       POSTGRES_PASSWORD_FILE: /run/secrets/assetgit_db_password
       TZ: Asia/Seoul
     volumes:
       - assetgit-db-data:/var/lib/postgresql/data
       - secrets:/run/secrets:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U assetcms -d assetcms"]
+      test: ["CMD-SHELL", "pg_isready -U assetgit -d assetgit"]
       interval: 5s
       retries: 20
     logging: *logging
@@ -139,19 +138,19 @@ services:
     logging: *logging
 
 volumes:
-  # 프로젝트 이름이 asset-cms 이던 때 만든 볼륨을 그대로 쓴다(이름을 바꾸면 빈 DB·빈 Gitea 로 시작한다)
+  # 이름 고정. 예전 이름(asset-cms_*) 볼륨의 데이터는 scripts/local-migrate-volumes.ps1 로 옮긴다
   assetgit-db-data:
-    name: asset-cms_cms-db-data
+    name: assetgit-db-data
   gitea-data:
-    name: asset-cms_gitea-data
+    name: assetgit-gitea-data
   gitea-db-data:
-    name: asset-cms_gitea-db-data
+    name: assetgit-gitea-db-data
   runner-data:
-    name: asset-cms_runner-data
+    name: assetgit-runner-data
   # local-init 이 만들고 채운다(없으면 기동 실패 → local-init 을 먼저 실행)
   secrets:
     external: true
-    name: asset-cms-secrets
+    name: assetgit-secrets
   jdbc:
     external: true
-    name: asset-cms-jdbc
+    name: assetgit-jdbc
