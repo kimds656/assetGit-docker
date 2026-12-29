@@ -95,7 +95,7 @@ function DeleteSystemModal({ s, onClose, onDone }: { s: SystemRow; onClose: () =
     onSuccess: () => { message.success(`Deleted ${s.systemId}${withOrg ? ` and organization ${s.giteaOrg}` : ''}.`); onDone(); },
   });
   return (
-    <Modal open title={`Delete target system ${s.systemId}`} onCancel={onClose}
+    <Modal open title={`Delete target system ${s.systemId}`} onCancel={onClose} width={720}
       okText="Delete" okButtonProps={{ danger: true, disabled: typed !== s.systemId }} confirmLoading={remove.isPending} onOk={() => remove.mutate()}>
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Paragraph style={{ margin: 0 }}>

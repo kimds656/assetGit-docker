@@ -100,7 +100,7 @@ function DeleteOrgModal({ org, system, onClose, onDone }: { org: string; system?
   const n = repos.data?.length ?? 0;
   const blocked = !!system || org === 'platform' || n > 0;
   return (
-    <Modal open title={`Delete organization ${org}`} onCancel={onClose}
+    <Modal open title={`Delete organization ${org}`} onCancel={onClose} width={720}
       okText="Delete" okButtonProps={{ danger: true, disabled: blocked || typed !== org }} confirmLoading={remove.isPending} onOk={() => remove.mutate()}>
       <Space direction="vertical" style={{ width: '100%' }}>
         {system ? (
