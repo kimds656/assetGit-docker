@@ -93,54 +93,17 @@ cd /data/assetGit-docker/deploy/assetgit
 
 | 파일 | 내용 | 없으면 |
 |---|---|---|
-| `certs/ad-ca.crt` | AD(LDAPS) 사내 CA 인증서. `ASSETGIT_AUTH_MODE=ad` 일 때만 | ad 면 블록이 멈춘다(올린 뒤 다시 실행). accounts 면 필요 없음 |
+| `certs/ad-ca.crt` | AD(LDAPS) 사내 CA 인증서. `ASSETGIT_AUTH_MODE=ad` 일 때만 | ad 면 init.sh 가 멈춘다(올린 뒤 다시 실행). accounts 면 필요 없음 |
 | `certs/server.crt`, `certs/server.key` | 화면 HTTPS 사내 인증서 | 시험용 자체 서명 인증서를 만든다 |
 
 ```bash
-bash -e <<'S'
-cd /data/assetGit-docker/deploy/assetgit && . ./role.sh && need_env
-install -d -m 700 secrets
-umask 077
-[ -s secrets/cms_db_password ]   || openssl rand -base64 24 | tr -d '\n' > secrets/cms_db_password
-[ -s secrets/gitea_db_password ] || openssl rand -base64 24 | tr -d '\n' > secrets/gitea_db_password
-[ -s secrets/webhook_secret ]    || openssl rand -hex 32    | tr -d '\n' > secrets/webhook_secret
-[ -s secrets/master_key ]        || openssl rand -base64 32 | tr -d '\n' > secrets/master_key
-touch secrets/gitea_service_token secrets/runner_token secrets/runner_db_token
-chmod 600 secrets/*
-umask 022
-
-install -d certs
-if [ ! -s certs/server.crt ] || [ ! -s certs/server.key ]; then
-  openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
-    -keyout certs/server.key -out certs/server.crt -subj "/CN=${SERVER_HOST}" 2>/dev/null
-  echo "== 시험용 자체 서명 HTTPS 인증서 만듦"
-fi
-chmod 600 certs/server.key
-[ -d certs/truststore.p12 ] && rmdir certs/truststore.p12
-if [ ! -s certs/truststore.p12 ]; then
-  if [ "${ASSETGIT_AUTH_MODE:-ad}" = ad ]; then
-    [ -s certs/ad-ca.crt ] || { echo "!! certs/ad-ca.crt 없음: 올린 뒤 이 블록 다시 실행"; exit 1; }
-    docker run --rm -v "$PWD/certs:/c" eclipse-temurin:21-jre \
-      keytool -importcert -noprompt -alias ad-ca -file /c/ad-ca.crt \
-      -keystore /c/truststore.p12 -storetype PKCS12 -storepass changeit >/dev/null
-  else
-    # AD 없음: Java 기본 공인 CA 목록을 그대로 truststore 로(compose 가 이 파일을 꼭 붙이므로)
-    docker run --rm -v "$PWD/certs:/c" eclipse-temurin:21-jre sh -c \
-      'keytool -importkeystore -noprompt -srckeystore "$JAVA_HOME/lib/security/cacerts" -srcstorepass changeit \
-       -destkeystore /c/truststore.p12 -deststoretype PKCS12 -deststorepass changeit' >/dev/null 2>&1
-  fi
-  chmod 644 certs/truststore.p12; echo "== truststore.p12 만듦"
-fi
-
-install -d data/gitea data/mirrors data/intake backups
-chown 1000:1000 data/gitea backups
-APP_UID=$(docker run --rm --entrypoint id $IMAGE_PATH/assetgit-backend:$ASSETGIT_VERSION -u)
-chown "$APP_UID" data/mirrors data/intake
-
-docker compose config >/dev/null && echo "== compose 설정 OK"
-echo "!! secrets/master_key 를 서버 밖 안전한 곳에 따로 보관할 것"
-S
+cd /data/assetGit-docker/deploy/assetgit
+./init.sh
 ```
+
+- 먼저 2단계(`.env`)와 3단계(이미지 빌드)가 끝나 있어야 한다. 이미지가 없으면 멈추고 알려 준다.
+- 다시 실행해도 이미 있는 비밀값·인증서는 그대로 두고, 없는 것만 만든다.
+- 끝에 `== compose 설정 OK` 가 나오면 된다.
 
 | 만들어지는 것 | 설명 |
 |---|---|

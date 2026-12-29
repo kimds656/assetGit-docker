@@ -11,7 +11,7 @@ set -- ${args[@]+"${args[@]}"}
 . ./role.sh
 need_env
 for f in secrets/cms_db_password secrets/gitea_db_password secrets/master_key certs/server.crt certs/truststore.p12; do
-  [ -s "$f" ] || { echo "!! $f 가 없습니다. 처음 설치면 SETUP.md 4단계(secrets·certs·data)부터 하세요." >&2; exit 1; }
+  [ -s "$f" ] || { echo "!! $f 가 없습니다. 처음 설치면 먼저 ./init.sh 를 실행하세요(SETUP.md 4단계: secrets·certs·data)." >&2; exit 1; }
 done
 
 banner "올림: ${*:-모두} (버전 ${ASSETGIT_VERSION:-})"
