@@ -14,7 +14,12 @@ export function SideNav({ items, active, onSelect, title }: { items: SideItem[];
       {title && <div style={{ fontSize: 20, fontWeight: 600, padding: '4px 8px 12px' }}>{title}</div>}
       {items.map((it, i) => {
         if ('divider' in it) return <div key={`d${i}`} style={{ height: 1, background: gh.border, margin: '8px 8px' }} />;
-        if ('group' in it) return <div key={`g${i}`} style={{ padding: '10px 8px 4px', fontSize: 12, fontWeight: 600, color: gh.muted }}>{it.group}</div>;
+        // 묶음 이름: 메뉴 줄과 헷갈리지 않게 대문자 · 굵게 · 옅은 바탕 · 왼쪽 색 막대
+        if ('group' in it) return (
+          <div key={`g${i}`} role="heading" aria-level={3}
+            style={{ margin: i > 0 ? '12px 0 4px' : '0 0 4px', padding: '5px 8px', fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase',
+              color: gh.fg, background: gh.subtle, borderLeft: `3px solid ${gh.accent}`, borderRadius: 4 }}>{it.group}</div>
+        );
         const on = it.key === active;
         return (
           <button key={it.key} type="button" onClick={() => onSelect(it.key)} aria-current={on ? 'page' : undefined}
