@@ -17,4 +17,13 @@ describe('nextTrail', () => {
     expect(t).toEqual(['/repos']);
     expect(nextTrail(t, '/', { fromMenu: false })).toEqual([]);
   });
+  it('같은 묶음의 옆 화면은 쌓지 않음', () => {
+    let t = nextTrail([], '/guides', { fromMenu: true });
+    t = nextTrail(t, '/guides/db-changes', { fromMenu: false });
+    t = nextTrail(t, '/guides/git-branch', { fromMenu: false });
+    t = nextTrail(t, '/guides/git-clone', { fromMenu: false });
+    expect(t).toEqual(['/guides', '/guides/git-clone']);
+    t = nextTrail(['/admin/systems', '/orgs/a'], '/orgs/b', { fromMenu: false });
+    expect(t).toEqual(['/admin/systems', '/orgs/b']);
+  });
 });

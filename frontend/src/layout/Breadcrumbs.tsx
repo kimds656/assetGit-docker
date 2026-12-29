@@ -3,6 +3,7 @@ import { Button } from 'antd';
 import { Fragment } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { gh } from '../theme';
+import { pageTitle } from './pageTitles';
 
 /** 경로 조각 → 화면 이름(왼쪽 메뉴 이름과 맞춤). */
 const LABEL: Record<string, string> = {
@@ -33,7 +34,7 @@ export function crumbsFor(path: string): Crumb[] {
   }
   if (p[0] === 'ext') return [...out, { label: 'Database' }, { label: LABEL[p[2]] ?? p[2] ?? '' }];
   let acc = '';
-  p.forEach((s) => { acc += `/${encodeURIComponent(s)}`; out.push({ label: LABEL[s] ?? s, to: acc }); });
+  p.forEach((s) => { acc += `/${encodeURIComponent(s)}`; out.push({ label: pageTitle(acc) ?? LABEL[s] ?? s, to: acc }); });
   return out;
 }
 
@@ -41,6 +42,8 @@ export function crumbsFor(path: string): Crumb[] {
 export function labelFor(full: string, menu: Record<string, string>): string {
   const path = full.split('?')[0];
   if (menu[path]) return menu[path];
+  const t = pageTitle(path);
+  if (t) return t;
   const c = crumbsFor(path);
   return c[c.length - 1].label;
 }

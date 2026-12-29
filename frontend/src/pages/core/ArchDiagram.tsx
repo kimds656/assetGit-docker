@@ -113,3 +113,34 @@ export function FlowSteps() {
     </ol>
   );
 }
+
+/** 구성도 읽는 법: 번호별 설명과 화살표 뜻. 그림 바로 아래에 둔다. */
+const PARTS: { n: string; t: string; d: string; c: { fill: string; stroke: string } }[] = [
+  { n: '①', t: 'Developer PC', c: C.pc, d: 'You edit SQL files in a Git repository and push them. You test only in your own personal schema with your SQL tool. No DB tools or passwords are needed on the PC.' },
+  { n: '②', t: 'Gitea', c: C.gitea, d: 'The Git server that keeps every version. Each target system is one organization. Branches go feature → dev → main, and every merge happens through a reviewed pull request.' },
+  { n: '③', t: 'assetGit portal', c: C.portal, d: 'This site. It creates organizations and teams in Gitea, keeps DB connections encrypted and hands them to Gitea as secrets, manages object locks and release approvals. Gitea sends it webhook events (merges, reviews, releases) so locks are released and notifications sent.' },
+  { n: '④', t: 'Runners', c: C.runner, d: 'Workers on the server. A push, pull request or merge in Gitea starts a workflow; the runner applies or checks the DB change with db-tools, using the secrets from ③.' },
+  { n: '⑤', t: 'Target database', c: C.db, d: 'One project database split into schemas by purpose. Each schema is changed by exactly one kind of workflow, so what is in the DB always matches what is in Git.' },
+];
+
+export const PARTS_TEXT = PARTS.map((p) => `${p.t} ${p.d}`).join(' ');
+
+export function ArchLegend() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontWeight: 600 }}>How to read the picture</div>
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {PARTS.map((p) => (
+          <li key={p.n} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.6 }}>
+            <span style={{ flex: '0 0 auto', minWidth: 150, padding: '0 8px', borderRadius: 6, background: p.c.fill, border: `1px solid ${p.c.stroke}`, fontWeight: 600 }}>{p.n} {p.t}</span>
+            <span>{p.d}</span>
+          </li>
+        ))}
+      </ol>
+      <div style={{ fontSize: 14, lineHeight: 1.6 }}>
+        <b>Follow the arrows for one change:</b> ① push → ② Gitea starts a workflow → ④ the runner applies it to your personal schema in ⑤ → after review and merge, the runner updates the base schema → an approved release in ③ tags main and ④ deploys it to production.
+        <span style={{ color: gh.muted }}> Solid arrows run by themselves; dashed arrows need a person.</span>
+      </div>
+    </div>
+  );
+}
