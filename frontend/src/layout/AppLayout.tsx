@@ -118,7 +118,6 @@ export default function AppLayout() {
     { key: '/repos', label: 'All repositories', icon: <BookOutlined /> },
     { key: '/orgs', label: 'Organizations', icon: <TeamOutlined /> },
     { key: '/notifications', label: 'Notifications', icon: <BellOutlined />, count: (unread.data?.new ?? 0) + newNotices || null },
-    { key: '/guides', label: 'Git Guides', icon: <ReadOutlined /> },
   ];
   if (hasExt('dbconfig')) {
     globalItems.push({ divider: true }, { group: 'Database' }, { key: '/ext/dbconfig/locks', label: 'Object locks', icon: <LockOutlined /> });
@@ -203,6 +202,8 @@ export default function AppLayout() {
         <Badge dot={!!unread.data?.new || !!newNotices} color={newNotices ? 'orange' : gh.accent} offset={[-4, 4]}>
           <Button aria-label="Notifications" title="Notifications" style={iconBtn} icon={<BellOutlined />} onClick={() => go('/notifications')} />
         </Badge>
+        <Button aria-label="Git Guides" title="Git Guides (opens in a new window)" style={iconBtn} icon={<ReadOutlined />}
+          onClick={() => window.open('/guides', '_blank', 'noopener')} />
         <Dropdown menu={{ items: accountItems, onClick: (e) => (e.key === 'logout' ? logout() : go(e.key)) }} trigger={['click']}>
           <button type="button" aria-label={`Account menu for ${who}`} style={{ width: 32, height: 32, borderRadius: '50%', border: 0, background: gh.done, color: '#fff', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
             {who.slice(0, 2).toUpperCase()}
