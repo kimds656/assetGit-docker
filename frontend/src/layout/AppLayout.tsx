@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Notice, unseen } from './notices';
-import { Badge, Button, Drawer, Dropdown, Input, Select } from 'antd';
+import { Badge, Button, Drawer, Dropdown, Grid, Input, Select } from 'antd';
 import type { InputRef, MenuProps } from 'antd';
 import {
   AppstoreOutlined, BellOutlined, ReadOutlined, BookOutlined, BranchesOutlined, DatabaseOutlined, ExclamationCircleOutlined, HomeOutlined,
@@ -44,17 +44,22 @@ function Context({ path }: { path: string }) {
 
 const iconBtn = { width: 32, height: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: gh.muted, background: '#fff' };
 
-/** 공통 틀(GitHub 배치): 머리글 = 메뉴 단추 · 로고 · 위치 | 시스템 · 검색 · + · Issues · Pull requests · 알림 · 내 계정. 전역 메뉴는 왼쪽 서랍. */
+/** 공통 틀(GitHub 배치): 머리글 = 메뉴 단추 · 로고 · 위치 | 시스템 · 검색 · + · Issues · Pull requests · 알림 · 내 계정.
+ *  전역 메뉴는 넓은 화면(lg 이상)에서 왼쪽 고정 패널(☰ 로 접고 펴기, 브라우저에 기억), 좁은 화면에서는 왼쪽 서랍. */
 export default function AppLayout() {
   const { user, systemId, setSystem, setUser } = useSession();
   const nav = useNavigate();
   const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
+  const wide = !!Grid.useBreakpoint().lg;
+  const [pinned, setPinned] = useState(() => localStorage.getItem('assetgit.sidenav') !== 'off');
+  useEffect(() => { localStorage.setItem('assetgit.sidenav', pinned ? 'on' : 'off'); }, [pinned]);
+  const panel = wide && pinned;
   const search = useRef<InputRef>(null);
   const unread = useQuery({ queryKey: ['unread'], queryFn: () => api<{ new: number }>('/gitea/notifications/new'), refetchInterval: 60_000 });
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<SystemView[]>('/systems') });
   const notices = useQuery({ queryKey: ['notices-badge', systemId], queryFn: () => api<Notice[]>(`/notices?limit=50${systemId ? `&systemId=${systemId}` : ''}`), refetchInterval: 60_000 });
-  const top = useQuery({ queryKey: ['top-repos'], queryFn: () => api<{ items: RepoLite[] }>('/repos?page=1&limit=8'), enabled: drawer });
+  const top = useQuery({ queryKey: ['top-repos'], queryFn: () => api<{ items: RepoLite[] }>('/repos?page=1&limit=8'), enabled: drawer || panel });
   const newNotices = unseen(notices.data);
   const admin = isPortalAdmin(user);
 
@@ -136,7 +141,7 @@ export default function AppLayout() {
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>
       <header style={{ background: gh.subtle, borderBottom: bare && loc.pathname.startsWith('/repos/') ? 'none' : `1px solid ${gh.border}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => setDrawer(true)} />
+        <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => (wide ? setPinned((v) => !v) : setDrawer(true))} />
         <Link to="/" aria-label="assetGit home" style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</Link>
         <Context path={loc.pathname} />
         <div style={{ flex: 1 }} />
@@ -168,15 +173,22 @@ export default function AppLayout() {
         </Dropdown>
       </header>
       <Drawer
-        open={drawer} onClose={() => setDrawer(false)} placement="left" width={320}
+        open={drawer && !wide} onClose={() => setDrawer(false)} placement="left" width={320}
         title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</span>}
         styles={{ body: { padding: '8px 8px 8px 16px' } }}
       >
         <SideNav items={globalItems} active={active} onSelect={(k) => { setDrawer(false); nav(k); }} />
       </Drawer>
-      <main style={bare ? undefined : { padding: 24, maxWidth: 1280, margin: '0 auto' }}>
-        <Outlet />
-      </main>
+      <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+        {panel && (
+          <aside style={{ width: 240, flex: '0 0 240px', position: 'sticky', top: 0, maxHeight: '100vh', overflowY: 'auto', borderRight: `1px solid ${gh.border}`, padding: '8px 8px 16px 12px', alignSelf: 'stretch', minHeight: 'calc(100vh - 57px)' }}>
+            <SideNav items={globalItems} active={active} onSelect={(k) => nav(k)} />
+          </aside>
+        )}
+        <main style={{ flex: 1, minWidth: 0, ...(bare ? {} : { padding: 24, maxWidth: 1280, margin: '0 auto' }) }}>
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
