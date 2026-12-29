@@ -109,7 +109,7 @@ public class UserAdminController {
         users.insert(login, source, email, giteaName, blankToNull(in.displayName()), actor, hash);
         long id = users.idOf(login);
         setRoles(id, in.roles());
-        ensureGiteaUser(giteaName, email, in.displayName(), false);
+        ensureGiteaUser(giteaName, email, in.displayName(), false, nn(in.roles()).contains("PORTAL_ADMIN"));
         audit.record(actor, "USER_CREATE", null, login, Map.of("source", source, "gitea", giteaName, "roles", roles(String.join(",", nn(in.roles())))));
         return view(id);
     }
@@ -127,7 +127,8 @@ public class UserAdminController {
         users.updateProfile(id, email, blankToNull(in.displayName() != null ? in.displayName() : r.displayName()));
         users.approve(id, giteaName, actor);
         if (in.roles() != null) setRoles(id, in.roles());
-        ensureGiteaUser(giteaName, email, in.displayName(), false);
+        boolean portalAdmin = in.roles() != null ? in.roles().contains("PORTAL_ADMIN") : roles(r.roles()).contains("PORTAL_ADMIN");
+        ensureGiteaUser(giteaName, email, in.displayName(), false, portalAdmin);
         audit.record(actor, "USER_APPROVE", null, r.loginName(), Map.of("gitea", giteaName));
         return view(id);
     }
@@ -169,8 +170,12 @@ public class UserAdminController {
             users.setPassword(id, encoder.encode(checkPassword(in.password())));
             changed.add("password");
         }
-        if (r.giteaUsername() != null && (changed.contains("profile") || prohibit != null)) {
-            ensureGiteaUser(r.giteaUsername(), email, display, prohibit != null && prohibit);
+        // Gitea 계정도 맞춘다: 이메일·이름·로그인 금지, 포털 관리자면 Gitea 사이트 관리자(저장소를 팀과 상관없이 봄).
+        // 저장만 눌러도 맞추므로, 예전에 만든 관리자도 Edit → Save 하면 사이트 관리자가 된다.
+        if (r.giteaUsername() != null) {
+            boolean inactive = prohibit != null ? prohibit : "INACTIVE".equals(r.status());
+            boolean portalAdmin = in.roles() != null ? in.roles().contains("PORTAL_ADMIN") : roles(r.roles()).contains("PORTAL_ADMIN");
+            ensureGiteaUser(r.giteaUsername(), email, display, inactive, portalAdmin);
         }
         audit.record(actor, "USER_UPDATE", null, r.loginName(), Map.of("changed", changed));
         return view(id);
@@ -178,8 +183,8 @@ public class UserAdminController {
 
     // ------------------------------------------------------------------
 
-    /** Gitea 계정이 없으면 만들고, 있으면 이메일·이름·로그인 금지 여부를 맞춘다. */
-    private void ensureGiteaUser(String username, String email, String fullName, boolean prohibitLogin) {
+    /** Gitea 계정이 없으면 만들고, 있으면 이메일·이름·로그인 금지·사이트 관리자(= 포털 관리자) 여부를 맞춘다. */
+    private void ensureGiteaUser(String username, String email, String fullName, boolean prohibitLogin, boolean siteAdmin) {
         GiteaClient.Calls g = gitea.admin();
         if (!g.exists("/users/{u}", username)) {
             Map<String, Object> body = new LinkedHashMap<>();
@@ -198,6 +203,7 @@ public class UserAdminController {
         patch.put("email", email);
         if (fullName != null) patch.put("full_name", fullName);
         patch.put("prohibit_login", prohibitLogin);
+        patch.put("admin", siteAdmin);
         g.patch("/admin/users/{u}", patch, username);
     }
 

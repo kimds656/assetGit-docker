@@ -64,11 +64,18 @@ SQL
   unset PW PW2 Q
 fi
 
+# 포털 관리자 = Gitea 사이트 관리자(팀 구성과 상관없이 모든 조직·저장소를 본다)
 if docker exec -u 1000 gitea gitea admin user list | awk '{print $2}' | grep -Fx "$GITEA_ID" >/dev/null; then
-  echo "   그대로 Gitea 계정 $GITEA_ID"
+  [ -s secrets/gitea_service_token ] || die "secrets/gitea_service_token 이 없습니다(설치 3단계)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
+    -H @<(printf 'Authorization: token %s\n' "$(cat secrets/gitea_service_token)") -H 'Content-Type: application/json' \
+    -d "{\"login_name\":\"$GITEA_ID\",\"source_id\":0,\"admin\":true}" \
+    "http://127.0.0.1:${GITEA_HTTP_PORT:-3000}/api/v1/admin/users/$GITEA_ID")"
+  [ "$code" = 200 ] || die "Gitea 사이트 관리자 지정 실패(HTTP $code): $GITEA_ID"
+  echo "   그대로 Gitea 계정 $GITEA_ID (사이트 관리자로 지정)"
 else
   docker exec -u 1000 gitea gitea admin user create --username "$GITEA_ID" \
-    --email "$EMAIL" --random-password --must-change-password=false >/dev/null
-  echo "   만듦   Gitea 계정 $GITEA_ID"
+    --email "$EMAIL" --random-password --must-change-password=false --admin >/dev/null
+  echo "   만듦   Gitea 계정 $GITEA_ID (사이트 관리자)"
 fi
 banner "관리자 $LOGIN 준비 끝 — https://${SERVER_HOST}:${HTTPS_PORT:-443} 에 로그인하면 머리글에 관리 메뉴가 보인다"

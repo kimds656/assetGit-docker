@@ -126,7 +126,7 @@ function DeleteSystemModal({ s, onClose, onDone }: { s: SystemRow; onClose: () =
         {left.length > 0 && (
           <Alert type="warning" showIcon message={`${s.giteaOrg} still has ${left.length} repositor${left.length === 1 ? 'y' : 'ies'} — delete or transfer them first`}
             description={<Space wrap size={4}>{left.map((r) => (
-              <Link key={r.name} to={`/repos/${enc(s.giteaOrg)}/${enc(r.name)}?tab=settings`} target="_blank">{r.name} → Settings</Link>
+              <Link key={r.name} to={`/repos/${enc(s.giteaOrg)}/${enc(r.name)}?tab=settings&sec=danger`} target="_blank">{r.name} → Delete</Link>
             ))}</Space>} />
         )}
         <div>Type <Typography.Text code>{s.systemId}</Typography.Text> to confirm:</div>

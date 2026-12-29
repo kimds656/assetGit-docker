@@ -3,6 +3,7 @@ import { ApiOutlined, BranchesOutlined, KeyOutlined, LockOutlined, MailOutlined,
 import { SideItem, SideNav } from '../../layout/GhNav';
 import { Alert, App, Button, Checkbox, Divider, Form, Input, InputNumber, List, Modal, Popconfirm, Space, Switch, Typography } from 'antd';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError, api, del, post, put } from '../../api/client';
 import { Box, GreenButton, Label, gh } from '../../theme';
 import { AccessSettings, ActionsSecrets, DangerZone, DeployKeys, GeneralSettings, NotifySettings, TagProtections, Webhooks } from './RepoSettings';
@@ -32,7 +33,8 @@ interface Step { step: string; ok: boolean; message: string }
  * 일반 · 협업자와 팀(관리자 지정) · 브랜치(초기 설정·보호 규칙) · 태그 보호 · 웹훅 · 배포 키 · Actions 비밀값 · 알림 메일 · 위험 영역.
  */
 export default function SettingsTab({ owner, repo, isPortalAdmin, branches, archived }: { owner: string; repo: string; isPortalAdmin: boolean; branches: string[]; archived?: boolean }) {
-  const [sec, setSec] = useState('general');
+  const [sp] = useSearchParams();
+  const [sec, setSec] = useState(sp.get('sec') ?? 'general');
   // GitHub 저장소 Settings 왼쪽 메뉴 순서·묶음.
   const items: SideItem[] = [
     { key: 'general', label: 'General', icon: <SettingOutlined /> },

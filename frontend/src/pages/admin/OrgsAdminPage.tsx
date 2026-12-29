@@ -124,7 +124,7 @@ export function DeleteOrgModal({ org, system, onClose, onDone }: { org: string; 
         ) : n > 0 ? (
           <Alert type="warning" showIcon message={`Still has ${n}${n >= 50 ? '+' : ''} repositor${n === 1 ? 'y' : 'ies'}`}
             description={<Space wrap size={4}>Delete or transfer them first: {repos.data!.map((r) => (
-              <Link key={r.name} to={`/repos/${enc(org)}/${enc(r.name)}?tab=settings`} target="_blank">{r.name} → Settings</Link>
+              <Link key={r.name} to={`/repos/${enc(org)}/${enc(r.name)}?tab=settings&sec=danger`} target="_blank">{r.name} → Delete</Link>
             ))}</Space>} />
         ) : (
           <>
