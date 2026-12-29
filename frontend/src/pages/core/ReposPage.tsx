@@ -70,7 +70,7 @@ function DeleteRepoModal({ fullName, onClose }: { fullName: string; onClose: () 
   const { message } = App.useApp();
   const [owner, name] = fullName.split('/');
   const remove = useMutation({
-    mutationFn: () => g.del(`/repos/${enc(owner)}/${enc(name)}`),
+    mutationFn: () => g.del(`/repos/${enc(owner)}/${enc(name)}`, undefined, { admin: true }),
     onSuccess: () => { message.success(`Deleted ${fullName}.`); qc.invalidateQueries({ queryKey: ['repos'] }); onClose(); },
   });
   return (

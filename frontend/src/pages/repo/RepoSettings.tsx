@@ -364,8 +364,9 @@ export function DangerZone({ owner, repo, isPortalAdmin, archived }: { owner: st
   const [confirm, setConfirm] = useState('');
   const [newOwner, setNewOwner] = useState('');
   const archive = useMutation({ mutationFn: () => g.patch(base, { archived: !archived }), onSuccess: () => qc.invalidateQueries(), onError: err(message) });
-  const transfer = useMutation({ mutationFn: () => g.post(`${base}/transfer`, { new_owner: newOwner }), onSuccess: () => { message.success('Repository transferred'); nav(`/repos/${newOwner}/${repo}`); }, onError: err(message) });
-  const remove = useMutation({ mutationFn: () => g.del(base), onSuccess: () => { message.success('Repository deleted'); nav('/repos'); }, onError: err(message) });
+  const transfer = useMutation({ mutationFn: () => g.post(`${base}/transfer`, { new_owner: newOwner }, { admin: true }), onSuccess: () => { message.success('Repository transferred'); nav(`/repos/${newOwner}/${repo}`); }, onError: err(message) });
+  // 지우기·옮기기는 Gitea 에서 조직 소유자(Owners)만 되므로 포털 관리자 요청은 서비스 계정으로(감사 기록은 남음)
+  const remove = useMutation({ mutationFn: () => g.del(base, undefined, { admin: true }), onSuccess: () => { message.success('Repository deleted'); nav('/repos'); }, onError: err(message) });
   const row = (title: string, desc: string, action: React.ReactNode) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderBottom: `1px solid ${gh.border}` }}>
       <div style={{ flex: 1 }}><b>{title}</b><div style={{ color: gh.muted }}>{desc}</div></div>{action}
