@@ -69,4 +69,4 @@ echo "   준비   data/gitea·mirrors·intake, backups (app uid $APP_UID)"
 
 docker compose config >/dev/null && echo "== compose 설정 OK"
 echo "!! secrets/master_key 를 서버 밖 안전한 곳에 따로 보관하세요(잃으면 화면에 저장한 비밀값을 모두 다시 넣어야 함)"
-echo "== 다음: SETUP.md 6단계(Gitea 올리기 → 서비스 계정·토큰)"
+echo "== secrets·certs·data 준비 끝"

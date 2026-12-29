@@ -19,6 +19,10 @@ args=(); for a in "$@"; do [ "$a" = --yes ] && ASSUME_YES=1 || args+=("$a"); don
 set -- ${args[@]+"${args[@]}"}
 . ./role.sh
 need_env
+if [ ! -s secrets/master_key ]; then
+  [ "$SERVER_ROLE" = prod ] && die "아직 설치하지 않은 서버입니다. 최초 설치: bash mng_install.sh <버전>"
+  die "아직 설치하지 않은 서버입니다. 최초 설치: bash dev_install.sh"
+fi
 
 ver="" only="" prev=""
 for a in "$@"; do

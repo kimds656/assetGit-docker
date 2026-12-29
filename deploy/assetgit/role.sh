@@ -1,5 +1,5 @@
-# 서버 설정(.env)과 서버 구분(개발·운용) 공통 — update.sh·build.sh·up.sh·down.sh·ctl.sh 가 읽는다. 직접 실행하지 않는다.
-# .env 는 서버마다 견본에서 만든다:  개발 cp .env_dev.sample .env  /  운용 cp .env_mng.sample .env
+# 서버 설정(.env)과 서버 구분(개발·운용) 공통 — 모든 셸이 읽는다. 직접 실행하지 않는다.
+# .env 는 서버마다 견본에서 만든다:  개발 dev_install.sh·dev_update.sh(.env_dev.sample)  /  운용 mng_install.sh·mng_update.sh(.env_mng.sample)
 #   SERVER_ROLE=dev : 버전을 빼면 빌드 시각, 확인 없이 진행
 #   SERVER_ROLE=prod: 버전을 꼭 정함, 같은 버전 다시 빌드 금지, 시작·중지·다시 시작·되돌리기·업데이트 전 yes 확인,
 #                     업데이트 직전 플랫폼 DB 를 backups/pre-update-*.dump 로 백업
@@ -52,6 +52,30 @@ set_env() {
   local k="$1" v="$2" f="$ROLE_DIR/.env"
   if grep -q "^$k=" "$f"; then sed -i -E "s|^$k=[^#]*(#.*)?$|$k=$v        \\1|; s|^($k=$v)[[:space:]]+$|\\1|" "$f"
   else echo "$k=$v" >> "$f"; fi
+}
+
+# .env 를 견본에서 새로 만든다(cp -f, chmod 600) — dev_install·dev_update(dev) / mng_install·mng_update(prod) 가 부름.
+# 지금 버전(ASSETGIT_VERSION)만 이어 받고 덮기 전 .env 는 .env.bak. 지금 .env 가 다른 서버용이면 덮지 않고 멈춘다.
+env_from_sample() {
+  local want="$1" sample other have ver=""
+  case "$want" in
+    dev)  sample=.env_dev.sample; other="운용 서버는 mng_install.sh / mng_update.sh" ;;
+    prod) sample=.env_mng.sample; other="개발 서버는 dev_install.sh / dev_update.sh" ;;
+  esac
+  ( cd "$ROLE_DIR"
+    [ -f "$sample" ] || { echo "!! $sample 가 없습니다. FTP 로 올리세요." >&2; exit 1; }
+    sed -i 's/\r$//' "$sample"
+    if [ -f .env ]; then
+      sed -i 's/\r$//' .env
+      have="$(sed -n 's/^SERVER_ROLE=\([a-z]*\).*/\1/p' .env | tail -1)"
+      [ "${have:-dev}" = "$want" ] || { echo "!! 이 서버의 .env 는 SERVER_ROLE=${have:-dev} 입니다. 덮지 않습니다 — $other" >&2; exit 1; }
+      ver="$(sed -n 's/^ASSETGIT_VERSION=\([^[:space:]#]*\).*/\1/p' .env | tail -1)"
+      cp -f .env .env.bak
+    fi
+    cp -f "$sample" .env && chmod 600 .env
+    [ -n "$ver" ] && sed -i -E "s|^ASSETGIT_VERSION=[^[:space:]#]*|ASSETGIT_VERSION=$ver|" .env
+    echo "== .env 새로 만듦($sample${ver:+, 지금 버전 $ver 이어 받음, 이전 .env → .env.bak})"
+  )
 }
 
 # 운용 서버에서만 묻는다. --yes(ASSUME_YES=1) 면 묻지 않음.

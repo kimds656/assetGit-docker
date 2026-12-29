@@ -7,3 +7,4 @@ data/
 backups/
 ops/users.txt
 setup.vars
+.installed

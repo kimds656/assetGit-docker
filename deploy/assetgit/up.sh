@@ -11,7 +11,7 @@ set -- ${args[@]+"${args[@]}"}
 . ./role.sh
 need_env
 for f in secrets/cms_db_password secrets/gitea_db_password secrets/master_key certs/server.crt certs/truststore.p12; do
-  [ -s "$f" ] || { echo "!! $f 가 없습니다. 처음 설치면 먼저 ./init.sh 를 실행하세요(SETUP.md 4단계: secrets·certs·data)." >&2; exit 1; }
+  [ -s "$f" ] || { echo "!! $f 가 없습니다. 처음 설치면 bash dev_install.sh (운용 서버 bash mng_install.sh <버전>)." >&2; exit 1; }
 done
 
 banner "올림: ${*:-모두} (버전 ${ASSETGIT_VERSION:-})"
@@ -26,12 +26,18 @@ fi
 
 # backend 가 뜰 때까지 기다림(최대 5분)
 if [ $# -eq 0 ] || [ "${1:-}" = runner ] || [[ " $* " == *" backend "* ]]; then
-  echo "== backend 시작 기다림"
+  echo "== backend 시작 기다림(최대 5분)"
+  ok=""
   for i in $(seq 60); do
-    docker compose logs --since 10m backend 2>&1 | grep -q "Started AssetGitApplication" && { echo "== backend 시작 완료"; break; }
-    docker compose logs --since 10m backend 2>&1 | grep -q "APPLICATION FAILED" && { echo "!! backend 시작 실패: ./ctl.sh logs backend" >&2; break; }
+    log="$(docker compose logs --since 10m backend 2>&1 || true)"
+    if grep -q "Started AssetGitApplication" <<<"$log"; then ok=1; echo "== backend 시작 완료"; break; fi
+    if grep -q "APPLICATION FAILED" <<<"$log"; then ok=0; break; fi
     sleep 5
   done
 fi
 docker compose --profile runner ps
-banner "화면: https://${SERVER_HOST:-<서버>}:${HTTPS_PORT:-443}"
+case "${ok-1}" in
+  1) banner "화면: https://${SERVER_HOST:-<서버>}:${HTTPS_PORT:-443}" ;;
+  0) echo "!! backend 시작 실패: ./ctl.sh logs backend" >&2; exit 1 ;;
+  *) echo "!! 5분이 지나도 backend 가 시작되지 않았습니다: ./ctl.sh logs backend" >&2; exit 1 ;;
+esac

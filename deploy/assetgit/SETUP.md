@@ -17,9 +17,35 @@
 
 | | 개발 서버 | 운용 서버 |
 |---|---|---|
-| 셸 · `.env` 견본 | `dev_update.sh` · `.env_dev.sample` | `mng_update.sh` · `.env_mng.sample` |
-| 첫 빌드 | `./build.sh 0.1.0` | `./build.sh 1.0.0` |
-| 다른 점 | 확인 없이 진행 | 시작·중지·업데이트 전 `yes` 확인, 버전 필수, 업데이트 직전 DB 백업 |
+| **최초 설치** (한 번) | `bash dev_install.sh` | `bash mng_install.sh 1.0.0` |
+| **이후 반영** (FTP 로 올린 뒤 매번) | `bash dev_update.sh` | `bash mng_update.sh 1.0.1` |
+| `.env` 견본 | `.env_dev.sample` | `.env_mng.sample` |
+| 다른 점 | 확인 없이 진행 | 시작·중지·설치·업데이트 전 `yes` 확인, 버전 필수, 업데이트 직전 DB 백업 |
+
+## 최초 설치 — 셸 한 번 (권장)
+
+FTP 로 올린 뒤(1단계) 서버 root 터미널에서:
+
+```bash
+cd /data/assetGit-docker/deploy/assetgit
+sed -i 's/\r$//' *.sh && chmod +x *.sh
+bash dev_install.sh            # 운용 서버: bash mng_install.sh 1.0.0
+```
+
+`dev_install.sh`·`mng_install.sh` 는 `.env` 를 견본에서 만든 뒤 `install.sh` 로 아래 단계를 차례로 한다. 중간에 멈추면 `!!` 줄대로 고치고 **같은 명령을 다시 실행**한다(된 단계는 건너뜀).
+
+| 순서 | 하는 일 | 아래 단계 |
+|---|---|---|
+| 1/6 | 이미지·db-tools 빌드 (그 버전 이미지가 이미 있으면 건너뜀) | 3 |
+| 2/6 | secrets·certs·data·backups (`./init.sh`) | 4 |
+| 3/6 | Gitea 올리기 → 서비스 계정 `assetgit`·토큰 | 6 |
+| 4/6 | assetGit 올리기 (`./up.sh`) | 7 |
+| 5/6 | 첫 관리자 (`./admin_add.sh`: 아이디·Gitea 아이디·이메일·비밀번호를 묻는다. ad 방식은 AD 로그인 뒤 따로 실행) | 8 |
+| 6/6 | `platform` 조직·db-tools.jar 올리기 | 9 |
+
+끝나면 `.installed` 를 남기고, 다시 실행하면 "이미 설치된 서버" 라며 멈춘다(`--force` 로 다시 돌림). 남은 손 작업은 10단계(화면 설정)·11단계(실행기)·5단계(JDBC). 이후 반영은 `dev_update.sh`·`mng_update.sh` — 설치 전에 실행하면 멈추고 설치 셸을 알려 준다.
+
+아래 0~11단계는 설치 셸이 하는 일을 손으로 하는 절차다(점검·문제 해결용).
 
 ---
 

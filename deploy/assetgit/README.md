@@ -6,14 +6,17 @@
 
 ## 0. 서버 운영 요약 (개발 서버·운용 서버, FTP 반영)
 
-assetGit 은 **개발 서버**와 **운용 서버**에 같은 자료를 FTP 로 올려 따로 세운다. 서버 설정은 `.env` 하나이고, 업데이트 셸이 서버별로 나뉜다:
+assetGit 은 **개발 서버**와 **운용 서버**에 같은 자료를 FTP 로 올려 따로 세운다. 서버 설정은 `.env` 하나이고, 셸이 서버별·최초/이후로 나뉜다:
 
 | | 개발 서버 | 운용 서버 |
 |---|---|---|
-| 업데이트 셸 | `bash dev_update.sh` | `bash mng_update.sh <버전>` |
+| **최초 설치** (한 번) | `bash dev_install.sh` | `bash mng_install.sh <버전>` |
+| **이후 반영** (FTP 로 올린 뒤 매번) | `bash dev_update.sh` | `bash mng_update.sh <버전>` |
 | `.env` 견본 | `.env_dev.sample` | `.env_mng.sample` |
 
-- 두 셸 모두 매번 견본으로 `.env` 를 새로 만든다: 개발 `cp -f .env_dev.sample .env`, 운용 `cp -f .env_mng.sample .env` (+ `chmod 600`). 지금 버전 `ASSETGIT_VERSION` 만 이어 받고, 덮기 전 `.env` 는 `.env.bak` 으로 남긴다.
+- 최초 설치: 빌드 → secrets·certs·data → Gitea·서비스 토큰 → 올림 → 첫 관리자 → platform 조직·db-tools 를 한 번에 하고 `.installed` 를 남긴다. 중간에 멈추면 고친 뒤 같은 명령을 다시 실행(된 단계는 건너뜀). 자세히는 [SETUP.md](SETUP.md) "최초 설치".
+- 설치 셸을 이미 설치된 서버에서 실행하면 멈추고, 업데이트 셸을 설치 전 서버에서 실행하면 멈춘다.
+- 네 셸 모두 매번 견본으로 `.env` 를 새로 만든다: 개발 `cp -f .env_dev.sample .env`, 운용 `cp -f .env_mng.sample .env` (+ `chmod 600`). 지금 버전 `ASSETGIT_VERSION` 만 이어 받고, 덮기 전 `.env` 는 `.env.bak` 으로 남긴다.
 - 그러므로 서버 설정은 **PC 의 견본(`.env_dev.sample`·`.env_mng.sample`)을 고쳐 FTP 로 올린다**. 서버에서 `.env` 를 고쳐도 다음 업데이트 때 덮인다. 운용 견본의 `<...>` 는 운용 서버가 정해지면 PC 에서 채운다.
 - 다른 서버용 셸을 실행하면(개발 서버에서 `mng_update.sh` 등) `.env` 의 `SERVER_ROLE` 을 보고 멈춘다.
 - `<`·`>` 가 남았거나 주소에 `///` 가 있으면 멈추고 그 줄을 알려 준다.
@@ -41,7 +44,7 @@ PC 저장소 폴더 → 서버 `/data/assetGit-docker/` 아래 **같은 경로**
 
 | 올리지 않음 | 까닭 |
 |---|---|
-| `deploy/assetgit/.env`, `.env.bak`, `secrets/`, `certs/`, `data/`, `backups/`, `ops/users.txt` | 서버에만 있는 설정·비밀값·데이터. 덮어쓰면 바뀌거나 사라진다 |
+| `deploy/assetgit/.env`, `.env.bak`, `.installed`, `secrets/`, `certs/`, `data/`, `backups/`, `ops/users.txt` | 서버에만 있는 설정·비밀값·데이터. 덮어쓰면 바뀌거나 사라진다 |
 | `node_modules/`, `target/`, `dist/`, `frontend/e2e/`, `docs/`, `.git/` | 빌드 결과·PC 시험용·문서 — 서버 빌드에 필요 없음 |
 
 바뀐 파일만 올릴 때는 PC 에서 목록을 뽑는다. 서버마다 마지막으로 올린 커밋에 표(태그)를 붙여 둔다:
@@ -65,6 +68,7 @@ git tag -f deployed-dev HEAD
 
 | 할 일 | 명령 |
 |---|---|
+| 최초 설치 (한 번) | `bash dev_install.sh` |
 | 업데이트 (FTP 로 올린 뒤) | `bash dev_update.sh` |
 | 시작 | `./up.sh` (실행기까지 `./up.sh runner`, 한 서비스 `./up.sh backend`) |
 | 중지 | `./down.sh` (한 서비스 `./down.sh backend`) |
@@ -81,6 +85,7 @@ git tag -f deployed-dev HEAD
 
 | 할 일 | 명령 |
 |---|---|
+| 최초 설치 (한 번) | `bash mng_install.sh 1.0.0` |
 | 업데이트 (개발 서버에서 확인한 소스를 FTP 로 올린 뒤) | `bash mng_update.sh 1.0.1` ← 버전 필수, 올리기 직전 플랫폼 DB 백업 |
 | 시작 | `./up.sh` |
 | 중지 | `./down.sh` |
@@ -97,6 +102,7 @@ git tag -f deployed-dev HEAD
 |---|---|
 | `docker-compose.yml` | assetGit(proxy·web·backend·cms-db) + Gitea(gitea·gitea-db) + 매일 백업 2종 + 실행기 2종(profile `runner`) |
 | `.env_dev.sample`, `.env_mng.sample` | 개발·운용 서버 설정 견본 → 서버에서 `.env` 로 복사 (비밀값 없음) |
+| `dev_install.sh`, `mng_install.sh`, `install.sh`, `init.sh`, `admin_add.sh` | 최초 설치(0장, SETUP.md). `init.sh` = secrets·certs·data, `admin_add.sh` = 관리자 만들기 |
 | `dev_update.sh`, `mng_update.sh`, `update.sh`, `build.sh`, `up.sh`, `down.sh`, `ctl.sh`, `role.sh` | 서버 업데이트·빌드·시작·중지·운영 (0장) |
 | `nginx/proxy.conf` | assetGit 화면 HTTPS |
 | `ops/` | Gitea API 스크립트: 관리자 토큰, 조직·팀, 사용자, 저장소, 브랜치 보호, Sudo 시험(T1~T4), 토큰 폐기 |
