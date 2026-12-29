@@ -2,6 +2,7 @@ package com.assetgit.core.admin;
 
 import com.assetgit.common.ApiException;
 import com.assetgit.core.audit.AuditService;
+import com.assetgit.core.auth.CurrentUser;
 import com.assetgit.core.gitea.GiteaClient;
 import com.assetgit.core.system.SystemAdminRow;
 import com.assetgit.core.system.SystemMapper;
@@ -28,6 +29,7 @@ import java.util.regex.Pattern;
 /**
  * 관리 → 대상 시스템: assetGit 가 관리할 시스템(프로젝트) 등록. 시스템 1개 = Gitea 조직 1개.
  * 등록하면 조직(없으면)과 기본 팀 5개(developers·db-approvers·admins·dba·release)를 만들고,
+ * 등록·수정한 관리자를 그 조직 admins 팀에 넣는다(조직이 private 이라 구성원이 아니면 화면에서 조직이 보이지 않음),
  * DB 종류를 고르면 DB 형상 확장을 켠다. 저장소·DB 접속·스키마는 다음 단계 화면에서 한다.
  * ops/01-org-teams.sh 와 같은 팀 구성이다(둘을 고칠 때는 함께 고친다).
  */
@@ -79,7 +81,8 @@ public class SystemAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Created create(@RequestBody Input in) {
-        String actor = admin.require();
+        CurrentUser me = admin.requireUser();
+        String actor = me.loginName();
         String id = trim(in.systemId());
         String org = trim(in.giteaOrg());
         String name = trim(in.name());
@@ -104,6 +107,7 @@ public class SystemAdminController {
             orgCreated = true;
         }
         List<String> teamsCreated = ensureTeams(g, org);
+        boolean joined = joinAdmins(g, org, me.giteaUsername());
 
         systems.insert(id, name, org, actor, tpl);
         systems.upsertDbConfig(id, dbKind, actor);
@@ -111,6 +115,7 @@ public class SystemAdminController {
         detail.put("org", org);
         detail.put("orgCreated", orgCreated);
         detail.put("teamsCreated", teamsCreated);
+        detail.put("joinedAdmins", joined);
         detail.put("dbKind", dbKind);
         audit.record(actor, "SYSTEM_CREATE", id, org, detail);
         return new Created(row(id), orgCreated, teamsCreated);
@@ -119,7 +124,8 @@ public class SystemAdminController {
     @PutMapping("/{id}")
     @Transactional
     public SystemAdminRow update(@PathVariable String id, @RequestBody Input in) {
-        String actor = admin.require();
+        CurrentUser me = admin.requireUser();
+        String actor = me.loginName();
         if (systems.find(id) == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_SYSTEM", "Target system not found: " + id);
         String name = trim(in.name());
         if (name == null || name.length() > 100) throw bad("E_NAME", "Enter a system name (up to 100 characters).");
@@ -127,6 +133,13 @@ public class SystemAdminController {
         if (!status.equals("ACTIVE") && !status.equals("INACTIVE")) throw bad("E_STATUS", "Status must be ACTIVE or INACTIVE.");
         String dbKind = dbKind(in.dbKind());
         systems.update(id, name, trim(in.templateRepo()), status);
+        // 예전에 등록한 시스템도 저장하면 빠진 기본 팀을 만들고 저장한 관리자를 admins 팀에 넣는다
+        String org = row(id).giteaOrg();
+        GiteaClient.Calls g = gitea.admin();
+        if (g.exists("/orgs/" + org)) {
+            ensureTeams(g, org);
+            joinAdmins(g, org, me.giteaUsername());
+        }
         systems.upsertDbConfig(id, dbKind, actor);
         audit.record(actor, "SYSTEM_UPDATE", id, id, Map.of("status", status, "dbKind", dbKind == null ? "-" : dbKind));
         return row(id);
@@ -154,6 +167,19 @@ public class SystemAdminController {
             made.add(e.getKey());
         }
         return made;
+    }
+
+    /** 조직 admins 팀에 사람을 넣는다(이미 있으면 그대로). 넣었으면 true. Gitea 아이디가 없으면 건너뜀. */
+    private boolean joinAdmins(GiteaClient.Calls g, String org, String giteaUser) {
+        if (giteaUser == null || giteaUser.isBlank()) return false;
+        for (JsonNode t : g.page("/orgs/" + org + "/teams", Map.of("limit", 50)).items()) {
+            if (!"admins".equals(t.path("name").asText())) continue;
+            long teamId = t.path("id").asLong();
+            if (g.exists("/teams/{id}/members/{u}", teamId, giteaUser)) return false;
+            g.put("/teams/{id}/members/{u}", Map.of(), teamId, giteaUser);
+            return true;
+        }
+        return false;
     }
 
     private SystemAdminRow row(String id) {

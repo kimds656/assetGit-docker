@@ -19,8 +19,13 @@ public class AdminActor {
     }
 
     public String require() {
+        return requireUser().loginName();
+    }
+
+    /** 관리자 본인(Gitea 아이디가 필요할 때). */
+    public CurrentUser requireUser() {
         CurrentUser u = current.get();
         if (!u.roles().contains("PORTAL_ADMIN")) throw new ApiException(HttpStatus.FORBIDDEN, "E_FORBIDDEN", "You don't have permission to do this.");
-        return u.loginName();
+        return u;
     }
 }
