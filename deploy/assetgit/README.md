@@ -13,8 +13,8 @@ assetGit 은 **개발 서버**와 **운용 서버**에 같은 자료를 FTP 로 
 | 업데이트 셸 | `bash dev_update.sh` | `bash mng_update.sh <버전>` |
 | `.env` 견본 | `.env_dev.sample` | `.env_mng.sample` |
 
-- **개발 서버**: `dev_update.sh` 가 매번 `cp -f .env_dev.sample .env` 로 `.env` 를 새로 만든다(지금 버전 `ASSETGIT_VERSION` 만 이어 받고, 이전 것은 `.env.bak`). 개발 서버 설정은 **PC 의 `.env_dev.sample` 을 고쳐 FTP 로 올린다** — 서버에서 `.env` 를 고쳐도 다음 업데이트 때 덮인다.
-- **운용 서버**: `.env` 가 없으면 `mng_update.sh` 가 `.env_mng.sample` 을 복사하고 멈춘다 → `vi .env` 로 `<...>` 값을 채우고 다시 실행. 있으면 그대로 쓰고 견본에 새로 생긴 항목만 끝에 덧붙인다.
+- 두 셸 모두 매번 견본으로 `.env` 를 새로 만든다: 개발 `cp -f .env_dev.sample .env`, 운용 `cp -f .env_mng.sample .env` (+ `chmod 600`). 지금 버전 `ASSETGIT_VERSION` 만 이어 받고, 덮기 전 `.env` 는 `.env.bak` 으로 남긴다.
+- 그러므로 서버 설정은 **PC 의 견본(`.env_dev.sample`·`.env_mng.sample`)을 고쳐 FTP 로 올린다**. 서버에서 `.env` 를 고쳐도 다음 업데이트 때 덮인다. 운용 견본의 `<...>` 는 운용 서버가 정해지면 PC 에서 채운다.
 - 다른 서버용 셸을 실행하면(개발 서버에서 `mng_update.sh` 등) `.env` 의 `SERVER_ROLE` 을 보고 멈춘다.
 - `<`·`>` 가 남았거나 주소에 `///` 가 있으면 멈추고 그 줄을 알려 준다.
 
