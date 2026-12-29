@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Col, Form, Input, Modal, Result, Row, Select, Space, Steps, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Col, Collapse, Form, Input, Modal, Result, Row, Select, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, post } from '../../api/client';
@@ -19,13 +19,13 @@ interface ProbeResult { ok: boolean; message: string; product?: string; version?
 interface RequestResult { repo: string; pullNumber: number; branch: string; file: string; secret: string; connId: number | null }
 
 /** 용도별 설명. DB_형상관리방안_3단계.md 4A.4 계정 분리와 같다. */
-const ENVS: { code: string; title: string; who: string; creatable?: boolean }[] = [
+const ENVS: { code: string; title: string; who: string; creatable?: boolean; later?: boolean }[] = [
   { code: 'WORK', title: 'Shared work schema', who: 'db-me on branch push (table changes, triggers)', creatable: true },
   { code: 'CI', title: 'CI schema', who: 'db-pr workflow (db verify)', creatable: true },
   { code: 'DEV', title: 'Base schema (development deploy)', who: 'db-deploy-dev workflow' },
-  { code: 'PROD', title: 'Production deploy', who: 'deploy-prod workflow (dedicated repository secrets only)' },
   { code: 'ADMIN', title: 'Admin account', who: 'db-admin workflow (db/admin scripts)' },
-  { code: 'READONLY', title: 'assetGit read-only', who: 'Change history and drift pages' },
+  { code: 'PROD', title: 'Production deploy', who: 'deploy-prod workflow (dedicated repository secrets only)', later: true },
+  { code: 'READONLY', title: 'assetGit read-only', who: 'Change history and drift pages', later: true },
 ];
 
 /** 시스템별 DB 환경(GitHub Settings → Environments 와 같은 모양): 용도별 접속 정보·비밀값 반영·스키마 만들기 요청. */
@@ -44,7 +44,7 @@ export default function DbEnvironmentsPage() {
   const byEnv = (code: string) => list.data?.find((c) => c.envCode === code);
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 1500 }}>
+    <Space direction="vertical" size="large" style={{ width: '100%', maxWidth: 1200 }}>
       <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
         <div>
           <Typography.Title level={3} style={{ margin: 0 }}>DB environments</Typography.Title>
@@ -60,54 +60,73 @@ export default function DbEnvironmentsPage() {
         </Space>
       </Space>
 
-      <Row gutter={[24, 24]} align="top">
-        <Col xs={24} xl={16}>
-          <Space direction="vertical" size="large" style={{ width: '100%' }}>
-            {sys && <WorkOpsBox system={sys} work={byEnv('WORK')?.username} />}
+      {systems.isSuccess && !systems.data?.length && (
+        <Alert type="warning" showIcon message="No target system yet"
+          description={<>Schemas belong to a target system. Register one first in <Link to="/admin/systems">Administration → Target systems</Link>, then come back here.</>} />
+      )}
+      {list.isError && <Alert type="error" message={(list.error as Error).message} />}
 
-            {systems.isSuccess && !systems.data?.length && (
-              <Alert type="warning" showIcon message="No target system yet"
-                description={<>Schemas belong to a target system. Register one first in <Link to="/admin/systems">Administration → Target systems</Link>, then come back here.</>} />
-            )}
-            {list.isError && <Alert type="error" message={(list.error as Error).message} />}
-            <Row gutter={[16, 16]}>
-              {ENVS.map((e) => (
-                <Col key={e.code} xs={24} md={12}>
-                  <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} noSystem={!sys} onRequest={() => setRequesting(e.code)} />
-                </Col>
-              ))}
-            </Row>
-          </Space>
-        </Col>
-        {/* 설명은 오른쪽 열(좁은 화면에서는 아래로) */}
-        <Col xs={24} xl={8}>
-          <Space direction="vertical" size="large" style={{ width: '100%' }}>
-            <Box title="How schemas are created (all work goes through PR → approve → pipeline)">
-              <Steps size="small" direction="vertical" items={[
-                { title: 'Request', description: 'Password goes to repository secrets' },
-                { title: 'PR', description: 'db/admin/A…__create_<schema>.sql' },
-                { title: 'Approve & merge', description: 'dba approves → admins merge (protected files)' },
-                { title: 'Run db-admin', description: 'Admin account (DB_ADMIN_*)' },
-                { title: 'Test connection & sync secrets', description: 'This page' },
-              ]} />
-            </Box>
-
-            <Box title="Work schema model: ③ shared + personal overlay">
-              <Typography.Paragraph style={{ margin: 0 }}>
+      {/* 도움말: 기본 닫힘. 진행 상태가 아니라 설명이므로 번호 목록으로만 */}
+      <Collapse size="small" items={[{
+        key: 'help', label: 'Help — how schemas are created and how the work schema works',
+        children: (
+          <Row gutter={[24, 12]}>
+            <Col xs={24} lg={10}>
+              <Typography.Text strong>How a schema is created (every step goes through a PR)</Typography.Text>
+              <ol style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.9 }}>
+                <li><b>Request</b> on a card below — the password goes to repository secrets</li>
+                <li><b>PR</b> is opened: <Typography.Text code>{'db/admin/A…__create_<schema>.sql'}</Typography.Text></li>
+                <li><b>Approve &amp; merge</b> — dba approves, admins merge (protected files)</li>
+                <li><b>db-admin</b> workflow runs it with the admin account (DB_ADMIN_*)</li>
+                <li>Back here: <b>Test connection</b> and <b>Sync secrets</b> on the card</li>
+              </ol>
+              <Typography.Text type="secondary">Progress is shown by each card's status: Not registered → Not tested → Connected.</Typography.Text>
+            </Col>
+            <Col xs={24} lg={14}>
+              <Typography.Text strong>Work schema model: shared + personal overlay</Typography.Text>
+              <Typography.Paragraph style={{ margin: '8px 0 0' }}>
                 Tables, data and stable code live in one shared work schema (<Typography.Text code>{byEnv('WORK')?.username ?? '<BASE>_WORK'}</Typography.Text>);
-                each developer's personal schema (<Typography.Text code>{'<BASE>_<ID>'}</Typography.Text>) holds <b>only the code objects they changed</b>.
-                All other names are personal synonyms pointing to the shared schema. The local web app connects with <Typography.Text code>{'CURRENT_SCHEMA=<BASE>_<ID>'}</Typography.Text>
-                to test your changed procedures, while everyone else keeps using the shared (existing) ones.
+                each developer's personal schema (<Typography.Text code>{'<BASE>_<ID>'}</Typography.Text>) holds <b>only the code objects they changed</b>,
+                and synonyms for everything else. The local web app connects with <Typography.Text code>{'CURRENT_SCHEMA=<BASE>_<ID>'}</Typography.Text>.
               </Typography.Paragraph>
               <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-                Developer PCs only need git. When a work branch is pushed, <Typography.Text code>db-me</Typography.Text> on the assetGit server puts code into the pusher's personal schema
-                and table changes (V) and triggers into the shared schema (repository variable <Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>).
-                After merging to dev, once db-deploy-dev applies the change to the shared schema, matching personal overlays are dropped on the next push (drop all: run db-me with action=clean).
+                Developer PCs only need git. On push, <Typography.Text code>db-me</Typography.Text> puts code into the pusher's personal schema and table changes (V) and triggers
+                into the shared schema (<Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>). After db-deploy-dev applies a change to the shared schema,
+                matching personal overlays are dropped on the next push (drop all: db-me with action=clean).
               </Typography.Paragraph>
-            </Box>
-          </Space>
-        </Col>
-      </Row>
+            </Col>
+          </Row>
+        ),
+      }]} />
+
+      {/* 처음 할 것 */}
+      <div>
+        <Typography.Title level={5} style={{ margin: '0 0 8px' }}>Set up first</Typography.Title>
+        <Row gutter={[16, 16]}>
+          {ENVS.filter((e) => !e.later).map((e) => (
+            <Col key={e.code} xs={24} md={12}>
+              <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} noSystem={!sys} onRequest={() => setRequesting(e.code)} />
+            </Col>
+          ))}
+        </Row>
+      </div>
+
+      {/* 나중에: 운용 배포·조회 전용 */}
+      <div>
+        <Typography.Title level={5} style={{ margin: '0 0 8px' }}>Later</Typography.Title>
+        <Row gutter={[16, 16]}>
+          {ENVS.filter((e) => e.later).map((e) => (
+            <Col key={e.code} xs={24} md={12}>
+              <EnvCard env={e} conn={byEnv(e.code)} loading={list.isLoading} noSystem={!sys} onRequest={() => setRequesting(e.code)} />
+            </Col>
+          ))}
+        </Row>
+      </div>
+
+      {/* 고급 작업: 공용 작업 스키마가 등록된 뒤에만, 기본 닫힘 */}
+      {sys && byEnv('WORK') && (
+        <Collapse size="small" items={[{ key: 'ops', label: 'Advanced — shared work schema operations (compare, sync, reload, rebuild)', children: <WorkOpsBox system={sys} work={byEnv('WORK')?.username} /> }]} />
+      )}
 
       {sys && (
         <SchemaRequestModal open={!!requesting} env={requesting ?? 'WORK'} system={sys} devConn={byEnv('DEV')} workConn={byEnv('WORK')} existing={requesting && requesting !== 'ME' ? byEnv(requesting) : undefined}
