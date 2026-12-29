@@ -79,7 +79,10 @@ export default function AppLayout() {
   const wide = !!Grid.useBreakpoint().lg;
   const [pinned, setPinned] = useState(() => localStorage.getItem('assetgit.sidenav') !== 'off');
   useEffect(() => { localStorage.setItem('assetgit.sidenav', pinned ? 'on' : 'off'); }, [pinned]);
-  const panel = wide && pinned;
+  // Git Guides(새 창으로 엶)는 가이드만: 왼쪽 메뉴 패널을 두지 않고 ☰ 로만 서랍을 연다
+  const guides = loc.pathname.startsWith('/guides');
+  const docked = wide && !guides;
+  const panel = docked && pinned;
   const search = useRef<InputRef>(null);
   const unread = useQuery({ queryKey: ['unread'], queryFn: () => api<{ new: number }>('/gitea/notifications/new'), refetchInterval: 60_000 });
   const systems = useQuery({ queryKey: ['systems'], queryFn: () => api<SystemView[]>('/systems') });
@@ -175,7 +178,7 @@ export default function AppLayout() {
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>
       <header ref={header} style={{ position: 'sticky', top: 0, zIndex: 100, background: gh.subtle, borderBottom: bare && loc.pathname.startsWith('/repos/') ? 'none' : `1px solid ${gh.border}`, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => (wide ? setPinned((v) => !v) : setDrawer(true))} />
+        <Button aria-label="Open global navigation" style={iconBtn} icon={<MenuOutlined />} onClick={() => (docked ? setPinned((v) => !v) : setDrawer(true))} />
         <Link to="/" aria-label="assetGit home" style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</Link>
         <Context path={loc.pathname} />
         <div style={{ flex: 1 }} />
@@ -207,7 +210,7 @@ export default function AppLayout() {
         </Dropdown>
       </header>
       <Drawer
-        open={drawer && !wide} onClose={() => setDrawer(false)} placement="left" width={320}
+        open={drawer && !docked} onClose={() => setDrawer(false)} placement="left" width={320}
         title={<span style={{ width: 32, height: 32, borderRadius: 8, background: gh.fg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>aG</span>}
         styles={{ body: { padding: '8px 8px 8px 16px' } }}
       >

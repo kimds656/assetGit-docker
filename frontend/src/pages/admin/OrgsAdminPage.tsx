@@ -44,7 +44,9 @@ export default function OrgsAdminPage() {
             <Space>
               <Button size="small" onClick={() => nav(`/orgs/${o.username}?tab=teams`)}>Teams & members</Button>
               <Button size="small" onClick={() => setHookOrg(o.username)}>assetGit webhook</Button>
-              <Button size="small" danger onClick={() => setRemoving(o.username)}>Delete</Button>
+              {o.username === 'platform'
+                ? <Tag color="blue" title="Holds db-tools.jar that every DB workflow downloads. Created by the install script; cannot be deleted.">assetGit only (db-tools)</Tag>
+                : <Button size="small" danger onClick={() => setRemoving(o.username)}>Delete</Button>}
             </Space>) },
         ]} />
       <Modal open={open} title="New organization" onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>

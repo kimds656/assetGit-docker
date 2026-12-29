@@ -2,3 +2,13 @@
 .ant-table-thead > tr > th {
   white-space: nowrap;
 }
+
+/* 브라우저 기본 바깥 여백(8px)을 없앤다. 있으면 위에 빈 띠가 생기고, 스크롤할 때 고정 머리글이 그만큼 움직인다.
+   스크롤바 자리를 늘 비워 두어 화면마다 세로 스크롤바가 생기고 없어질 때 가로로 흔들리지 않게 한다. */
+html, body {
+  margin: 0;
+  padding: 0;
+}
+html {
+  scrollbar-gutter: stable;
+}
