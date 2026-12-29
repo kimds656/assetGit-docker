@@ -4,8 +4,8 @@
 #   운용 서버: bash update.sh 1.0.0        버전을 꼭 정함(개발 서버에서 확인한 소스만)
 #   --only backend   하나만 빌드(backend | frontend | dbtools). db-tools 는 dbtools·전체일 때만 올림
 #   --yes            운용 서버에서 확인을 묻지 않음
-# 순서: 셸 줄바꿈(CRLF→LF)·실행 권한 정리 → 빌드 → (운용) 플랫폼 DB 백업 → 올림 → db-tools 올림
-# 빌드가 실패하면 돌고 있는 버전은 그대로다.
+# 순서: 셸 줄바꿈(CRLF→LF)·실행 권한 정리 → 빌드 → (운용) 플랫폼 DB 백업 → 기존 컨테이너 내림(./down.sh) → 올림 → db-tools 올림
+# 빌드가 실패하면 내리지 않으므로 돌고 있는 버전은 그대로다. 실행기가 떠 있었으면 다시 올릴 때 함께 올린다.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 say() { echo "== $*"; }
@@ -44,7 +44,15 @@ if [ "$SERVER_ROLE" = prod ] && [ "$only" != dbtools ]; then
   [ -s "$f" ] || die "백업 파일이 비었습니다: $f"
 fi
 
-[ "$only" != dbtools ] && ./up.sh
+if [ "$only" != dbtools ]; then
+  runner=""
+  [ -n "$(docker compose --profile runner ps -q runner-build runner-db 2>/dev/null)" ] && runner=runner
+  if [ -n "$(docker compose --profile runner ps -q 2>/dev/null)" ]; then
+    say "기존 컨테이너 내림"
+    ./down.sh
+  fi
+  ./up.sh $runner
+fi
 
 if [ -z "$only" ] || [ "$only" = dbtools ]; then
   ./ctl.sh dbtools

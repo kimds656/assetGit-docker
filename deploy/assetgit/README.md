@@ -89,7 +89,7 @@ git tag -f deployed-dev HEAD
 | 버전 보기 · 되돌리기 | `./ctl.sh versions` · `./ctl.sh rollback <이전 버전>` |
 | db-tools 만 다시 올리기 | `./ctl.sh dbtools` |
 
-- 업데이트 순서(`dev_update.sh`·`mng_update.sh` → 공통 `update.sh`): 셸·`.env` 줄바꿈(CRLF→LF)·실행 권한 정리 → 서버에서 컴파일·이미지 빌드 → (운용) 플랫폼 DB 백업 → 올림 → db-tools 올림. 빌드가 실패하면 돌고 있는 버전은 그대로다.
+- 업데이트 순서(`dev_update.sh`·`mng_update.sh` → 공통 `update.sh`): 셸·`.env` 줄바꿈(CRLF→LF)·실행 권한 정리 → 서버에서 컴파일·이미지 빌드 → (운용) 플랫폼 DB 백업 → 기존 컨테이너 내림(`down.sh`) → 올림(실행기가 떠 있었으면 함께) → db-tools 올림. 빌드가 실패하면 내리지 않으므로 돌고 있는 버전은 그대로다. 내림~올림 사이(보통 1~2분)는 화면에 접속할 수 없다.
 - 중지(`down.sh`)는 컨테이너만 지운다. `data/`·`secrets/`·`backups/`·이미지는 남아서 `./up.sh` 로 그대로 이어진다.
 - 되돌리기는 화면·API 버전만 되돌린다. 새 버전에서 플랫폼 DB 표가 바뀌었으면(Flyway) 운용 서버는 업데이트 직전 백업으로 DB 도 되돌려야 한다 **[확인 필요: 복원 절차는 표가 바뀌는 첫 업데이트 때 정리]**.
 
