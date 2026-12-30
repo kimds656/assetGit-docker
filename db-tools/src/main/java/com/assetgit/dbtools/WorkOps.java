@@ -32,7 +32,7 @@ public final class WorkOps {
      * 또는 "-- @work-op clone WORK|CI"(처음 복제: 빈 스키마에 기준 스키마를 통째로. WORK 는 데이터 규칙대로, CI 는 구조·코드만)
      * 또는 "-- @work-op load"(시험 데이터 적재: 뒤따르는 "-- @load 표 WHERE 조건" 줄의 행만, {@link LoadRequest}).
      */
-    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild|clone|load)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
+    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^--\\s*@work-op\\s+(reload|sync|rebuild|clone-me|clone|load)(?:\\s+([A-Z0-9_$#,]+))?\\s*$");
     static final Set<String> CODE_TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE BODY", "TYPE", "TYPE BODY", "TRIGGER");
     static final Set<String> SKIP_TABLES = Set.of("DB_CHANGE_HISTORY");
 
@@ -42,6 +42,8 @@ public final class WorkOps {
         Matcher m = DIRECTIVE.matcher(text);
         if (!m.find()) return null;
         List<String> tables = new ArrayList<>();
+        // clone-me <개인 스키마>: 공용 작업 스키마 → 빈 개인 스키마 처음 복제
+        if (m.group(1).equals("clone-me")) return m.group(2) == null || m.group(2).contains(",") ? null : new Directive("clone-me", List.of(m.group(2)));
         if (m.group(1).equals("rebuild") || m.group(1).equals("clone")) {
             String where = m.group(2) == null ? "WORK" : m.group(2);
             if (!where.equals("WORK") && !where.equals("CI")) return null;
@@ -418,7 +420,7 @@ public final class WorkOps {
         try (PreparedStatement ps = c.prepareStatement("SELECT SEQUENCE_NAME, INCREMENT_BY, LAST_NUMBER FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = ?")) {
             ps.setString(1, owner);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) if (Overlay.validName(rs.getString(1))) out.put(rs.getString(1), new long[]{rs.getLong(2), rs.getLong(3)});
+                while (rs.next()) if (Personal.validName(rs.getString(1))) out.put(rs.getString(1), new long[]{rs.getLong(2), rs.getLong(3)});
             }
         }
         return out;
@@ -436,7 +438,7 @@ public final class WorkOps {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String t = rs.getString(1);
-                    if (!Overlay.validName(t)) continue;
+                    if (!Personal.validName(t)) continue;
                     Integer prec = (Integer) rs.getObject(5, Integer.class);
                     Integer scale = (Integer) rs.getObject(6, Integer.class);
                     out.computeIfAbsent(t, k -> new LinkedHashMap<>())
@@ -453,7 +455,7 @@ public final class WorkOps {
             ps.setString(1, owner);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    if (CODE_TYPES.contains(rs.getString(2)) && Overlay.validName(rs.getString(1))) {
+                    if (CODE_TYPES.contains(rs.getString(2)) && Personal.validName(rs.getString(1))) {
                         out.computeIfAbsent(rs.getString(1), k -> new TreeSet<>()).add(rs.getString(2));
                     }
                 }
@@ -470,7 +472,7 @@ public final class WorkOps {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     // 재적재 표를 가리키거나 재적재 표에 있는 외래키 모두 꺼야 하지만, 단순하게 대상 스키마의 켜진 외래키를 모두 끈다
-                    if (Overlay.validName(rs.getString(2))) out.add(new String[]{rs.getString(1), rs.getString(2)});
+                    if (Personal.validName(rs.getString(2))) out.add(new String[]{rs.getString(1), rs.getString(2)});
                 }
             }
         }

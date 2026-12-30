@@ -63,5 +63,17 @@ class CloneTest {
         assertEquals(new WorkOps.Directive("clone", List.of("WORK")), WorkOps.directive("-- @work-op clone WORK\n"));
         assertEquals(new WorkOps.Directive("clone", List.of("CI")), WorkOps.directive("-- @work-op clone CI"));
         assertEquals(null, WorkOps.directive("-- @work-op clone PROD"));
+        assertEquals(new WorkOps.Directive("clone-me", List.of("ICAM_DEV01")), WorkOps.directive("-- @work-op clone-me ICAM_DEV01"));
+        assertEquals(null, WorkOps.directive("-- @work-op clone-me"));
+        assertEquals(null, WorkOps.directive("-- @work-op clone-me A,B"));
+    }
+
+    @Test
+    void cloneMeTarget() {
+        SchemaMap work = SchemaMap.parse("ICAM=ICAM_WORK"), base = SchemaMap.parse("ICAM=ICAM");
+        assertEquals("ICAM_DEV01", Personal.cloneTarget("ICAM_DEV01", work, base).target("ICAM"));
+        assertThrows(ToolException.class, () -> Personal.cloneTarget("ICAM_WORK", work, base));
+        assertThrows(ToolException.class, () -> Personal.cloneTarget("ICAM", work, base));
+        assertThrows(ToolException.class, () -> Personal.cloneTarget("ICAM_DEV01", SchemaMap.parse("ICAM=ICAM_WORK,KSD=KSD_WORK"), base));
     }
 }

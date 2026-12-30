@@ -42,7 +42,7 @@ const START: Guide[] = [
     sections: [
       { h: 'The picture', body: <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}><ArchDiagram /><ArchLegend /></div> },
       { h: 'The five parts', body: rows([
-        ['① Developer PC', 'Git and your SQL tool. Nothing else to install.', 'Write SQL files, commit, push. Test in your personal schema.'],
+        ['① Developer PC', 'Git, your SQL tool, and your personal schema connection files (Settings → DB connection).', 'Write SQL files, commit, push. Test in your personal schema.'],
         ['② Gitea', 'The Git server. One organization per target system.', 'Repositories, branches, pull requests, reviews, workflow results.'],
         ['③ assetGit portal', 'This site. It sits in front of Gitea and manages it.', 'Find your work, take object locks, manage systems, users and DB connections, approve releases.'],
         ['④ Runners', 'Workers on the server that run the workflows.', 'Nothing — they start by themselves on push, pull request and merge.'],
@@ -51,8 +51,8 @@ const START: Guide[] = [
       { h: 'One change, start to finish', body: <FlowSteps /> },
       { h: 'Which schema is which', body: <>
         {rows([
-          ['Personal', <><C>{'<org>_<ID>'}</C> — db-me, for you only</>, 'Every push to your branch'],
-          ['Shared work (WORK)', 'db-me (safe table changes), db-deploy-dev', 'Push, merge into dev'],
+          ['Personal', <><C>{'<org>_<ID>'}</C> — full copy of WORK's structure, db-me, for you only</>, 'Every push to your branch'],
+          ['Shared work (WORK)', 'db-deploy-dev (approved baseline; others SELECT only)', 'Merge into dev'],
           ['CI', 'db-pr', 'Every pull request'],
           ['Base (DEV)', 'db-deploy-dev', 'Merge into dev'],
           ['Production (PROD)', 'deploy-prod', 'Approved release only'],
@@ -106,7 +106,7 @@ const START: Guide[] = [
       { h: 'Inside a repository', body: rows([
         ['Code', 'Files, branches, clone URL (in About).'],
         ['Issues · Pull requests', 'Work items and reviews. Start a pull request into dev here.'],
-        ['Actions', 'Workflow results (db-me, db-pr …). Run workflow by hand, e.g. db-me with action=clean.'],
+        ['Actions', 'Workflow results (db-me, db-pr …). Run workflow by hand, e.g. db-me to re-apply your branch.'],
         ['Deployments', 'Production release requests and approvals.'],
         ['Projects · Wiki · Insights', 'Boards, documents and statistics.'],
         ['Settings', 'Collaborators, branch protection, secrets and variables (admins).'],
@@ -148,7 +148,7 @@ const START: Guide[] = [
         <li>Back on each card: <b>Test connection</b>, then <b>Sync secrets</b> so workflows can use it.</li>
         <li>For the first load of WORK or CI use <b>Advanced</b> on the DB environments page (clone, compare, rebuild).</li>
       </Steps> },
-      { h: 'Step 7 — Personal schemas', body: <><Link to="/admin/db-environments">DB environments</Link> → <b>Request personal schema</b>, one per developer (<C>{'<org>_<ID>'}</C>). Developers can push from now on.</> },
+      { h: 'Step 7 — Personal schemas', body: <><Link to="/admin/db-environments">DB environments</Link> → <b>Request personal schema</b>, one per developer (<C>{'<org>_<ID>'}</C>). After merge, db-admin creates it and copies the shared work schema's full structure and code into it (no data); the <b>Personal schemas</b> list shows it as Ready. Developers can push from now on.</> },
       { h: 'Later — production', body: <><b>PROD</b> (used only by deploy-prod) and <b>READONLY</b> (change history and drift pages) can wait until the first release. Make sure the <C>release</C> team has at least two people.</> },
       { h: 'Done when', body: (
         <ul style={ulStyle}>
@@ -168,7 +168,7 @@ const START: Guide[] = [
       { h: 'Ask your admin for', body: (
         <ul style={ulStyle}>
           <li>An approved account, and membership in the <C>developers</C> team of your system.</li>
-          <li>Your personal schema (<C>{'<org>_<ID>'}</C>) and its password.</li>
+          <li>Your personal schema (<C>{'<org>_<ID>'}</C>) and its initial password. Then download your connection files in <Link to="/settings?sec=db">Settings → DB connection</Link> and install them on your PC.</li>
         </ul>
       ) },
       { h: 'Set up your PC once', body: <Steps>
@@ -441,7 +441,7 @@ const GUIDES: Guide[] = [
         </table>
       ) },
       { h: 'Create your branch', cmd: ['git fetch origin', 'git switch -c feature/2481-order-status origin/dev'] },
-      { h: 'Lock the DB objects first', body: <>Before you change a table, trigger or synonym, take an object lock in <Link to="/ext/dbconfig/locks">Object locks</Link>. A push that changes an unlocked table fails the check.</> },
+      { h: 'Lock the DB objects first', body: <>Before you change an object, take a lock in <Link to="/ext/dbconfig/locks">Object locks</Link>. Your personal schema accepts changes without a lock, but the lock tells others you are working on it so changes don't collide at merge.</> },
     ],
   },
   {
@@ -488,8 +488,8 @@ const GUIDES: Guide[] = [
       { h: 'What happens next', body: (
         <ul style={ulStyle}>
           <li>The <C>db-me</C> workflow runs on the server for you.</li>
-          <li>Changed code objects are applied to your <b>personal schema</b>; everything else in it still points to the shared work schema.</li>
-          <li>Compatible table changes are applied to the <b>shared work schema</b>. Breaking ones (NOT NULL without default, MODIFY, rename, <C>__risk_</C>) are held until merge.</li>
+          <li>All your db/ changes (V scripts and objects) are applied to your <b>personal schema</b> only — a full copy of the shared work schema's structure.</li>
+          <li>The <b>shared work schema</b> is not touched; it changes only after your pull request is merged into dev.</li>
           <li>Smoke tests in <C>db/tests</C> run and are rolled back.</li>
         </ul>
       ) },
@@ -501,7 +501,7 @@ const GUIDES: Guide[] = [
     summary: 'Bring other people\u2019s merged work into your branch.',
     sections: [
       { h: 'Merge the latest dev', cmd: ['git fetch origin', 'git merge origin/dev', 'git push'] },
-      { h: 'Merge conflicts', body: <>Git marks the conflicting lines with <C>{'<<<<<<<'}</C> and <C>{'>>>>>>>'}</C>. Keep the right version, remove the markers, then <C>git add</C> and <C>git commit</C>. After you push, <C>db-me</C> brings your personal schema up to date and drops overrides that now match the shared schema.</> },
+      { h: 'Merge conflicts', body: <>Git marks the conflicting lines with <C>{'<<<<<<<'}</C> and <C>{'>>>>>>>'}</C>. Keep the right version, remove the markers, then <C>git add</C> and <C>git commit</C>. After you push, <C>db-me</C> applies your branch to your personal schema again.</> },
     ],
   },
   {
@@ -516,7 +516,7 @@ const GUIDES: Guide[] = [
           <li>Use <b>Squash and merge</b>: one task becomes one commit on dev.</li>
         </ul>
       ) },
-      { h: 'After merge', body: <><C>db-deploy-dev</C> applies the change to the base schema and the shared work schema, and releases your object locks.</> },
+      { h: 'After merge', body: <><C>db-deploy-dev</C> applies the change to the base schema and the shared work schema (the approved baseline), grants SELECT on new tables to personal accounts, and releases your object locks.</> },
     ],
   },
   {
@@ -546,8 +546,8 @@ const GUIDES: Guide[] = [
           <tbody>
             {[
               ['Dangerous statement: commit', 'Remove it. If you really need it, add -- @lint-allow commit: <reason> (reviewers will see it).'],
-              ['Object lock required', 'Take the lock in Object locks, then push again.'],
-              ['Not applied to the shared work schema (applied at merge)', 'A breaking table change. Check the db-pr result on the pull request and tell your team before merging. Prefer nullable columns or defaults.'],
+              ['Someone else is changing it', 'Another developer holds the lock. Talk to them before merging so your changes don\'t collide.'],
+              ['Source differs from the base (personal schema)', 'Your personal schema was copied before newer changes were merged into dev, or you edited it in a SQL tool. Your file is applied anyway; ask for a fresh copy if it drifts too far.'],
               ['insert-columns', 'Write the column list in INSERT.'],
               ['Missing undo script', 'Add U<same time>__<desc>.sql.'],
               ['Test failed', 'Fix the logic and push again.'],
@@ -556,7 +556,7 @@ const GUIDES: Guide[] = [
           </tbody>
         </table>
       ) },
-      { h: 'Start over in your personal schema', body: <>Repository → <b>Actions</b> → <C>db-me</C> → <b>Run workflow</b> with <C>action=clean</C> removes all your overrides.</> },
+      { h: 'Start over in your personal schema', body: <>Repository → <b>Actions</b> → <C>db-me</C> → <b>Run workflow</b> applies your branch again. For a completely fresh copy, ask an admin to drop and re-request your personal schema.</> },
     ],
   },
 ];

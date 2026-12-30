@@ -59,7 +59,7 @@ public final class Drift {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String n = rs.getString(1), t = rs.getString(2);
-                        if (Catalog.SOURCE_TYPES.contains(t) && Overlay.validName(n) && !n.startsWith("BIN$")) objs.add(new String[]{n, t});
+                        if (Catalog.SOURCE_TYPES.contains(t) && Personal.validName(n) && !n.startsWith("BIN$")) objs.add(new String[]{n, t});
                     }
                 }
                 for (String[] o : objs) {

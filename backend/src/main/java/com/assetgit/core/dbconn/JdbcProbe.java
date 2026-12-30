@@ -110,6 +110,65 @@ public class JdbcProbe {
         }
     }
 
+    /**
+     * 읽기 전용 조회(딕셔너리 현황 등). sqls 는 SELECT 한 문장씩, 결과는 같은 순서로 행 목록(List&lt;List&lt;Object&gt;&gt;) 또는 오류 문구.
+     * 날짜·시각 값은 문자열(ISO)로 바꾼다. 문장마다 20초, 전체 60초, 문장마다 최대 2000행.
+     */
+    public List<Object> rows(String url, String user, String password, List<String> sqls) {
+        try {
+            return CompletableFuture.supplyAsync(() -> {
+                List<Object> out = new ArrayList<>();
+                Driver driver = findDriver(url);
+                if (driver == null) { sqls.forEach(s -> out.add("No JDBC driver for this URL")); return out; }
+                Properties p = new Properties();
+                p.setProperty("user", user);
+                p.setProperty("password", password == null ? "" : password);
+                try (Connection c = driver.connect(url, p)) {
+                    c.setReadOnly(true);
+                    c.setAutoCommit(false);
+                    for (String sql : sqls) {
+                        try (java.sql.Statement st = c.createStatement()) {
+                            st.setEscapeProcessing(false);
+                            st.setQueryTimeout(20);
+                            st.setMaxRows(2000);
+                            List<List<Object>> rs = new ArrayList<>();
+                            try (java.sql.ResultSet r = st.executeQuery(sql)) {
+                                int n = r.getMetaData().getColumnCount();
+                                while (r.next()) {
+                                    List<Object> row = new ArrayList<>(n);
+                                    for (int i = 1; i <= n; i++) row.add(plain(r.getObject(i)));
+                                    rs.add(row);
+                                }
+                            }
+                            out.add(rs);
+                        } catch (Exception e) {
+                            out.add(safe(e.getMessage(), password));
+                        }
+                    }
+                    c.rollback();
+                } catch (Exception e) {
+                    while (out.size() < sqls.size()) out.add(safe(e.getMessage(), password));
+                }
+                return out;
+            }).get(60, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            List<Object> out = new ArrayList<>();
+            sqls.forEach(s -> out.add(e instanceof java.util.concurrent.TimeoutException ? "Did not finish within 60 seconds" : "Query failed"));
+            return out;
+        }
+    }
+
+    /** JSON 으로 내보낼 수 있는 값으로(드라이버 전용 날짜·숫자 형식). */
+    static Object plain(Object v) {
+        if (v == null || v instanceof String || v instanceof Boolean) return v;
+        if (v instanceof java.sql.Timestamp t) return t.toLocalDateTime().toString();
+        if (v instanceof java.sql.Date d) return d.toLocalDate().toString();
+        if (v instanceof java.math.BigDecimal b) return b.scale() <= 0 ? (Object) b.longValue() : b.doubleValue();
+        if (v instanceof Number n) return n.longValue();
+        if (v instanceof java.time.temporal.TemporalAccessor) return v.toString();
+        return v.toString();
+    }
+
     private Result connect(String url, String user, String password) {
         Driver driver = findDriver(url);
         if (driver == null) return fail("No JDBC driver accepts this URL. Put the driver jar in " + driverDir + ".");

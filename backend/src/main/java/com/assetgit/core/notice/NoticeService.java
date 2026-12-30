@@ -16,7 +16,7 @@ public class NoticeService {
     /** 공지 대상 워크플로(실행 결과를 알린다). */
     static final Set<String> WORKFLOWS = Set.of("db-admin", "db-prod-snapshot", "db-deploy-prod");
     /** 실패했을 때만 알리는 점검 워크플로(성공은 매일·매주라 알리지 않는다). */
-    static final Set<String> CHECKS = Set.of("db-drift", "db-overlay-report");
+    static final Set<String> CHECKS = Set.of("db-drift");
     /** 공지 대상 요청 PR 제목 표시. */
     static final String[] PR_MARKS = {"(SYNC)", "(RELOAD)", "(SNAPSHOT)", "(REBUILD)", "(LOAD)"};
     /** DB 관리 요청 PR 제목 접두어. 웹훅이 제목으로 알아본다. */
@@ -79,20 +79,18 @@ public class NoticeService {
                 return;
             }
             publish(systemId, "DB_WORK", ok ? "OK" : "ERROR", name + (ok ? " run finished" : " run failed (" + conclusion + ")") + " — " + repo,
-                    ok ? "You can use the shared work schema again. Personal schemas are updated on the next push (db-me)."
+                    ok ? "You can use the shared work schema again."
                             : "Check the run log. Failed tables were left unchanged.",
                     "/repos/" + repo + "?tab=runs", "gitea");
         }
     }
 
     static String checkTitle(String name) {
-        return "db-drift".equals(name) ? "DB changes found outside the repository" : "Stale personal schema overlays";
+        return "DB changes found outside the repository";
     }
 
     static String checkBody(String name) {
-        return "db-drift".equals(name)
-                ? "The daily comparison found that the base schema (or production) source differs from the repository. Review and merge the absorb PR (drift/dev), or close it and revert."
-                : "Some personal schema overlays have differed from the shared work schema for a long time. Find them in the run log and merge them, or remove them with db overlay clean --all.";
+        return "The daily comparison found that the base schema (or production) source differs from the repository. Review and merge the absorb PR (drift/dev), or close it and revert.";
     }
 
     static boolean isDbOpsTitle(String title) {

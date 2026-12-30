@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Col, Collapse, Form, Input, Modal, Result, Row, Select, Space, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Col, Collapse, Form, Input, InputNumber, Modal, Result, Row, Select, Space, Table, Tooltip, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, post } from '../../api/client';
@@ -16,11 +16,19 @@ interface DbConn {
   lastTestResult: string | null; lastTestAt: string | null; lastSyncAt: string | null; updatedBy: string | null; updatedAt: string | null;
 }
 interface ProbeResult { ok: boolean; message: string; product?: string; version?: string; user?: string }
+interface PersonalItem {
+  schema: string; developer: string | null; createdAt: string | null; state: 'READY' | 'CLONE_FAILED' | 'NOT_CLONED' | 'UNTRACKED';
+  objects: number; tables: number; synonyms: number; invalid: number; bytes?: number;
+  clone?: { result: string; commit: string | null; branch: string | null; at: string | null };
+  lastApply?: { result: string; commit: string | null; branch: string | null; by: string | null; at: string | null };
+}
+interface PersonalRes { available: boolean; ok?: boolean; message?: string; items?: PersonalItem[]; warnings?: string[]; prefix?: string; account?: string }
+interface UserOpt { user: { loginName: string; giteaUsername: string | null; displayName: string | null; status: string } }
 interface RequestResult { repo: string; pullNumber: number; branch: string; file: string; secret: string; connId: number | null }
 
 /** 용도별 설명. DB_형상관리방안_3단계.md 4A.4 계정 분리와 같다. */
 const ENVS: { code: string; title: string; who: string; creatable?: boolean; later?: boolean }[] = [
-  { code: 'WORK', title: 'Shared work schema', who: 'db-me on branch push (table changes, triggers)', creatable: true },
+  { code: 'WORK', title: 'Shared work schema', who: 'db-deploy-dev after merge into dev (approved baseline); source of personal schema copies', creatable: true },
   { code: 'CI', title: 'CI schema', who: 'db-pr workflow (db verify)', creatable: true },
   { code: 'DEV', title: 'Base schema (development deploy)', who: 'db-deploy-dev workflow' },
   { code: 'ADMIN', title: 'Admin account', who: 'db-admin workflow (db/admin scripts)' },
@@ -83,16 +91,15 @@ export default function DbEnvironmentsPage() {
               <Typography.Text type="secondary">Progress is shown by each card's status: Not registered → Not tested → Connected.</Typography.Text>
             </Col>
             <Col xs={24} lg={14}>
-              <Typography.Text strong>Work schema model: shared + personal overlay</Typography.Text>
+              <Typography.Text strong>Schema model: shared baseline + full personal copies</Typography.Text>
               <Typography.Paragraph style={{ margin: '8px 0 0' }}>
-                Tables, data and stable code live in one shared work schema (<Typography.Text code>{byEnv('WORK')?.username ?? '<BASE>_WORK'}</Typography.Text>);
-                each developer's personal schema (<Typography.Text code>{'<BASE>_<ID>'}</Typography.Text>) holds <b>only the code objects they changed</b>,
-                and synonyms for everything else. The local web app connects with <Typography.Text code>{'CURRENT_SCHEMA=<BASE>_<ID>'}</Typography.Text>.
+                The shared work schema (<Typography.Text code>{byEnv('WORK')?.username ?? '<BASE>_WORK'}</Typography.Text>) is the <b>approved baseline</b>: it changes only when a PR is merged into dev (db-deploy-dev).
+                Each developer's personal schema (<Typography.Text code>{'<BASE>_<ID>'}</Typography.Text>) is a <b>full copy of its structure and code</b>, made once by the personal schema request, plus only the test data the developer loads.
               </Typography.Paragraph>
               <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-                Developer PCs only need git. On push, <Typography.Text code>db-me</Typography.Text> puts code into the pusher's personal schema and table changes (V) and triggers
-                into the shared schema (<Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>). After db-deploy-dev applies a change to the shared schema,
-                matching personal overlays are dropped on the next push (drop all: db-me with action=clean).
+                On push, <Typography.Text code>db-me</Typography.Text> applies all of the branch's db/ changes (V scripts and objects) to the pusher's personal schema only
+                (<Typography.Text code>{'DB_ME_SCHEMA_MAP=<BASE>=<BASE>_{ID}'}</Typography.Text>). Personal accounts can only SELECT from the shared work schema.
+                Developers download their connection files in Settings → DB connection and connect the local web app and db tool to their own schema.
               </Typography.Paragraph>
             </Col>
           </Row>
@@ -110,6 +117,9 @@ export default function DbEnvironmentsPage() {
           ))}
         </Row>
       </div>
+
+      {/* 개인 스키마 현황(관리 계정으로 읽기만) */}
+      {sys && <PersonalSchemasBox system={sys} onRequest={() => setRequesting('ME')} />}
 
       {/* 나중에: 운용 배포·조회 전용 */}
       <div>
@@ -190,7 +200,46 @@ function EnvCard({ env, conn, loading, noSystem, onRequest }: { env: (typeof ENV
   );
 }
 
-interface ReqForm { envCode: string; schemaName: string; repo: string; baseBranch: string; tablespace?: string; password: string; password2: string; register: boolean; jdbcUrl?: string; sharedSchema?: string }
+const STATE: Record<PersonalItem['state'], { text: string; color: string; tip: string }> = {
+  READY: { text: 'Ready', color: gh.success, tip: 'Copied from the shared work schema (baseline commit recorded).' },
+  CLONE_FAILED: { text: 'Copy failed', color: gh.danger, tip: 'Some objects failed to copy. See the db-admin run log of the request PR.' },
+  NOT_CLONED: { text: 'Not copied', color: gh.attention, tip: 'The account exists but has no tables: an old overlay schema, or the request PR is not merged yet. Drop it (db/admin) and request again to get a full copy.' },
+  UNTRACKED: { text: 'No copy record', color: gh.attention, tip: 'Has tables but no copy record from db-admin (made by hand or before this feature).' },
+};
+
+const size = (b?: number) => (b == null ? '—' : b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : `${Math.max(1, Math.round(b / (1 << 20)))} MB`);
+
+/** 개인 스키마 현황: 관리 계정으로 딕셔너리·db 도구 이력만 읽는다. */
+function PersonalSchemasBox({ system, onRequest }: { system: SystemView; onRequest: () => void }) {
+  const q = useQuery({ queryKey: ['admin', 'personal-schemas', system.systemId], queryFn: () => api<PersonalRes>(`/admin/db-schemas/personal?systemId=${system.systemId}`) });
+  const d = q.data;
+  return (
+    <Box title="Personal schemas" extra={<Space><Button size="small" loading={q.isFetching} onClick={() => q.refetch()}>Refresh</Button><Button size="small" onClick={onRequest}>Request personal schema</Button></Space>}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: -4 }}>
+        One per developer: a full copy of the shared work schema's structure and code, plus the developer's own test data. Read with the ADMIN connection{d?.account ? <> (<Typography.Text code>{d.account}</Typography.Text>)</> : ''}.
+      </Typography.Paragraph>
+      {q.isError && <Alert type="error" showIcon message={(q.error as Error).message} />}
+      {d && !d.available && <Alert type="info" showIcon message={d.message} />}
+      {d?.available && d.ok === false && <Alert type="error" showIcon message={d.message} />}
+      {d?.warnings?.map((w) => <Alert key={w} type="warning" showIcon message={w} style={{ marginBottom: 8 }} />)}
+      {d?.available && d.ok !== false && (
+        <Table<PersonalItem> rowKey="schema" size="small" pagination={false} dataSource={d.items ?? []}
+          locale={{ emptyText: `No personal schemas yet (${d.prefix}_<ID>)` }}
+          columns={[
+            { title: 'Schema', render: (_, r) => <Typography.Text style={{ fontFamily: gh.mono }}>{r.schema}</Typography.Text> },
+            { title: 'Developer', render: (_, r) => r.developer ?? <Typography.Text type="secondary">—</Typography.Text> },
+            { title: 'State', render: (_, r) => <Tooltip title={STATE[r.state].tip}><span><Label color={STATE[r.state].color}>{STATE[r.state].text}</Label></span></Tooltip> },
+            { title: 'Baseline', render: (_, r) => (r.clone ? <Tooltip title={`Copied ${r.clone.at ?? ''}`}><Typography.Text code>{(r.clone.commit ?? '').slice(0, 8) || '—'}</Typography.Text> {r.clone.at && <Typography.Text type="secondary">{ago(r.clone.at)}</Typography.Text>}</Tooltip> : '—') },
+            { title: 'Objects', render: (_, r) => <span>{r.tables} tables · {r.objects} total{r.invalid > 0 && <> · <Typography.Text type="danger">{r.invalid} invalid</Typography.Text></>}</span> },
+            { title: 'Size', render: (_, r) => size(r.bytes) },
+            { title: 'Last push (db-me)', render: (_, r) => (r.lastApply ? <Tooltip title={`${r.lastApply.by ?? ''} · ${r.lastApply.result}`}><span>{r.lastApply.branch} <Typography.Text type="secondary">{ago(r.lastApply.at)}</Typography.Text></span></Tooltip> : '—') },
+          ]} />
+      )}
+    </Box>
+  );
+}
+
+interface ReqForm { envCode: string; schemaName: string; repo: string; baseBranch: string; tablespace?: string; quotaMb?: number; developer?: string; password: string; password2: string; register: boolean; jdbcUrl?: string; sharedSchema?: string }
 
 /** 10~30자, 영문으로 시작, 영문·숫자·_ (서버 규칙과 같음). */
 function genPassword() {
@@ -212,16 +261,19 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
       systemId: props.system.systemId, envCode: v.envCode, schemaName: v.schemaName, repo: v.repo, baseBranch: v.baseBranch,
       tablespace: v.tablespace, password: v.password, jdbcUrl: v.register && v.envCode !== 'ME' ? v.jdbcUrl : null, dbType: props.devConn?.dbType ?? 'TIBERO',
       sharedSchema: v.envCode === 'ME' ? v.sharedSchema : null,
+      quotaMb: v.envCode === 'ME' && v.tablespace ? v.quotaMb ?? null : null,
     }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'db-connections'] }),
   });
   const org = props.system.giteaOrg.toUpperCase();
   const me = useSession((s) => s.user?.giteaUsername ?? '');
-  const defaultName = (e: string) => (e === 'ME' ? `${org}_${String(me).toUpperCase().replace(/[^A-Z0-9_]/g, '_')}` : `${org}_${e}`);
+  const users = useQuery({ queryKey: ['admin', 'users'], queryFn: () => api<{ users: UserOpt[] }>('/admin/users'), enabled: props.open && env === 'ME' });
+  const nameFor = (id: string) => `${org}_${String(id).toUpperCase().replace(/[^A-Z0-9_]/g, '_')}`;
+  const defaultName = (e: string) => (e === 'ME' ? nameFor(me) : `${org}_${e}`);
   const close = () => { req.reset(); form.resetFields(); props.onClose(); };
 
   return (
-    <Modal title={props.env === 'ME' ? 'Request personal overlay schema' : 'Request new schema'} open={props.open} onCancel={close} width={680} destroyOnHidden
+    <Modal title={props.env === 'ME' ? 'Request personal schema' : 'Request new schema'} open={props.open} onCancel={close} width={680} destroyOnHidden
       footer={req.data ? [<Button key="c" onClick={close}>Close</Button>] : [<Button key="c" onClick={close}>Cancel</Button>, <GreenButton key="o" loading={req.isPending} onClick={() => form.submit()}>Create PR</GreenButton>]}>
       {req.data ? (
         <Result status="success" title={`Created PR #${req.data.pullNumber}`}
@@ -238,7 +290,7 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
             <Row gutter={12}>
               <Col span={8}>
                 <Form.Item name="envCode" label="Purpose">
-                  <Select options={[{ value: 'WORK', label: 'WORK shared work' }, { value: 'CI', label: 'CI schema' }, { value: 'ME', label: 'ME personal overlay' }, { value: 'SNAP', label: 'SNAP production data load' }, { value: 'RO', label: 'RO developer read-only' }]}
+                  <Select options={[{ value: 'WORK', label: 'WORK shared work' }, { value: 'CI', label: 'CI schema' }, { value: 'ME', label: 'ME personal schema' }, { value: 'SNAP', label: 'SNAP production data load' }, { value: 'RO', label: 'RO developer read-only' }]}
                     onChange={(v) => form.setFieldValue('schemaName', defaultName(v))} />
                 </Form.Item>
               </Col>
@@ -279,12 +331,27 @@ function SchemaRequestModal(props: { open: boolean; env: string; system: SystemV
             {env === 'ME' ? (
               <>
                 <Alert type="info" showIcon style={{ marginBottom: 12 }}
-                  message="Personal overlay schema"
-                  description={<>Name the schema <Typography.Text code>{org}_&lt;ID&gt;</Typography.Text> (replace with the developer's ID). Privileges on shared work schema objects are granted directly to the account, not via a role (required for PL/SQL compilation).
-                    This is an initial password: give it to the developer and have them change it right away. The connection is not registered in assetGit; it is only used as <Typography.Text code>DB_ME_*</Typography.Text> on the developer's PC.</>} />
-                <Form.Item name="sharedSchema" label="Shared work schema" rules={[{ required: true }, { pattern: /^[A-Z][A-Z0-9_]{1,29}$/, message: 'Uppercase letters, digits and _' }]}
-                  normalize={(v: string) => v?.toUpperCase()}>
-                  <Input style={{ fontFamily: gh.mono }} />
+                  message="Personal schema: full structure copy of the shared work schema"
+                  description={<>After approval and merge, db-admin creates the account and copies every table (keys, constraints), index, sequence, view and code object of the shared work schema into it. <b>No data</b> is copied: the developer loads only what they need (SELECT only on the shared schema).
+                    This is an initial password: give it to the developer and have them change it right away. They download their connection files in Settings → DB connection.</>} />
+                <Row gutter={12}>
+                  <Col span={12}>
+                    <Form.Item name="developer" label="Developer" extra="Sets the schema name to <ORG>_<Gitea ID>.">
+                      <Select showSearch allowClear loading={users.isLoading} optionFilterProp="label"
+                        options={(users.data?.users ?? []).filter((u) => u.user.giteaUsername && u.user.status === 'ACTIVE')
+                          .map((u) => ({ value: u.user.giteaUsername!, label: `${u.user.loginName}${u.user.displayName ? ` (${u.user.displayName})` : ''} — ${u.user.giteaUsername}` }))}
+                        onChange={(v?: string) => v && form.setFieldValue('schemaName', nameFor(v))} />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name="sharedSchema" label="Copy from (shared work schema)" rules={[{ required: true }, { pattern: /^[A-Z][A-Z0-9_]{1,29}$/, message: 'Uppercase letters, digits and _' }]}
+                      normalize={(v: string) => v?.toUpperCase()} extra="Read-only grants. The copy itself uses the repository's DB_WORK_SCHEMA_MAP.">
+                      <Input style={{ fontFamily: gh.mono }} />
+                    </Form.Item>
+                  </Col>
+                </Row>
+                <Form.Item name="quotaMb" label="Quota on the default tablespace (MB, optional)" extra="Needs a default tablespace above. Empty = unlimited.">
+                  <InputNumber min={1} max={10000000} style={{ width: 200 }} />
                 </Form.Item>
               </>
             ) : env === 'SNAP' ? (

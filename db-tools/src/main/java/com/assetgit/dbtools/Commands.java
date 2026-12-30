@@ -40,8 +40,8 @@ public final class Commands {
 
     /**
      * db apply: 내 브랜치(작업 폴더 포함)의 db/ 변경을 넣는다.
-     * DB_ME(개인 덧씌움 스키마) 설정이 있으면 코드 오브젝트는 개인 스키마로, 표 변경(V)·트리거·동의어는 공용 작업 스키마로 나눠 넣는다.
-     * 없으면 전부 공용 작업 스키마(DB_WORK)로. --target 으로 고를 수 있다.
+     * DB_ME(개인 스키마) 설정이 있으면 변경 전부(V·오브젝트·기준 데이터)를 개인 스키마에만 넣는다({@link Personal}).
+     * 공용 작업 스키마(DB_WORK)는 dev 병합 뒤 db-deploy-dev 만 바꾼다. 없으면 DB_WORK. --target 으로 고를 수 있다.
      * 선점 확인 → 적용 전 비교 → V 스크립트 → 오브젝트 → 재컴파일 → INVALID 비교 → 이력.
      */
     public void apply() throws SQLException {
@@ -53,18 +53,30 @@ public final class Commands {
         if (items.isEmpty()) { report.info(null, "기준(" + base + ") 대비 db/ 변경이 없습니다."); return; }
 
         String prefix = o.target() != null ? o.target() : (cfg.has(ME) ? ME : "DB_WORK");
-        if (prefix.equals(ME)) { applyOverlay(items, mb); return; }
+        boolean personal = prefix.equals(ME);
 
         String who = whoAmI();
         LockClient.Locks locks = locks();
-        if (locks != null) checkLocks(items, locks);
+        if (locks != null) {
+            // 개인 스키마는 나만 쓰므로 선점은 권고(병합 때 겹치지 않게 알림만), 공용은 필수
+            if (personal) adviseLocks(items, locks);
+            else checkLocks(items, locks);
+        }
         if (report.errors() > 0 && !o.force()) return;
 
         Config.Target t = cfg.target(prefix);
         try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
+            if (personal) {
+                for (String mine : t.schemas().targets()) {
+                    if (!Personal.userExists(c, mine)) {
+                        report.warn(null, "개인 스키마 " + mine + " 가 없어 넣지 않았습니다. 관리자에게 개인 스키마 요청을 부탁하세요(assetGit 관리 → DB environments).");
+                        return;
+                    }
+                }
+            }
             Applier ap = new Applier(c, t.schemas());
             History h = new History(c);
-            precheck(ap, h, items, mb, who, locks);
+            precheck(ap, h, items, mb, who, locks, personal);
             if (report.errors() > 0) return;
             if (o.dryRun()) { report.info(null, "--dry-run: 확인만 하고 적용하지 않았습니다."); return; }
 
@@ -74,11 +86,11 @@ public final class Commands {
         }
     }
 
-    /** 개인 덧씌움 스키마 접속 접두어. */
+    /** 개인 스키마 접속 접두어. */
     static final String ME = "DB_ME";
 
     /** 적용 전 비교: 대상의 지금 원문이 기준 원문이거나 내가 마지막에 넣은 것이어야 한다(DB 3단계 4.1). */
-    private void precheck(Applier ap, History h, List<Item> items, String mb, String who, LockClient.Locks locks) throws SQLException {
+    private void precheck(Applier ap, History h, List<Item> items, String mb, String who, LockClient.Locks locks, boolean personal) throws SQLException {
         for (Item it : objects(items)) {
             if (it.deleted()) continue;
             String now = ap.dbSource(it.f());
@@ -90,6 +102,12 @@ public final class Commands {
             History.Row mine = h.lastObjectBy(it.f().path(), ap.targetOf(it.f()), who);
             if (mine != null) okHashes.add(mine.checksum());
             if (!okHashes.contains(Source.hash(now))) {
+                if (personal) {
+                    // 내 개인 스키마: 복제 뒤 dev 가 바뀌었거나 SQL 도구로 직접 고친 경우. 다른 사람 것을 덮지 않으므로 알리고 내 파일로 넣는다
+                    report.warn(it.f().path(), "개인 스키마의 지금 원문이 기준(" + mb.substring(0, Math.min(8, mb.length())) + ")과도, 내가 마지막에 넣은 것과도 다릅니다"
+                            + "(복제 뒤 dev 에 병합된 변경이거나 직접 고친 것). 내 파일로 덮어씁니다.");
+                    continue;
+                }
                 String holder = locks == null ? null : holderOf(locks, it.f());
                 (o.force() ? (Rep) report::warn : (Rep) report::error).put(it.f().path(),
                         "작업 스키마의 지금 원문이 기준과도, 내가 마지막에 넣은 것과도 다릅니다(다른 사람의 변경"
@@ -102,249 +120,14 @@ public final class Commands {
         return git.head() + (git.run("status", "--porcelain", "--", "db/").isEmpty() ? "" : "+");
     }
 
-    // =============================================================== apply (개인 덧씌움)
-
-    /**
-     * ③ 공용 + 개인 덧씌움(연계 문서 2.5).
-     * 1) 표 변경(V)·트리거·동의어 → 공용 작업 스키마(DB_WORK). 선점 필수.
-     * 2) 개인 스키마 동의어 맞추기(새 표 등) + 공용과 같아진 덧씌움 정리(병합·반영 끝난 것).
-     * 3) 코드 오브젝트(프로시저·함수·패키지·뷰·타입) → 개인 스키마(DB_ME). 선점은 권고.
-     */
-    private void applyOverlay(List<Item> items, String mb) throws SQLException {
-        List<Item> code = items.stream().filter(i -> Overlay.isCode(i.f())).toList();
-        List<Item> shared = holdShared(items.stream().filter(i -> !Overlay.isCode(i.f())).toList());
-        boolean needShared = shared.stream().anyMatch(i -> i.f().kind() == DbFile.Kind.OBJECT || i.f().kind() == DbFile.Kind.CHANGE_V || i.f().kind() == DbFile.Kind.SEED);
-
-        String who = whoAmI();
-        LockClient.Locks locks = locks();
-        if (locks != null) {
-            checkLocks(shared, locks);
-            adviseLocks(code, locks);
-        }
-        if (report.errors() > 0 && !o.force()) return;
-
-        Config.Target me = cfg.target(ME);
-        Config.Target work = needShared ? cfg.target("DB_WORK") : null;
-        SchemaMap workMap = cfg.schemaMap("DB_WORK");
+    /** 개인 스키마 반영: 선점은 권고. 다른 사람이 고치는 중이면 병합 때 겹치므로 미리 알린다. */
+    private void adviseLocks(List<Item> items, LockClient.Locks locks) {
         String branch = git.branch();
-        String commit = commitMark();
-        try (Connection cw = needShared ? Jdbc.connect(work, cfg.get("DB_DRIVER_DIR")) : null;
-             Connection cm = Jdbc.connect(me, cfg.get("DB_DRIVER_DIR"))) {
-            Applier apW = needShared ? new Applier(cw, work.schemas()) : null;
-            History hW = needShared ? new History(cw) : null;
-            if (needShared) precheck(apW, hW, shared, mb, who, locks);
-            if (report.errors() > 0) return;
-            if (o.dryRun()) {
-                for (Item it : shared) if (it.f().kind() == DbFile.Kind.OBJECT || it.f().kind() == DbFile.Kind.CHANGE_V || it.f().kind() == DbFile.Kind.SEED) report.info(it.f().path(), "공용 DB_WORK 에 넣을 예정");
-                for (Item it : code) report.info(it.f().path(), "개인 " + me.prefix() + " 에 넣을 예정" + (it.deleted() ? "(덧씌움 해제)" : ""));
-                report.info(null, "--dry-run: 확인만 하고 적용하지 않았습니다.");
-                return;
-            }
-            if (needShared) {
-                Set<Catalog.ObjRef> before = apW.catalog().invalid(work.schemas().targets());
-                boolean ok = forward(apW, hW, shared, who, branch, commit, "apply");
-                invalidCheck(apW, work, before, locks);
-                if (!ok) { report.error(null, "공용 작업 스키마 적용이 실패해 개인 스키마 적용을 하지 않았습니다."); return; }
-                grantOverlays(cw, work.schemas());
-            }
-            for (String mine : me.schemas().targets()) {
-                if (!Overlay.userExists(cm, mine)) {
-                    report.warn(null, "개인 스키마 " + mine + " 가 없어 코드 오브젝트는 넣지 않았습니다(표 변경은 공용에 넣음). 관리자에게 개인 스키마 요청을 부탁하세요(assetGit 관리 → DB 환경).");
-                    return;
-                }
-            }
-
-            Overlay ov = new Overlay(cm, me.schemas(), workMap);
-            Applier apM = new Applier(cm, me.schemas());
-            History hM = new History(cm);
-            Set<String> keep = new HashSet<>();
-            code.forEach(i -> keep.add(apM.targetOf(i.f()) + "." + i.f().name()));
-            cleanOverlay(ov, apM, me.schemas(), workMap, keep, false);
-            Overlay.Sync s = ov.sync();
-            report.info(null, "개인 스키마 동의어 맞춤: 새로 " + s.created() + "개, 지움 " + s.dropped() + "개");
-
-            Set<Catalog.ObjRef> before = apM.catalog().invalid(me.schemas().targets());
-            for (Item it : objects(code)) overlayOne(ov, apM, hM, it, mb, who, branch, commit, "apply");
-            invalidCheck(apM, me, before, null);
-        }
-    }
-
-    /**
-     * 공용 작업 스키마는 모두가 함께 쓰므로, 개인 push 로는 risk 파일·호환 안 되는 표 변경(V)을 넣지 않는다(SqlLint.holdReasons).
-     * 버전 순서가 꼬이지 않게 처음 걸린 V 와 그 뒤의 V 를 모두 미루고, 병합 때 db-deploy-dev 가 순서대로 넣는다.
-     * PR 의 db-pr 이 CI 스키마에서 적용·되돌리기를 시험하므로 미룬 V 도 병합 전에 검증된다.
-     */
-    private List<Item> holdShared(List<Item> shared) {
-        String first = null;
-        for (Item it : sortedByVersion(shared.stream().filter(i -> i.f().kind() == DbFile.Kind.CHANGE_V && !i.deleted()).toList())) {
-            List<String> why = SqlLint.holdReasons(it.f().path(), it.text());
-            if (!why.isEmpty()) {
-                first = it.f().version();
-                report.warn(it.f().path(), "공용 작업 스키마에 넣지 않았습니다: " + String.join(", ", why)
-                        + ". 다른 개발자에게 바로 영향을 주므로 PR(db-pr 이 CI 스키마에서 시험) → 승인 → 병합 때 넣습니다. 병합 전에 알려 주세요.");
-                break;
-            }
-        }
-        if (first == null) return shared;
-        List<Item> out = new ArrayList<>();
-        for (Item it : shared) {
-            if (it.f().kind() == DbFile.Kind.CHANGE_V && !it.deleted() && it.f().version().compareTo(first) > 0) {
-                report.info(it.f().path(), "앞의 V 를 미뤘으므로 순서를 지키려고 이 V 도 병합 때 넣습니다.");
-                continue;
-            }
-            if (it.f().kind() == DbFile.Kind.CHANGE_V && !it.deleted() && it.f().version().equals(first)) continue;
-            out.add(it);
-        }
-        return out;
-    }
-
-    /** 코드 오브젝트 하나를 개인 스키마에 넣는다(지운 파일이면 덧씌움을 풀어 공용 것을 쓰게 한다). */
-    private void overlayOne(Overlay ov, Applier apM, History hM, Item it, String mb, String who, String branch, String commit, String cmd) throws SQLException {
-        String mine = apM.targetOf(it.f());
-        String name = it.f().name();
-        if (it.deleted()) {
-            Set<String> types = ov.realObjects(mine).get(name);
-            if (types != null) ov.release(mine, name, types);
-            report.info(it.f().path(), "파일을 지웠으므로 개인 덧씌움을 풀었습니다(공용 것을 씁니다).");
-            return;
-        }
-        // 본문만 고쳤으면 명세도 개인 스키마에 있어야 한다
-        String specType = switch (it.f().type()) { case "package_body" -> "package"; case "type_body" -> "type"; default -> null; };
-        if (specType != null) {
-            DbFile spec = DbFile.of(it.f().path().replace("/" + it.f().type() + "/", "/" + specType + "/"));
-            if (spec != null && !apM.dbExists(spec)) {
-                Path p = o.repo().resolve(spec.path());
-                byte[] raw = Files.isRegularFile(p) ? Files.readAllBytesUnchecked(p) : git.show(mb, spec.path());
-                if (raw == null) { report.error(it.f().path(), "명세 파일 " + spec.path() + " 이 없어 개인 스키마에 넣을 수 없습니다."); return; }
-                ov.prepare(mine, name);
-                Item si = Item.of(spec, 'M', raw);
-                Applier.Outcome r = apM.applyObject(spec, si.text());
-                rec(hM, null, 'R', si, mine, who, branch, commit, cmd, r);
-                if (!r.ok()) { report.error(spec.path(), "명세를 개인 스키마에 넣지 못했습니다: " + r.message()); return; }
-                report.info(spec.path(), "본문을 덧씌우려고 명세도 개인 스키마에 넣었습니다.");
-            }
-        }
-        ov.prepare(mine, name);
-        Applier.Outcome r = apM.applyObject(it.f(), it.text());
-        rec(hM, null, 'R', it, mine, who, branch, commit, cmd, r);
-        if (!r.ok()) { report.error(it.f().path(), r.message()); return; }
-        report.ok(it.f().path(), "개인 스키마 " + mine + " 에 적용 (" + r.elapsedMs() + "ms)");
-        List<String> callers = ov.callers(mine, name);
-        if (!callers.isEmpty()) {
-            report.warn(it.f().path(), "공용 스키마에서 이것을 부르는 " + String.join(", ", callers.subList(0, Math.min(8, callers.size())))
-                    + (callers.size() > 8 ? " 외 " + (callers.size() - 8) + "개" : "")
-                    + " 를 거쳐 시험하면 공용(바뀌기 전) 것이 불립니다. 함께 시험하려면 db overlay add " + it.f().schema() + "/<종류>/<이름> 으로 덧씌우세요.");
-        }
-    }
-
-    /** 공용과 원문이 같아진 덧씌움(병합·반영 끝)을 지우고 동의어로 되돌린다. all 이면 keep 밖의 코드 덧씌움을 모두. 지운 수. */
-    private int cleanOverlay(Overlay ov, Applier apM, SchemaMap meMap, SchemaMap workMap, Set<String> keep, boolean all) throws SQLException {
-        int n = 0;
-        for (Map.Entry<String, String> p : ov.pairs().entrySet()) {
-            String mine = p.getKey(), common = p.getValue();
-            for (Map.Entry<String, Set<String>> e : ov.realObjects(mine).entrySet()) {
-                String name = e.getKey();
-                if (keep.contains(mine + "." + name)) continue;
-                Set<String> types = e.getValue();
-                if (!OVERLAY_DB_TYPES.containsAll(types)) {
-                    report.warn(null, "개인 스키마에 코드 오브젝트가 아닌 " + mine + "." + name + " " + types + " 이 있습니다. 표는 공용 스키마에 두세요.");
-                    continue;
-                }
-                boolean same = !all && sameAsShared(apM.catalog(), mine, common, name, types, meMap, workMap);
-                if (all || same) {
-                    ov.release(mine, name, types);
-                    report.info(null, mine + "." + name + (same ? " 은 공용과 같아(반영 끝) 덧씌움을 풀었습니다." : " 덧씌움을 풀었습니다."));
-                    n++;
-                }
-            }
-        }
-        return n;
-    }
-
-    static final Set<String> OVERLAY_DB_TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE BODY", "VIEW", "TYPE", "TYPE BODY");
-
-    private static boolean sameAsShared(Catalog cat, String mine, String common, String name, Set<String> types, SchemaMap meMap, SchemaMap workMap) throws SQLException {
-        for (String t : types) {
-            if (!Catalog.SOURCE_TYPES.contains(t)) return false; // 뷰는 원문 대조를 하지 않는다(--all 로만 정리)
-            String a = cat.source(mine, t, name);
-            String b = cat.source(common, t, name);
-            if (a == null || b == null) return false;
-            if (!Source.normalize(meMap.reverse(a)).equals(Source.normalize(workMap.reverse(b)))) return false;
-        }
-        return true;
-    }
-
-    /** 공용 작업 스키마의 새 오브젝트 권한을 개인 스키마 계정들에 준다(DB_WORK 계정 = 공용 스키마 소유자일 때). */
-    private void grantOverlays(Connection cw, SchemaMap work) {
-        for (String common : work.targets()) {
-            try {
-                int n = Overlay.grantMissing(cw, common, m -> report.warn(null, m));
-                if (n > 0) report.info(null, "개인 스키마 계정들에 " + common + " 권한 " + n + "건을 주었습니다.");
-            } catch (SQLException e) {
-                report.warn(null, "개인 스키마 권한 맞추기 실패(" + common + "): " + e.getMessage());
-            }
-        }
-    }
-
-    private void adviseLocks(List<Item> code, LockClient.Locks locks) {
-        String branch = git.branch();
-        for (Item it : objects(code)) {
+        for (Item it : objects(items)) {
             LockClient.Lock l = locks.byKey().get(it.f().key());
-            if (l == null) report.info(it.f().path(), "선점 없이 개인 스키마에 넣습니다(코드는 선점 권고). 같이 고치는 사람이 있으면 병합 때 겹칩니다.");
+            if (l == null) report.info(it.f().path(), "선점 없이 개인 스키마에 넣습니다. 같이 고치는 사람이 있으면 병합 때 겹칩니다(PR 전에 선점 권고).");
             else if (!l.holder().equals(locks.me())) report.warn(it.f().path(), l.holder() + " 님도 고치는 중입니다(" + l.branch() + "). 병합 때 겹치지 않게 미리 이야기하세요.");
             else if (!l.branch().equals(branch)) report.warn(it.f().path(), "선점한 브랜치(" + l.branch() + ")와 지금 브랜치(" + branch + ")가 다릅니다.");
-        }
-    }
-
-    // =============================================================== overlay
-
-    /**
-     * db overlay &lt;sync|status|clean|add 키&gt;: 개인 덧씌움 스키마(DB_ME) 관리.
-     * sync: 공용 이름마다 동의어 맞추기. status: 덧씌운 것과 공용과 같은지. clean: 공용과 같아진 것 정리(--all 이면 전부).
-     * add 스키마/종류/이름: 지금 작업 폴더의 파일을 바꾸지 않았어도 개인 스키마에 넣는다(부르는 쪽까지 함께 시험할 때).
-     */
-    public void overlay() throws SQLException {
-        String[] args = need(o.objectKey(), "sync|status|clean|add").trim().split("\\s+");
-        Config.Target me = cfg.target(ME);
-        SchemaMap workMap = cfg.schemaMap("DB_WORK");
-        try (Connection cm = Jdbc.connect(me, cfg.get("DB_DRIVER_DIR"))) {
-            Overlay ov = new Overlay(cm, me.schemas(), workMap);
-            Applier apM = new Applier(cm, me.schemas());
-            switch (args[0]) {
-                case "sync" -> {
-                    Overlay.Sync s = ov.sync();
-                    report.ok(null, "동의어 새로 " + s.created() + "개, 지움 " + s.dropped() + "개");
-                }
-                case "status" -> {
-                    int n = 0;
-                    for (Map.Entry<String, String> p : ov.pairs().entrySet()) {
-                        for (Map.Entry<String, Set<String>> e : ov.realObjects(p.getKey()).entrySet()) {
-                            n++;
-                            boolean same = OVERLAY_DB_TYPES.containsAll(e.getValue())
-                                    && sameAsShared(apM.catalog(), p.getKey(), p.getValue(), e.getKey(), e.getValue(), me.schemas(), workMap);
-                            report.info(null, p.getKey() + "." + e.getKey() + " " + e.getValue() + (same ? " — 공용과 같음(clean 대상)" : " — 덧씌움 중"));
-                        }
-                    }
-                    if (n == 0) report.ok(null, "덧씌운 오브젝트가 없습니다(모두 공용을 씁니다).");
-                }
-                case "clean" -> {
-                    int n = cleanOverlay(ov, apM, me.schemas(), workMap, Set.of(), o.all());
-                    Overlay.Sync s = ov.sync();
-                    report.ok(null, "덧씌움 " + n + "개 정리, 동의어 새로 " + s.created() + "개");
-                }
-                case "add" -> {
-                    if (args.length < 2) throw new ToolException("db overlay add 스키마/종류/이름 (예: ICAM/procedure/SP_SETTLE_CALL)");
-                    String[] k = args[1].split("/");
-                    if (k.length != 3) throw new ToolException("오브젝트는 스키마/종류/이름 입니다.");
-                    DbFile f = DbFile.of("db/objects/" + k[0].toUpperCase() + "/" + k[1].toLowerCase() + "/" + k[2].toUpperCase() + ".sql");
-                    if (f == null || !Overlay.isCode(f)) throw new ToolException("개인 스키마에 덧씌울 수 있는 종류가 아닙니다: " + k[1]);
-                    Path p = o.repo().resolve(f.path());
-                    if (!Files.isRegularFile(p)) throw new ToolException("파일이 없습니다: " + f.path());
-                    History hM = new History(cm);
-                    overlayOne(ov, apM, hM, Item.of(f, 'M', Files.readAllBytesUnchecked(p)), "HEAD", whoAmI(), git.branch(), commitMark(), "overlay-add");
-                }
-                default -> throw new ToolException("db overlay sync|status|clean [--all]|add <스키마/종류/이름>");
-            }
         }
     }
 
@@ -363,9 +146,7 @@ public final class Commands {
         if (items.isEmpty()) { report.info(null, "db/ 변경이 없습니다."); return; }
 
         if (o.compare() != null && cfg.has(o.compare())) {
-            // ③ 개인 덧씌움: 코드 오브젝트는 각자 개인 스키마에서 시험하므로 공용 작업 스키마 대조는 트리거·동의어만
-            compareWith(cfg.target(o.compare()), items.stream().filter(i -> !Overlay.isCode(i.f())).toList());
-            if (items.stream().anyMatch(i -> Overlay.isCode(i.f()))) report.info(null, "코드 오브젝트는 개인 스키마에서 시험하므로 " + o.compare() + " 원문 대조를 하지 않습니다(CI 스키마 적용으로 확인).");
+            compareWith(cfg.target(o.compare()), items);
         }
         else if (o.compare() != null) report.warn(null, o.compare() + " 접속 정보가 없어 작업 스키마 대조를 건너뜁니다.");
 
@@ -439,7 +220,7 @@ public final class Commands {
             Set<Catalog.ObjRef> before = ap.catalog().invalid(t.schemas().targets());
             forward(ap, h, items, "pipeline:" + whoAmI(), git.branch(), git.run("rev-parse", to), "deploy");
             invalidCheck(ap, t, before, null);
-            if (t.prefix().equals("DB_WORK")) grantOverlays(c, t.schemas()); // 병합분을 공용 작업 스키마에 반영한 뒤 새 표 권한
+            if (t.prefix().equals("DB_WORK")) grantPersonalRead(c, t.schemas()); // 병합분으로 공용에 새 표·뷰가 생겼으면 개인 계정에 SELECT
         }
     }
 
@@ -479,7 +260,19 @@ public final class Commands {
                     resolveOn(rv, t.prefix(), c, it, commit);
                 }
                 WorkOps.Directive d = WorkOps.directive(it.text());
-                if (d != null && !workOp(c, t.prefix(), d, it.text())) { report.error(it.f().path(), "공용 작업 스키마 " + d.op() + " 실패(위 내용 참고)"); return; }
+                if (d == null) continue;
+                long t0 = System.currentTimeMillis();
+                boolean ok = workOp(c, t.prefix(), d, it.text());
+                if (d.op().equals("clone-me")) {
+                    // 개인 스키마의 기준 커밋: assetGit DB environments 의 개인 스키마 목록이 읽는다
+                    try {
+                        h.record(Personal.CLONE_VERSION, Personal.CLONE_KIND, it.f().path(), it.sum(), d.tables().get(0), "pipeline:" + whoAmI(), git.branch(), commit,
+                                Personal.CLONE_CMD, ok, System.currentTimeMillis() - t0, ok ? "처음 복제 완료" : "처음 복제 실패(오브젝트 일부)");
+                    } catch (SQLException e) {
+                        report.warn(it.f().path(), "복제 이력 기록 실패: " + e.getMessage());
+                    }
+                }
+                if (!ok) { report.error(it.f().path(), (d.op().equals("clone-me") ? "개인 스키마 처음 복제" : "공용 작업 스키마 " + d.op()) + " 실패(위 내용 참고)"); return; }
             }
         }
     }
@@ -598,61 +391,12 @@ public final class Commands {
     }
 
     /**
-     * db overlay-report [--target DB_ADMIN] [--days 14]: 개인 스키마마다 덧씌운 코드 오브젝트(주간 알림).
-     * 공용과 같아진 것 = 정리 대상(db overlay clean), days 일보다 오래 다른 것 = 잊힌 덧씌움 → 실패로 알린다.
-     */
-    public void overlayReport() throws SQLException {
-        int days;
-        try { days = o.days() == null ? 14 : Integer.parseInt(o.days()); } catch (NumberFormatException e) { throw new ToolException("--days 는 숫자입니다."); }
-        if (days < 1) throw new ToolException("--days 는 1 이상입니다.");
-        Config.Target t = cfg.target(o.target() != null ? o.target() : "DB_ADMIN");
-        SchemaMap work = cfg.schemaMap("DB_WORK");
-        try (Connection c = Jdbc.connect(t, cfg.get("DB_DRIVER_DIR"))) {
-            Catalog cat = new Catalog(c);
-            int schemas = 0;
-            for (String src : work.sources()) {
-                String common = work.target(src);
-                for (String mine : Overlay.personalSchemas(c, common)) {
-                    schemas++;
-                    SchemaMap meMap = SchemaMap.parse(src + "=" + mine);
-                    Map<String, Set<String>> types = new java.util.TreeMap<>();
-                    Map<String, Long> age = new java.util.HashMap<>();
-                    try (java.sql.PreparedStatement ps = c.prepareStatement(
-                            "SELECT OBJECT_NAME, OBJECT_TYPE, TRUNC(SYSDATE - LAST_DDL_TIME) FROM ALL_OBJECTS WHERE OWNER = ? AND OBJECT_TYPE <> 'SYNONYM'")) {
-                        ps.setString(1, mine);
-                        try (java.sql.ResultSet rs = ps.executeQuery()) {
-                            while (rs.next()) {
-                                String name = rs.getString(1), type = rs.getString(2);
-                                if (!Overlay.validName(name) || !OVERLAY_DB_TYPES.contains(type)) continue;
-                                types.computeIfAbsent(name, k -> new java.util.TreeSet<>()).add(type);
-                                age.merge(name, rs.getLong(3), Math::min);
-                            }
-                        }
-                    }
-                    int clean = 0, stale = 0;
-                    for (Map.Entry<String, Set<String>> e : types.entrySet()) {
-                        boolean same = sameAsShared(cat, mine, common, e.getKey(), e.getValue(), meMap, work);
-                        long d = age.getOrDefault(e.getKey(), 0L);
-                        String what = mine + "." + e.getKey() + " " + e.getValue() + " " + d + "일 전";
-                        switch (Overlay.verdict(same, d, days)) {
-                            case "CLEAN" -> { clean++; report.info(null, what + ": 공용과 같음 → db overlay clean 으로 정리"); }
-                            case "STALE" -> { stale++; report.error(null, what + ": " + days + "일 넘게 덧씌운 채입니다. 병합하거나 db overlay clean --all 로 푸세요."); }
-                            default -> report.ok(null, what + ": 시험 중");
-                        }
-                    }
-                    report.info(null, mine + ": 덧씌움 " + types.size() + "개(정리 대상 " + clean + ", 오래됨 " + stale + ")");
-                }
-            }
-            if (schemas == 0) report.info(null, "개인 스키마가 없습니다(공용 스키마를 가리키는 개인 동의어가 없음).");
-        }
-    }
-
-    /**
-     * 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild·clone).
+     * 병합된 db/admin 요청 파일의 "-- @work-op" 지시를 실행(sync·reload·rebuild·clone·clone-me).
      * 원본(기준 스키마)은 개발 DB 가 관리 계정과 다른 서버면 DB_DEV 접속으로, 대상 CI 스키마도 다른 서버면 DB_CI 접속으로 다룬다.
-     * 공용 작업 스키마는 개인 스키마와 같은 서버여야 하므로(개인이 공용 것을 동의어로 빌려 씀) 언제나 관리 계정 연결이다.
+     * 공용 작업 스키마는 개인 스키마와 같은 서버여야 하므로(개인 계정이 공용 표를 SELECT 로 읽어 시험 데이터를 가져옴) 언제나 관리 계정 연결이다.
      */
     private boolean workOp(Connection c, String admin, WorkOps.Directive d, String text) throws SQLException {
+        if (d.op().equals("clone-me")) return cloneMe(c, d.tables().get(0));
         boolean ci = (d.op().equals("rebuild") || d.op().equals("clone")) && d.tables().contains("CI");
         if (!ci && !cfg.sameServer(admin, "DB_WORK")) {
             report.warn(null, "DB_WORK 주소가 관리 계정(" + admin + ")과 다릅니다. 공용 작업 스키마는 관리 계정과 같은 서버여야 하므로 관리 계정 연결로 진행합니다(assetGit DB 접속 정보 확인).");
@@ -663,6 +407,30 @@ public final class Commands {
             return workOp(x, ci, d, text);
         } finally {
             closeAll(opened);
+        }
+    }
+
+    /**
+     * 개인 스키마 처음 복제: 공용 작업 스키마(승인 기준) → 빈 개인 스키마. 구조·코드만(데이터는 넣지 않음, 필요한 것만 따로 적재).
+     * 공용·개인은 같은 서버(관리 계정 연결 하나).
+     */
+    private boolean cloneMe(Connection c, String schema) throws SQLException {
+        SchemaMap work = cfg.schemaMap("DB_WORK");
+        SchemaMap mine = Personal.cloneTarget(schema, work, baseMap(work));
+        String from = work.target(work.primarySource());
+        report.info(null, "개인 스키마 처음 복제: 공용 " + from + " → " + schema + " (구조·코드만, 데이터 없음)");
+        return new Clone(new Transfer(c, c, report), report).run(from, schema, work, mine, DataRules.structureOnly(), Set.of());
+    }
+
+    /** 공용 작업 스키마에 병합분을 넣은 뒤: 새 표·뷰 SELECT 를 개인·조회 전용 계정에(DB_WORK 계정 = 공용 스키마 소유자일 때). */
+    private void grantPersonalRead(Connection c, SchemaMap work) {
+        for (String common : work.targets()) {
+            try {
+                int n = Personal.grantRead(c, common, m -> report.warn(null, m));
+                if (n > 0) report.info(null, "개인·조회 전용 계정에 " + common + " 표·뷰 SELECT " + n + "건을 주었습니다.");
+            } catch (SQLException | ToolException e) {
+                report.warn(null, "개인 계정 SELECT 권한 맞추기 실패(" + common + "): " + e.getMessage());
+            }
         }
     }
 

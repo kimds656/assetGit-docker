@@ -13,7 +13,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * 처음 복제(Oracle 계열): 빈 공용·CI 스키마에 기준 스키마를 통째로 만든다.
+ * 처음 복제(Oracle 계열): 빈 공용·CI 스키마에 기준 스키마를, 빈 개인 스키마에 공용 작업 스키마를 통째로 만든다.
  * 원본은 기준 스키마를 읽는 연결, 대상은 공용·CI 스키마에 넣는 연결이다. 같은 서버면 한 연결(관리 계정), 다른 서버면 두 연결({@link Transfer}).
  * <ol>
  *   <li>확인: 대상 계정이 있고 표가 없어야 한다(있으면 "다시 채우기"를 쓴다)</li>
@@ -73,7 +73,7 @@ public final class Clone {
     }
 
     public boolean run(String src, String dst, SchemaMap srcMap, SchemaMap dstMap, DataRules rules, Set<String> exclude) throws SQLException {
-        if (!Overlay.userExists(d, dst)) { report.error(null, "대상 스키마 " + dst + " 가 없습니다. 먼저 스키마 만들기 요청을 병합하세요."); return false; }
+        if (!Personal.userExists(d, dst)) { report.error(null, "대상 스키마 " + dst + " 가 없습니다. 먼저 스키마 만들기 요청을 병합하세요."); return false; }
         List<String> dstTables = names(d, "SELECT TABLE_NAME FROM ALL_TABLES WHERE OWNER = ?", dst);
         dstTables.removeAll(WorkOps.SKIP_TABLES);
         if (!dstTables.isEmpty()) {
@@ -118,7 +118,7 @@ public final class Clone {
             List<String[]> idx = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) { while (rs.next()) idx.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3)}); }
             for (String[] i : idx) {
-                if (have.contains(i[0]) || !made.contains(i[1]) || "LOB".equals(i[2]) || !Overlay.validName(i[0])) continue;
+                if (have.contains(i[0]) || !made.contains(i[1]) || "LOB".equals(i[2]) || !Personal.validName(i[0])) continue;
                 if (ddl("INDEX", i[0], src, srcMap, dstMap)) n++;
             }
         }
@@ -147,7 +147,7 @@ public final class Clone {
         try (PreparedStatement ps = s.prepareStatement("SELECT OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS WHERE OWNER = ?")) {
             ps.setString(1, src);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) if (code.containsKey(rs.getString(2)) && Overlay.validName(rs.getString(1))) code.get(rs.getString(2)).add(rs.getString(1));
+                while (rs.next()) if (code.containsKey(rs.getString(2)) && Personal.validName(rs.getString(1))) code.get(rs.getString(2)).add(rs.getString(1));
             }
         }
         n = 0;
@@ -184,7 +184,7 @@ public final class Clone {
                 }
             }
         }
-        report.info(null, "권한(GRANT)·통계는 복제하지 않습니다. 공용 권한은 개인 스키마 동기화(db-me)·db/admin 이 맞춥니다.");
+        report.info(null, "권한(GRANT)·통계는 복제하지 않습니다. 필요한 권한은 db/admin 요청으로 줍니다.");
         for (String f : failed) report.error(null, f);
         if (!p.skipped().isEmpty()) report.info(null, "만들지 않은 표(SKIP): " + String.join(", ", p.skipped().subList(0, Math.min(20, p.skipped().size()))) + (p.skipped().size() > 20 ? " …" : ""));
         return failed.isEmpty();
@@ -248,7 +248,7 @@ public final class Clone {
         List<String> out = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) ps.setString(i + 1, args[i]);
-            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) if (Overlay.validName(rs.getString(1))) out.add(rs.getString(1)); }
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) if (Personal.validName(rs.getString(1))) out.add(rs.getString(1)); }
         }
         return out;
     }

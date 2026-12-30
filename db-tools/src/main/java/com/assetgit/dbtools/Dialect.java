@@ -80,7 +80,7 @@ public enum Dialect {
 
     /** Oracle 계열에만 있는 기능. */
     public enum Feature {
-        OVERLAY("개인 스키마 덧씌움(db-me)"),
+        PERSONAL("개인 스키마(db-me·처음 복제)"),
         DRIFT("원문 대조(drift·verify·diff)"),
         WORK_OPS("공용 스키마 운영(비교·동기화·재적재)"),
         SNAPSHOT("운용 데이터 반출·적재");

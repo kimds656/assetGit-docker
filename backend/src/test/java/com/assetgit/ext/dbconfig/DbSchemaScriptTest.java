@@ -49,13 +49,15 @@ class DbSchemaScriptTest {
     }
 
     @Test
-    void personalScriptGrantsDirectlyOnShared() {
-        String sql = DbSchemaRequestController.personalScript("ICAM_DEV01", "ICAM_WORK", null, "ME_SCHEMA_PW", "admin");
+    void personalScriptGrantsReadOnlyAndClones() {
+        String sql = DbSchemaRequestController.personalScript("ICAM_DEV01", "ICAM_WORK", null, null, "ME_SCHEMA_PW", "admin");
         assertThat(sql).contains("CREATE USER ICAM_DEV01 IDENTIFIED BY ${ME_SCHEMA_PW};")
-                .contains("GRANT CREATE VIEW, CREATE SYNONYM, CREATE PROCEDURE, CREATE TYPE TO ICAM_DEV01;")
+                .contains("CREATE TABLE, CREATE VIEW, CREATE SEQUENCE, CREATE SYNONYM, CREATE PROCEDURE, CREATE TRIGGER, CREATE TYPE TO ICAM_DEV01;")
                 .contains("WHERE OWNER = 'ICAM_WORK'")
-                .contains("' ON ICAM_WORK.\"' || r.OBJECT_NAME || '\" TO ICAM_DEV01'")
-                .doesNotContain(" ROLE ")
-                .endsWith("END;\n/\n");
+                .contains("'GRANT SELECT ON ICAM_WORK.\"' || r.OBJECT_NAME || '\" TO ICAM_DEV01'")
+                .doesNotContain("INSERT").doesNotContain("UPDATE").doesNotContain("EXECUTE ON").doesNotContain("QUOTA")
+                .endsWith("-- @work-op clone-me ICAM_DEV01\n");
+        assertThat(DbSchemaRequestController.personalScript("ICAM_DEV01", "ICAM_WORK", "TS_DEV", 2048, "ME_SCHEMA_PW", "admin"))
+                .contains("DEFAULT TABLESPACE TS_DEV;").contains("ALTER USER ICAM_DEV01 QUOTA 2048M ON TS_DEV;");
     }
 }

@@ -32,9 +32,9 @@ class DialectTest {
     void postgresHasNoOracleOnlyFeatures() {
         assertNull(Dialect.POSTGRESQL.source());
         assertNull(Dialect.POSTGRESQL.recompile("PROCEDURE", "A", "B"));
-        ToolException e = assertThrows(ToolException.class, () -> Dialect.POSTGRESQL.require(Dialect.Feature.OVERLAY));
+        ToolException e = assertThrows(ToolException.class, () -> Dialect.POSTGRESQL.require(Dialect.Feature.PERSONAL));
         assertTrue(e.getMessage().contains("준비 중"));
-        Dialect.ORACLE.require(Dialect.Feature.OVERLAY);
+        Dialect.ORACLE.require(Dialect.Feature.PERSONAL);
         assertEquals("ALTER PACKAGE \"ICAM\".\"PK_A\" COMPILE BODY", Dialect.ORACLE.recompile("PACKAGE BODY", "ICAM", "PK_A"));
     }
 

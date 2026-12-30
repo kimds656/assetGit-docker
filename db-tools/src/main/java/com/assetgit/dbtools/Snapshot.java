@@ -92,7 +92,7 @@ public final class Snapshot {
         try (PreparedStatement ps = c.prepareStatement("SELECT SEQUENCE_NAME, LAST_NUMBER FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = ?")) {
             ps.setString(1, owner);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) if (Overlay.validName(rs.getString(1))) manifest.append("SEQ\t").append(rs.getString(1)).append('\t').append(rs.getLong(2)).append('\n');
+                while (rs.next()) if (Personal.validName(rs.getString(1))) manifest.append("SEQ\t").append(rs.getString(1)).append('\t').append(rs.getLong(2)).append('\n');
             }
         }
         Files.writeString(dir.resolve("manifest.txt"), manifest.toString(), StandardCharsets.UTF_8);
@@ -105,7 +105,7 @@ public final class Snapshot {
         if (!Files.isRegularFile(m)) return out;
         for (String line : Files.readAllLines(m, StandardCharsets.UTF_8)) {
             String[] p = line.split("\t");
-            if (p.length == 3 && p[0].equals("SEQ") && Overlay.validName(p[1]) && p[2].matches("-?\\d{1,30}")) out.put(p[1], Long.parseLong(p[2]));
+            if (p.length == 3 && p[0].equals("SEQ") && Personal.validName(p[1]) && p[2].matches("-?\\d{1,30}")) out.put(p[1], Long.parseLong(p[2]));
         }
         return out;
     }
@@ -243,7 +243,7 @@ public final class Snapshot {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String t = rs.getString(1), col = rs.getString(2);
-                    if (!Overlay.validName(t) || !Overlay.validName(col) || WorkOps.SKIP_TABLES.contains(t)) continue;
+                    if (!Personal.validName(t) || !Personal.validName(col) || WorkOps.SKIP_TABLES.contains(t)) continue;
                     String dt = rs.getString(3);
                     char kind = kindOf(dt);
                     String ddl = kind == 'X' ? "VARCHAR2(1)" : kind == 'T' ? (dt.toUpperCase().equals("DATE") ? "DATE" : "TIMESTAMP")

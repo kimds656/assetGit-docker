@@ -30,11 +30,4 @@ class DriftTest {
         assertEquals("CREATE OR REPLACE PROCEDURE A IS BEGIN NULL; END;\n/\n", Drift.fileText(n));
         assertEquals(n, Source.normalize(Drift.fileText(n)));
     }
-
-    @Test
-    void 덧씌움_주간_판정() {
-        assertEquals("CLEAN", Overlay.verdict(true, 30, 14));
-        assertEquals("STALE", Overlay.verdict(false, 15, 14));
-        assertEquals("OK", Overlay.verdict(false, 14, 14));
-    }
 }

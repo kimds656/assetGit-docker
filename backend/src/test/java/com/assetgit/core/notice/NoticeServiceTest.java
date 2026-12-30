@@ -40,12 +40,10 @@ class NoticeServiceTest {
                 .put("action", "completed").set("workflow_run", om.createObjectNode().put("name", name).put("conclusion", concl));
         svc.onGiteaEvent("workflow_run", run.apply("db-drift", "success"), "x");
         svc.onGiteaEvent("workflow_run", run.apply("db-drift", "failure"), "x");
-        svc.onGiteaEvent("workflow_run", run.apply("db-overlay-report", "failure"), "x");
         svc.onGiteaEvent("workflow_run", run.apply("db-deploy-prod", "success"), "x");
         svc.onGiteaEvent("workflow_run", run.apply("db-pr", "failure"), "x");
-        assertThat(published).hasSize(3);
+        assertThat(published).hasSize(2);
         assertThat(published.get(0)).startsWith("DB_CHECK|WARN|DB changes found outside");
-        assertThat(published.get(1)).startsWith("DB_CHECK|WARN|Stale personal schema");
-        assertThat(published.get(2)).startsWith("DB_PROD|OK|Production DB release done");
+        assertThat(published.get(1)).startsWith("DB_PROD|OK|Production DB release done");
     }
 }

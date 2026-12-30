@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, Menu, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, del as apiDel, post } from '../../api/client';
 import { GTeam, GUser, g, useG, useGList } from '../../api/gitea';
 import { useSession } from '../../store/session';
 import { Box, CommandBlock, GreenButton, gh } from '../../theme';
 import { ago, fmtTime } from '../../util/format';
+import MyDbConnection from './MyDbConnection';
 
 interface Email { email: string; primary: boolean; verified: boolean }
 interface Key { id: number; title: string; key: string; fingerprint: string; created_at: string; read_only?: boolean; last_used_at?: string }
@@ -17,7 +18,8 @@ interface Org { id: number; username: string; full_name: string; description: st
 
 /** 내 설정(GitHub Settings): 프로필·이메일·SSH 키·GPG 키·git 토큰 발급·소속 팀·별표·지켜보는 저장소. */
 export default function MySettingsPage() {
-  const [sec, setSec] = useState('profile');
+  const [params] = useSearchParams();
+  const [sec, setSec] = useState(params.get('sec') ?? 'profile');
   // 자체 계정(LOCAL)만 여기서 비밀번호를 바꾼다. AD 계정은 메뉴를 보이지 않는다.
   const pw = useQuery({ queryKey: ['my-password'], queryFn: () => api<{ changeable: boolean }>('/me/password') });
   return (
@@ -26,7 +28,7 @@ export default function MySettingsPage() {
         items={[
           { key: 'profile', label: 'Public profile' }, ...(pw.data?.changeable ? [{ key: 'password', label: 'Password' }] : []),
           { key: 'emails', label: 'Emails' }, { key: 'ssh', label: 'SSH keys' }, { key: 'gpg', label: 'GPG keys' },
-          { key: 'token', label: 'Access tokens' }, { key: 'teams', label: 'Organizations and teams' }, { key: 'stars', label: 'Starred repositories' }, { key: 'watching', label: 'Watched repositories' },
+          { key: 'token', label: 'Access tokens' }, { key: 'db', label: 'DB connection' }, { key: 'teams', label: 'Organizations and teams' }, { key: 'stars', label: 'Starred repositories' }, { key: 'watching', label: 'Watched repositories' },
         ]} />
       <div style={{ flex: 1, minWidth: 0, maxWidth: 960 }}>
         {sec === 'profile' && <Profile />}
@@ -35,6 +37,7 @@ export default function MySettingsPage() {
         {sec === 'ssh' && <SshKeys />}
         {sec === 'gpg' && <GpgKeys />}
         {sec === 'token' && <GitTokens />}
+        {sec === 'db' && <MyDbConnection />}
         {sec === 'teams' && <MyTeams />}
         {sec === 'stars' && <RepoList path="/user/starred" title="Starred repositories" />}
         {sec === 'watching' && <RepoList path="/user/subscriptions" title="Watched repositories (notifications on)" />}

@@ -16,14 +16,11 @@ public final class Main {
     private static final String USAGE = """
             사용법: db <명령> [옵션]
 
-            개발자(개발 PC → 공용 작업 스키마 + 개인 덧씌움 스키마)
+            개발자(작업 브랜치 → 개인 스키마)
               apply   [--base origin/dev] [--target DB_ME|DB_WORK] [--dry-run] [--force]
                       내 브랜치(작업 폴더 포함)의 db/ 변경을 넣는다. 위험 구문·계약 변경 검사, 선점·적용 전 비교·INVALID 확인·이력.
-                      DB_ME 설정이 있으면: 코드 오브젝트(프로시저·함수·패키지·뷰·타입) → 개인 스키마(DB_ME),
-                      표 변경(V)·트리거·동의어 → 공용 작업 스키마(DB_WORK). 공용과 같아진 덧씌움은 이때 정리된다.
-              overlay sync | status | clean [--all] | add <스키마/종류/이름>
-                      개인 스키마 관리. sync 동의어 맞추기, status 덧씌운 것, clean 공용과 같아진 것 정리,
-                      add 바꾸지 않은 오브젝트도 덧씌우기(공용에서 부르는 쪽까지 함께 시험할 때).
+                      DB_ME 설정이 있으면 변경 전부(V·오브젝트·기준 데이터)를 개인 스키마(DB_ME)에만 넣는다(선점은 권고).
+                      공용 작업 스키마(DB_WORK)는 dev 병합 뒤 deploy --target DB_WORK 만 바꾼다.
               test    [--base origin/dev] [--target DB_ME|DB_WORK]
                       내 변경의 스모크 시험(db/tests/<스키마>/<이름>.sql)을 실행하고 되돌린다(db apply 뒤에).
               diff    [--base origin/dev | --all] [--target DB_WORK]
@@ -42,6 +39,7 @@ public final class Main {
                       공용 작업 스키마 동기화(원본에만 있는 표·열 추가, 코드 원문 맞춤) / 데이터 재적재(원본 → 공용) /
                       다시 채우기(동기화 + 전체 재적재, CI 는 동기화만 — DB_CI_SCHEMA_MAP) /
                       처음 복제(빈 스키마에 통째로, 데이터는 db/config/data-rules.txt — Oracle 계열)를 이어서 한다.
+                      "-- @work-op clone-me <개인 스키마>": 공용 작업 스키마 → 빈 개인 스키마 처음 복제(구조·코드만, 이력에 기준 커밋).
               schema-diff [--target DB_ADMIN]
                       원본(DB_DEV_SCHEMA_MAP, 없으면 ICAM=ICAM) ↔ 공용(DB_WORK_SCHEMA_MAP) 표·열·코드 비교(읽기만).
               snapshot-export --target DB_PROD --dir <폴더>
@@ -51,12 +49,10 @@ public final class Main {
               drift   --target DB_DEV|DB_PROD|DB_WORK [--to <커밋>] [--absorb]
                       저장소 원문 ↔ 스키마 원문(저장소 밖 변경). 기준·운영은 차이가 있으면 실패, 공용은 경고만.
                       --absorb: 다르거나 스키마에만 있는 것의 DB 원문을 파일로 쓴다(흡수 PR 용).
-              overlay-report [--target DB_ADMIN] [--days 14]
-                      개인 스키마 덧씌움 현황. 공용과 같아진 것(정리 대상), days 일 넘게 다른 것(실패로 알림).
 
             공통: --repo <폴더>(기본 .), --config <설정 파일>, --report <결과 마크다운 파일>
             설정: <접두어>_JDBC_URL·_USER·_PASSWORD·_SCHEMA_MAP(예: ICAM=ICAM_WORK), DB_DRIVER_DIR,
-                  개인 덧씌움: DB_ME_*(예: DB_ME_SCHEMA_MAP=ICAM=ICAM_{ID}, DB_ME_ID=push 한 사람) + DB_WORK_SCHEMA_MAP,
+                  개인 스키마: DB_ME_*(예: DB_ME_SCHEMA_MAP=ICAM=ICAM_{ID}, DB_ME_ID=push 한 사람),
                   ASSETGIT_URL·ASSETGIT_TOKEN·ASSETGIT_SYSTEM(선점 확인)
             """;
 
@@ -92,7 +88,7 @@ public final class Main {
                     opt.get("--target"), opt.get("--compare"), opt.get("--base"), opt.get("--head"),
                     opt.get("--from"), opt.get("--to"),
                     opt.containsKey("--force"), opt.containsKey("--dry-run"), opt.containsKey("--all"),
-                    pos.isEmpty() ? null : cmd.equals("overlay") ? String.join(" ", pos) : pos.get(0),
+                    pos.isEmpty() ? null : pos.get(0),
                     opt.get("--dir"), opt.containsKey("--absorb"), opt.get("--days"));
             Report report = new Report("db " + cmd);
             Commands c = new Commands(o, report);
@@ -104,13 +100,11 @@ public final class Main {
                     case "admin" -> c.admin();
                     case "diff" -> c.diff();
                     case "restore" -> c.restore();
-                    case "overlay" -> c.overlay();
                     case "schema-diff" -> c.schemaDiff();
                     case "snapshot-export" -> c.snapshotExport();
                     case "snapshot-import" -> c.snapshotImport();
                     case "drift" -> c.drift();
                     case "test" -> c.test();
-                    case "overlay-report" -> c.overlayReport();
                     default -> throw new ToolException("알 수 없는 명령: " + cmd + "\n" + USAGE);
                 }
             } finally {

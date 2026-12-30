@@ -26,8 +26,8 @@ function Label({ x, y, lines, anchor = 'middle' }: { x: number; y: number; lines
 }
 
 const DBS = [
-  { title: 'Personal schema', lines: ['Your own copy for testing', 'db-me · on every push'], c: C.db },
-  { title: 'Shared work (WORK)', lines: ['The team\u2019s common dev DB', 'db-me · safe changes'], c: C.db },
+  { title: 'Personal schema', lines: ['Full copy of WORK structure', 'db-me · on every push'], c: C.db },
+  { title: 'Shared work (WORK)', lines: ['Approved baseline', 'db-deploy-dev · on merge'], c: C.db },
   { title: 'CI schema', lines: ['Checks pull requests', 'db-pr · on pull request'], c: C.db },
   { title: 'Base schema (DEV)', lines: ['What is merged into dev', 'db-deploy-dev · on merge'], c: C.db },
   { title: 'Production (PROD)', lines: ['Live database', 'deploy-prod · on release'], c: C.prod },
@@ -86,11 +86,11 @@ export function ArchDiagram() {
 
 /** 한 건의 변경이 처음부터 운영까지 가는 순서. */
 const FLOW: { n: number; t: string; d: string; where: string }[] = [
-  { n: 1, t: 'Lock', d: 'Take object locks for the tables you will change', where: 'Object locks' },
+  { n: 1, t: 'Lock', d: 'Take object locks for what you will change (recommended)', where: 'Object locks' },
   { n: 2, t: 'Branch', d: 'feature/<issue>-<name> from dev', where: 'Your PC' },
-  { n: 3, t: 'Push', d: 'db-me applies it to your personal schema (+ safe table changes to WORK)', where: 'Gitea Actions' },
+  { n: 3, t: 'Push', d: 'db-me applies it to your personal schema only', where: 'Gitea Actions' },
   { n: 4, t: 'Pull request', d: 'db-pr checks it on the CI schema; a reviewer approves', where: 'Gitea' },
-  { n: 5, t: 'Merge to dev', d: 'db-deploy-dev updates the base schema; locks are released', where: 'Gitea' },
+  { n: 5, t: 'Merge to dev', d: 'db-deploy-dev updates the base and shared work schemas; locks are released', where: 'Gitea' },
   { n: 6, t: 'dev → main', d: 'Pull request from dev into main', where: 'Gitea' },
   { n: 7, t: 'Release', d: 'Request release, a second person approves, the tag starts deploy-prod', where: 'Deployments' },
 ];
@@ -116,7 +116,7 @@ export function FlowSteps() {
 
 /** 구성도 읽는 법: 번호별 설명과 화살표 뜻. 그림 바로 아래에 둔다. */
 const PARTS: { n: string; t: string; d: string; c: { fill: string; stroke: string } }[] = [
-  { n: '①', t: 'Developer PC', c: C.pc, d: 'You edit SQL files in a Git repository and push them. You test only in your own personal schema with your SQL tool. No DB tools or passwords are needed on the PC.' },
+  { n: '①', t: 'Developer PC', c: C.pc, d: 'You edit SQL files in a Git repository and push them. You test only in your own personal schema (a full copy of the shared structure) with your SQL tool and local web app, using the connection files from Settings → DB connection.' },
   { n: '②', t: 'Gitea', c: C.gitea, d: 'The Git server that keeps every version. Each target system is one organization. Branches go feature → dev → main, and every merge happens through a reviewed pull request.' },
   { n: '③', t: 'assetGit portal', c: C.portal, d: 'This site. It creates organizations and teams in Gitea, keeps DB connections encrypted and hands them to Gitea as secrets, manages object locks and release approvals. Gitea sends it webhook events (merges, reviews, releases) so locks are released and notifications sent.' },
   { n: '④', t: 'Runners', c: C.runner, d: 'Workers on the server. A push, pull request or merge in Gitea starts a workflow; the runner applies or checks the DB change with db-tools, using the secrets from ③.' },

@@ -1,9 +1,8 @@
 # db-deploy-dev — dev 병합 → 기준 스키마(개발 DB) 적용(DB 3단계 5장). 사람 계정이 아니라 배포 계정으로만.
 #  적용 전 대조: 기준 스키마 원문이 직전 저장소 원문과 다르면(저장소 밖 변경) 멈춘다.
 #  선점 해제는 assetGit 가 PR 병합 웹훅으로 한다.
-#  ③ 공용 + 개인 덧씌움: 코드 오브젝트는 개발자 개인 스키마에서만 시험했으므로, 병합분을 공용 작업 스키마(ICAM_WORK)에도 넣는다.
-#  그러면 개인 스키마의 같은 덧씌움은 공용과 같아져 각자 다음 db apply(또는 db overlay clean) 때 풀린다.
-#  표 변경(V)은 개발자가 이미 공용 작업 스키마에 넣었으므로 이력을 보고 건너뛴다.
+#  개인 스키마 방식: 개발자 변경(V·오브젝트)은 각자 개인 스키마에서만 시험했으므로, 병합분을 공용 작업 스키마(ICAM_WORK)에 넣는다.
+#  공용 작업 스키마가 바뀌는 곳은 여기뿐이다(승인된 dev 병합). 새 표·뷰는 개인·조회 전용 계정에 SELECT 로 준다.
 # 필요한 값: 비밀값 DB_DEV_JDBC_URL·DB_DEV_USER·DB_DEV_PASSWORD, DB_WORK_JDBC_URL·DB_WORK_USER·DB_WORK_PASSWORD
 #           변수 DB_DEV_SCHEMA_MAP(예: ICAM=ICAM), DB_WORK_SCHEMA_MAP(예: ICAM=ICAM_WORK), DB_TOOLS_VERSION
 name: db-deploy-dev

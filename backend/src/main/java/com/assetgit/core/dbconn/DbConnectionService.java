@@ -194,6 +194,22 @@ public class DbConnectionService {
         return out;
     }
 
+    /**
+     * 그 용도의 접속으로 읽기 전용 조회. 접속이 없거나 꺼져 있으면 null. 결과: sqls 순서의 행 목록 또는 오류 문구({@link JdbcProbe#rows}).
+     * 접속 정보·비밀번호는 내보내지 않는다.
+     */
+    public Map<String, Object> queryWith(String systemId, String envCode, List<String> sqls) {
+        DbConnectionRow pick = null;
+        for (DbConnectionRow r : mapper.list(systemId)) {
+            if (r.enabled() && envCode.equals(r.envCode())) { pick = r; break; }
+        }
+        if (pick == null) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("account", pick.username());
+        out.put("results", probe.rows(pick.jdbcUrl(), pick.username(), cipher.decrypt(pick.passwordEnc()), sqls));
+        return out;
+    }
+
     private DbConnectionRow require(long id) {
         DbConnectionRow r = mapper.find(id);
         if (r == null) throw new ApiException(HttpStatus.NOT_FOUND, "E_NOT_FOUND", "Connection not found.");

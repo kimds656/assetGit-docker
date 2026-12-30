@@ -268,7 +268,7 @@ public class DbWorkRequestController {
         b.append("### Impact (tell the developers who share the schema before merging)\n");
         if (sync) {
             b.append("- Tables that exist only in the source are created as structure only (no constraints or indexes). Add those with a V script if needed.\n");
-            b.append("- Shared code objects whose source text differs are replaced with the source version. Personal schema overlays are kept.\n");
+            b.append("- Shared code objects whose source text differs are replaced with the source version. Personal schemas are not touched.\n");
         } else {
             b.append("- Test data in the selected tables of the shared work schema is **deleted** and replaced with source data.\n");
             b.append("- Afterwards, shared sequences are raised to at least the value of the source sequence with the same name (never lowered).\n");
